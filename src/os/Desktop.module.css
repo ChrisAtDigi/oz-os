@@ -23,3 +23,11 @@
   z-index: 1;
   overflow: hidden;
 }
+
+.dimmer {
+  position: fixed;
+  inset: 0;
+  z-index: 5000;
+  background: #000;
+  pointer-events: none;
+}

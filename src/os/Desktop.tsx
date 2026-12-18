@@ -3,6 +3,7 @@ import { TopSystemBar } from './TopSystemBar/TopSystemBar'
 import { Dock } from './Dock/Dock'
 import { WindowManager } from './WindowManager/WindowManager'
 import { useWallpaperStore } from '../stores/wallpaperStore'
+import { useDisplayStore } from '../stores/displayStore'
 import styles from './Desktop.module.css'
 
 // Loaded only when chosen, so the default desktop carries no WebGL code.
@@ -11,6 +12,7 @@ const FluidWallpaper = lazy(() => import('./wallpapers/FluidWallpaper'))
 export function Desktop() {
   const wallpaperId = useWallpaperStore((s) => s.wallpaperId)
   const interactive = useWallpaperStore((s) => s.interactive)
+  const brightness = useDisplayStore((s) => s.brightness)
 
   return (
     <div className={styles.desktop}>
@@ -32,6 +34,9 @@ export function Desktop() {
 
       {/* Dock */}
       <Dock />
+
+      {/* Brightness: a dimming layer over everything that lets clicks through. */}
+      {brightness < 1 && <div className={styles.dimmer} style={{ opacity: 1 - brightness }} aria-hidden />}
     </div>
   )
 }

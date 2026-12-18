@@ -303,3 +303,15 @@ The desktop can show a live background behind the windows. Settings → Appearan
 - **Cursor:** it reacts only when the pointer is over empty desktop, never over a window, the dock or the top bar.
 - **Cost:** the background's code loads only when it is chosen. It stops drawing while any window is maximised, and requestAnimationFrame stops it in a hidden tab. Reduced motion gives one still frame.
 - **Adding another:** add an id to `wallpapers` in `src/stores/wallpaperStore.ts`, render it in `src/os/Desktop.tsx`, and give it a thumbnail in the Appearance panel.
+
+### 12.5 Control Center
+
+The top-right button opens quick settings for things OZ really has, replacing the old mock-up (pretend Wi-Fi, Bluetooth and made-up CPU figures). The button shows the current theme. Settings → Appearance keeps the full pages.
+
+- **Theme:** five colour dots, one click to switch.
+- **Vibe:** GNOME / Tiles / macOS.
+- **Background:** Gradient or Fluid grid, and "Stir with cursor" when the background is live.
+- **Reduce motion:** the same switch as the tuning panel. When the operating system already asks for less motion it shows on and locked, with a note saying why.
+- **Brightness:** 30–100%, a black layer over the whole screen that lets clicks through. Saved as `oz-os-display`.
+- **Footer:** the measured frame rate (counted only while the panel is open), the number of open windows, and a link to Settings.
+- **Behaviour:** the button opens and closes it, Escape closes it and returns focus to the button, and clicking elsewhere closes it. The switches are real switches for keyboard and screen readers.

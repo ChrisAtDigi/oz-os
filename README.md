@@ -17,7 +17,7 @@ No API keys or server are needed.
 
 ## What is in it
 
-- **The shell**: top bar, Control Center, dock and a window manager.
+- **The shell**: top bar, dock, a window manager and a Control Center (the button at the top right) for quick changes: theme, vibe, background, reduce motion and brightness, with the live frame rate.
 - **Themes and vibes**: five colour themes and three interface personalities (GNOME cards, Playful Tiles, macOS Frosted), mixed freely from Settings.
 - **Desktop backgrounds**: the theme's gradient, or the live fluid grid, which you can stir with the cursor over empty desktop. Settings → Appearance → Desktop Background.
 - **Motion tokens**: every duration and easing curve lives in `src/motion/tokens.ts`, exposed both as CSS variables and as Framer Motion transitions.
