@@ -15,6 +15,7 @@ function LiquidHeart({ crafted, params }: DemoProps) {
   const clip = useId()
   const { tokens, t, reduced } = useMotion()
   const rise = t.seconds(params.rise)
+  const drain = t.seconds(params.drain)
   const animated = crafted && !reduced
 
   return (
@@ -33,22 +34,30 @@ function LiquidHeart({ crafted, params }: DemoProps) {
         </defs>
         <g clipPath={`url(#${clip})`}>
           {animated ? (
-            // The liquid rises from below the heart while its surface slides sideways.
+            // The liquid rises from below the heart while its surface slides sideways,
+            // and drains back out the same way, sloshing in the other direction.
             <motion.path
               d={WAVE}
               fill="#ff3b6b"
               initial={false}
               animate={{ y: liked ? 2 : 52, x: liked ? 24 : 0 }}
               transition={{
-                y: { duration: liked ? rise : t.exit.duration, ease: tokens.easeOut },
-                x: { duration: liked ? rise * params.slosh : 0, ease: tokens.easeInOut },
+                y: { duration: liked ? rise : drain, ease: liked ? tokens.easeOut : tokens.easeInOut },
+                x: { duration: (liked ? rise : drain) * params.slosh, ease: tokens.easeInOut },
               }}
             />
           ) : (
             liked && <rect width="48" height="48" fill="#ff3b6b" />
           )}
         </g>
-        <path d={HEART} stroke={liked ? '#ff3b6b' : 'currentColor'} strokeWidth="2.4" strokeLinejoin="round" />
+        <path
+          d={HEART}
+          stroke={liked ? '#ff3b6b' : 'currentColor'}
+          strokeWidth="2.4"
+          strokeLinejoin="round"
+          // The outline keeps its colour until the liquid has nearly gone.
+          style={{ transition: animated && !liked ? `stroke ${drain * 0.4}s linear ${drain * 0.6}s` : 'none' }}
+        />
       </svg>
     </button>
   )
@@ -58,11 +67,12 @@ const card: CardManifest = {
   id: 'liquid-heart',
   entries: [{ number: '2.10', section: 'micro' }],
   title: 'Liquid heart',
-  principle: 'On tap the heart fills from the bottom with a wavy, liquid surface.',
+  principle: 'On tap the heart fills from the bottom with a wavy, liquid surface, and drains the same way when untapped.',
   before: 'Fills instantly',
   after: 'Fills like liquid',
   params: [
     { key: 'rise', label: 'Fill time', default: 900, min: 200, max: 3000, step: 50, unit: 'ms' },
+    { key: 'drain', label: 'Drain time', default: 700, min: 200, max: 3000, step: 50, unit: 'ms' },
     { key: 'slosh', label: 'Slosh length', default: 1.4, min: 0.5, max: 3, step: 0.1, unit: '×' },
   ],
   Demo: LiquidHeart,

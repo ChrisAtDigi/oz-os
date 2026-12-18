@@ -7,6 +7,7 @@ import {
   useState,
   type CSSProperties,
   type KeyboardEvent,
+  type MouseEvent,
   type PointerEvent,
 } from 'react'
 import { LumenPage, useHeroStage } from '../../hero/LumenPage'
@@ -16,13 +17,13 @@ import styles from './spotlight.module.css'
 const CONFIG = {
   /** Torch radius in its narrow state, as a fraction of the hero's shorter side. */
   radiusSmall: 0.17,
-  /** Torch radius in its wide state, same unit. */
+  /** Torch radius while it is locked in place, same unit. */
   radiusLarge: 0.42,
   /** Fraction of the radius that is fully revealed; the rest fades out to the edge. */
   solid: 0.76,
   /** How tightly the torch trails the cursor (per second). Higher = less lag. */
   follow: 16,
-  /** How quickly the beam grows or shrinks after a click (per second). */
+  /** How quickly the beam grows or shrinks when it locks or releases (per second). */
   radiusEase: 9,
   /** Where the torch waits before the cursor arrives, as fractions of the hero. */
   parkX: 0.7,
@@ -139,7 +140,9 @@ function Torch() {
   const root = useRef<HTMLDivElement>(null)
   const reveal = useRef<HTMLDivElement>(null)
   const ring = useRef<HTMLDivElement>(null)
-  const [wide, setWide] = useState(false)
+  /** Locked: the beam is pinned where it was clicked, opens wide and ignores the cursor. */
+  const [locked, setLocked] = useState(false)
+  const lockedRef = useRef(false)
 
   /** Where the torch should be, as fractions of the hero. */
   const target = useRef({ x: CONFIG.parkX, y: CONFIG.parkY })
@@ -147,7 +150,7 @@ function Torch() {
   const drawn = useRef<{ x: number; y: number; r: number } | null>(null)
 
   const short = Math.min(stage.width, stage.height)
-  const radius = short * (wide ? CONFIG.radiusLarge : CONFIG.radiusSmall)
+  const radius = short * (locked ? CONFIG.radiusLarge : CONFIG.radiusSmall)
   const { width, height } = stage
 
   const write = useCallback((x: number, y: number, r: number) => {
@@ -198,7 +201,7 @@ function Torch() {
     if (stage.reduced) snap()
   }
 
-  const track = (e: PointerEvent<HTMLDivElement>) => {
+  const pointAt = (e: { clientX: number; clientY: number }) => {
     const el = root.current
     if (!el) return
     const rect = el.getBoundingClientRect()
@@ -206,10 +209,32 @@ function Torch() {
     aim((e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height)
   }
 
+  const track = (e: PointerEvent<HTMLDivElement>) => {
+    if (!lockedRef.current) pointAt(e)
+  }
+
+  const setLock = (next: boolean) => {
+    lockedRef.current = next
+    setLocked(next)
+  }
+
+  /** Click pins the beam where it is; the next click releases it to that click's position. */
+  const onClick = (e: MouseEvent<HTMLDivElement>) => {
+    // detail 0 means the click came from the keyboard, which onKeyDown already handles.
+    if (e.detail === 0) return
+    if (lockedRef.current) {
+      setLock(false)
+      pointAt(e)
+    } else {
+      setLock(true)
+    }
+  }
+
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const { x, y } = target.current
     const s = CONFIG.keyStep
-    if (e.key === 'Enter' || e.key === ' ') setWide((w) => !w)
+    if (e.key === 'Enter' || e.key === ' ') setLock(!lockedRef.current)
+    else if (e.key === 'Escape' && lockedRef.current) setLock(false)
     else if (e.key === 'ArrowLeft') aim(x - s, y)
     else if (e.key === 'ArrowRight') aim(x + s, y)
     else if (e.key === 'ArrowUp') aim(x, y - s)
@@ -238,19 +263,19 @@ function Torch() {
       style={vars}
       role="button"
       tabIndex={0}
-      aria-pressed={wide}
-      aria-label="Torch over the product. Press Enter to switch between a narrow and a wide beam; arrow keys move it."
+      aria-pressed={locked}
+      aria-label="Torch over the product. Press Enter to lock the beam in place and open it wide, Enter or Escape to release it; arrow keys move it."
       onPointerMove={track}
       onPointerDown={track}
-      onClick={() => setWide((w) => !w)}
+      onClick={onClick}
       onKeyDown={onKeyDown}
     >
       <Scene variant="surface" />
       <div ref={reveal} className={styles.reveal} aria-hidden="true">
         <Scene variant="blueprint" />
       </div>
-      <div ref={ring} className={styles.ring} aria-hidden="true" />
-      <span className={styles.hint}>{wide ? 'Click · narrow beam' : 'Click · wide beam'}</span>
+      <div ref={ring} className={`${styles.ring} ${locked ? styles.locked : ''}`} aria-hidden="true" />
+      <span className={styles.hint}>{locked ? 'Locked · click to release' : 'Click · lock the beam'}</span>
     </div>
   )
 }

@@ -23,10 +23,11 @@ function VelocityTilt({ crafted, params }: DemoProps) {
     if (!enabled) return
     const now = performance.now()
     const dt = Math.max(8, now - last.current.time)
-    // Speed in slider units per second; lean in the direction of travel.
+    // Speed in slider units per second. The bubble pivots at the thumb, so a
+    // negative angle for rightward travel makes its top trail behind.
     const velocity = ((next - last.current.value) / dt) * 1000
     last.current = { value: next, time: now }
-    const tilt = Math.max(-params.maxTilt, Math.min(params.maxTilt, velocity * params.sensitivity))
+    const tilt = Math.max(-params.maxTilt, Math.min(params.maxTilt, -velocity * params.sensitivity))
     target.set(tilt)
     // Upright again once the thumb stops moving.
     window.clearTimeout(settle.current)
@@ -60,9 +61,9 @@ const card: CardManifest = {
   id: 'velocity-tilt',
   entries: [{ number: '2.9', section: 'micro' }],
   title: 'Velocity tilt',
-  principle: 'The value bubble leans in the drag direction, more the faster you drag, and settles upright.',
+  principle: 'The value bubble lags behind the thumb, trailing more the faster you drag, and settles upright.',
   before: 'Bubble stays upright',
-  after: 'Drag fast: the bubble leans',
+  after: 'Drag fast: the bubble trails behind',
   params: [
     { key: 'maxTilt', label: 'Max tilt', default: 12, min: 0, max: 40, step: 1, unit: '°' },
     { key: 'sensitivity', label: 'Sensitivity', default: 0.12, min: 0.02, max: 0.5, step: 0.01 },
