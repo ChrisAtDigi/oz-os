@@ -1,0 +1,66 @@
+.toolbar {
+  display: flex;
+  gap: 6px;
+  padding: 5px;
+  /* Leaves room underneath for the tooltip, inside the pane. */
+  margin-bottom: 30px;
+}
+
+.item {
+  position: relative;
+  display: block;
+}
+
+.tool {
+  font-size: 13px;
+  line-height: 1;
+}
+
+.bold {
+  font-weight: 800;
+}
+
+.italic {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-style: italic;
+  font-weight: 600;
+}
+
+.underline {
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.code {
+  font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+/* Padding, not margin: the gap between button and tooltip stays hoverable. */
+.tipAnchor {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  z-index: 3;
+  padding-top: 7px;
+  transform: translateX(-50%);
+}
+
+.tip {
+  display: block;
+  padding: 3px 8px;
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: nowrap;
+  color: var(--color-panel-solid);
+  background: var(--color-text);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-soft);
+}
+
+.keys {
+  margin-left: 7px;
+  opacity: 0.6;
+}

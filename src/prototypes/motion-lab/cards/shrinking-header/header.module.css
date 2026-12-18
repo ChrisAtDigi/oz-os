@@ -1,0 +1,89 @@
+/* A small stand-in for a page. It scrolls inside itself. */
+.frame {
+  --hero: 68px;
+  --bar: 28px;
+  --inset: 12px;
+  position: relative;
+  width: 100%;
+  max-width: 230px;
+  height: 100%;
+  overflow: hidden;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.scroller {
+  height: 100%;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border) transparent;
+  scrollbar-width: thin;
+  touch-action: pan-y;
+}
+
+.scroller:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+
+.entries {
+  padding-top: var(--hero);
+  list-style: none;
+}
+
+.entry {
+  display: flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 var(--inset);
+  font-size: 11.5px;
+  color: var(--color-text);
+  border-bottom: 1px solid var(--color-border);
+}
+
+/* Sits over the top of the list. Its right edge is set in code to clear the scrollbar. */
+.header {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--hero);
+  pointer-events: none;
+}
+
+/* Full hero height; slides up until only the bar's worth is left showing. */
+.bg {
+  position: absolute;
+  inset: 0;
+  background: var(--color-panel-solid);
+  border-bottom: 1px solid var(--color-border);
+  will-change: transform;
+}
+
+.large,
+.compact {
+  position: absolute;
+  left: var(--inset);
+  font-weight: 700;
+  color: var(--color-text);
+  white-space: nowrap;
+}
+
+.large {
+  bottom: 8px;
+  font-size: 20px;
+  line-height: 1.2;
+  will-change: transform;
+}
+
+.compact {
+  top: 0;
+  height: var(--bar);
+  font-size: 12px;
+  line-height: var(--bar);
+}
+
+.ghost {
+  visibility: hidden;
+}

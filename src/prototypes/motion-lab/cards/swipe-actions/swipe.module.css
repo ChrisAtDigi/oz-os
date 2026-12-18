@@ -1,0 +1,141 @@
+.root {
+  --row: 30px;
+  --gap: 5px;
+  width: 100%;
+  max-width: 240px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* Room for every row is kept, so the footer stays put as rows leave. */
+.list {
+  height: calc(var(--rows) * (var(--row) + var(--gap)));
+  list-style: none;
+}
+
+.item {
+  overflow: hidden;
+}
+
+.row {
+  position: relative;
+  height: var(--row);
+  margin-bottom: var(--gap);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.back {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  color: #fff;
+}
+
+.backArchive {
+  justify-content: flex-start;
+  background: var(--color-accent);
+}
+
+.backDelete {
+  justify-content: flex-end;
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+}
+
+.iconIdle {
+  opacity: 0.55;
+}
+
+.front {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 4px 0 10px;
+  font-size: 12px;
+  color: var(--color-text);
+  background: var(--color-panel-solid);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  cursor: grab;
+  /* Horizontal swipes belong to the row; vertical ones still scroll the page. */
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  will-change: transform;
+}
+
+.front:active {
+  cursor: grabbing;
+}
+
+.label {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.keys {
+  display: flex;
+  flex-shrink: 0;
+  gap: 2px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.front:focus-within .keys {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.key {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  color: var(--color-muted);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.key:focus-visible {
+  color: var(--color-text);
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10.5px;
+  color: var(--color-muted);
+}
+
+.restore {
+  flex-shrink: 0;
+  padding: 3px 9px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--color-text);
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.restore:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}

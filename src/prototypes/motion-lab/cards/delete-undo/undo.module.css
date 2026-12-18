@@ -1,0 +1,189 @@
+.stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.listArea {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+
+.list {
+  width: 100%;
+  max-width: 210px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The gap lives inside the clipped item, so it closes as the row collapses. */
+.item {
+  overflow: hidden;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  margin-bottom: 4px;
+  padding: 0 4px 0 8px;
+  font-size: 11.5px;
+  color: var(--color-text);
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.dot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-accent);
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.delete {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  color: var(--color-muted);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.delete:hover {
+  color: var(--color-text);
+}
+
+.delete:focus-visible,
+.textButton:focus-visible,
+.undo:focus-visible,
+.small:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: 1px;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding-top: 14px;
+  font-size: 11.5px;
+}
+
+.textButton,
+.undo {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--color-accent);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.textButton {
+  padding: 4px 10px;
+  box-shadow: inset 0 0 0 1px var(--color-border);
+}
+
+/* Before: the confirm step covers the list. */
+.scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+}
+
+.dialog {
+  width: 100%;
+  max-width: 172px;
+  padding: 10px 12px;
+  box-shadow: var(--shadow-strong);
+}
+
+.dialogTitle {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.dialogText {
+  display: block;
+  margin: 3px 0 9px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--color-muted);
+}
+
+.dialogButtons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.small {
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-muted);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.smallDanger {
+  color: #fff;
+  background: #c8322f;
+}
+
+/* After: the toast sits at the bottom of the pane. The slot does the
+   positioning so the toast itself is free to animate its transform. */
+.toastSlot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 2px;
+  z-index: 3;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 5px 6px 5px 10px;
+  font-size: 11.5px;
+  color: var(--color-text);
+  pointer-events: auto;
+  will-change: transform, opacity;
+}
+
+.toastText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.undo {
+  flex-shrink: 0;
+  padding: 3px 8px;
+}

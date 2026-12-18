@@ -1,0 +1,59 @@
+.wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.button[aria-disabled='true'] {
+  cursor: default;
+}
+
+/* Every label sits in the same grid cell, so the cell is as wide as the
+   widest label and the button never changes size. */
+.label {
+  display: grid;
+  justify-items: start;
+  align-items: center;
+}
+
+.label > * {
+  grid-area: 1 / 1;
+}
+
+.sizer,
+.live {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.sizer {
+  visibility: hidden;
+}
+
+/* Leaving characters are positioned against this box. */
+.live {
+  position: relative;
+}
+
+.char {
+  display: inline-block;
+  will-change: transform, opacity;
+}
+
+.tick {
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  margin-left: 4px;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

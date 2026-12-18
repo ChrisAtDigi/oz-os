@@ -1,6 +1,6 @@
 import type { ComponentType } from 'react'
 
-export type SectionId = 'colour' | 'micro' | 'timing' | 'laws' | 'hero'
+export type SectionId = 'colour' | 'micro' | 'timing' | 'laws' | 'hero' | 'extras'
 
 export interface Section {
   id: SectionId
@@ -9,13 +9,14 @@ export interface Section {
   blurb: string
 }
 
-/** The five sections of UI-motion-prototypes-spec.md, in order. */
+/** The six sections of UI-motion-prototypes-spec.md, in order. */
 export const sections: Section[] = [
   { id: 'colour', number: '1', label: 'Colour', blurb: 'One colour in, a balanced palette out.' },
   { id: 'micro', number: '2', label: 'Micro-interactions', blurb: 'Small components, crafted.' },
   { id: 'timing', number: '3', label: 'Timing principles', blurb: 'How long, how fast, and in what order.' },
   { id: 'laws', number: '4', label: 'UX laws', blurb: 'Rules of thumb that make interfaces faster to use.' },
   { id: 'hero', number: '5', label: 'Hero effects', blurb: 'Page-sized effects for a studio site.' },
+  { id: 'extras', number: '6', label: 'Extra prototypes', blurb: 'Ideas added after the review. Every value here is a suggestion to test.' },
 ]
 
 /** A number one card owns and can be tuned in its focus view. */

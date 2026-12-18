@@ -2,6 +2,7 @@
 
 Source: six saved Instagram Reels (niki.aroca, theecommguy ×4, nocode.joshua), reviewed 18 Dec 2026.
 Values marked **(shown)** were visible in the reels. Values marked **(suggested)** are sensible defaults to tune.
+Section 6 adds 13 extra prototypes that were not in the reels.
 
 ---
 
@@ -146,6 +147,86 @@ Each was shown as a hero/section on a fictional studio site ("Lumen"). Trigger s
 | 5.7 | Spotlight reveal [cursor + click] | Cursor acts as a torch revealing a hidden layer over a product ("What you see.") |
 | 5.8 | Gravity headline [on load + cursor] | Letters fall and tumble with physics on a bright lime background ("GRAVITY") |
 | 5.9 | Split-flap headline [on load] | Airport-board flip animation ("We make WEBSITES") |
+
+---
+
+## 6. Extra prototypes (not from the reels)
+
+Ideas added after the review to test alongside the items above. None of these appeared in the reels, so every value here is **(suggested)**. Same card format: **Before** (naive) vs **After** (crafted).
+
+**Test side by side first:** 6.7 bottom sheet, 6.3 delete with undo, and 6.11 warm tooltips. People tend to have clear preferences about these, so they make the best A/B cards.
+
+### Feedback & state changes
+
+### 6.1 Morphing button label
+"Save" → "Saving…" → "Saved ✓". Characters shared between labels hold still; only the changed characters crossfade/slide.
+- Before: whole label swaps at once. After: per-character diff animation.
+- ~180ms per change, ease-out; tick draws in on the final state (suggested).
+- Test question: does keeping text steady feel calmer than swapping the whole label?
+
+### 6.2 Number roll counter
+Stats, prices or a cart total roll like an odometer when the value changes, each digit column scrolling to its new digit.
+- Before: number snaps to new value (or flashes). After: digits roll, rightmost digits travelling furthest.
+- ~400ms, ease-out; roll up when increasing, down when decreasing (suggested). Use `font-variant-numeric: tabular-nums` so widths don't jitter.
+
+### 6.3 Delete with undo
+Deleting a row collapses it (height → 0) and the gap closes smoothly; an "Undo" toast appears. Pressing Undo animates the row back into its original place.
+- Before: "Are you sure?" confirm dialog. After: instant delete + undo toast.
+- Collapse ~220ms ease-in-out; toast visible ~5s; exit faster than entry (3.3) (suggested).
+- Build both versions as an A/B card.
+
+### 6.4 Copy-to-clipboard morph
+Copy icon crossfades into a tick (reuse 2.13 scale + blur), holds ~1.5s, then reverts (suggested).
+- Before: no feedback or a separate toast. After: the icon itself confirms.
+
+### Gestures & direct manipulation
+
+### 6.5 Swipe-to-action rows
+Swiping a list row reveals Archive (one side) / Delete (other side). Past a threshold the action icon snaps/scales into place to show it's committed; releasing past the threshold completes it, releasing before springs the row back.
+- Threshold ~40% of row width; light haptic-style "snap" scale 1 → 1.15 → 1 on crossing (suggested).
+- Must support pointer (mouse drag) and touch.
+
+### 6.6 Drag to reorder
+The dragged item lifts (scale ~1.03, larger shadow) and its neighbours slide aside to make room; on drop it settles into the slot.
+- Neighbour shift ~200ms ease-out; lift ~120ms (suggested). Keyboard alternative: Space to pick up, arrows to move, Space to drop.
+
+### 6.7 Bottom sheet with snap points
+Sheet snaps to closed / half / full. The resting point is chosen by **flick velocity**, not only drag distance: a fast short flick should beat a slow long drag.
+- Snap points 0%, 50%, 92% of viewport height (suggested).
+- Velocity threshold ~0.5 px/ms: above it, go to the next snap point in the flick direction; below it, go to the nearest (suggested).
+- Spring settle, no overshoot on everyday UI (3.10).
+- Before: distance-only snapping. After: velocity-aware snapping. Show both.
+
+### Navigation & layout
+
+### 6.8 Shrinking header
+On scroll, a large page title shrinks and moves into a compact sticky top bar; scrolling back up restores it.
+- Driven by scroll position (scrubbed, not time-based) over the first ~120px (suggested). Use `animation-timeline: scroll()` where supported, JS fallback.
+
+### 6.9 Page-to-page morph
+A thumbnail on a list page grows into the hero image of the detail page, using the **View Transitions API** (`document.startViewTransition` + matching `view-transition-name`).
+- Before: hard page swap. After: thumbnail morphs into hero. Fallback: plain crossfade where unsupported.
+- Related to 2.12, but across pages/routes instead of within one.
+
+### 6.10 Gliding focus ring
+For keyboard users, a single focus outline element slides and resizes from one focused element to the next instead of jumping.
+- ~150ms ease-out (suggested). Only on `:focus-visible`; instant under reduced motion. Must never hide or lag behind the real focus.
+
+### Timing tricks (felt, not noticed)
+
+### 6.11 Warm tooltips
+The first tooltip waits ~500ms before appearing. Once one is open, moving to neighbouring items shows theirs instantly; the "warm" state ends ~300ms after leaving the group (suggested).
+- Before: every tooltip has the same delay. After: delayed first, instant after.
+
+### 6.12 Menu safe triangle
+In a nested menu, moving the cursor diagonally from a parent item toward its open submenu doesn't close the submenu, even when it crosses other items.
+- Track the triangle between the cursor and the submenu's near edge; keep the submenu open while the cursor stays inside it, with a ~300ms timeout (suggested).
+- Before: submenu closes as the cursor clips a sibling item. After: it stays open. Optional debug toggle to draw the triangle.
+
+### 6.13 Blur-up images
+A tiny (~20px wide) blurred preview shows first, then the full image fades in and sharpens over it once loaded.
+- Blur ~20px → 0, ~300ms (suggested). Simulate slow loading with a delay toggle.
+- A/B against a grey skeleton (2.5).
 
 ---
 
