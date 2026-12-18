@@ -39,5 +39,8 @@ pnpm-debug.log*
 Thumbs.db
 desktop.ini
 
+# Local reference material: saved samples and ideas, other people's work
+_scratch/
+
 # Legacy 2024 assets (unused; font and image licences unverified)
 assets/
