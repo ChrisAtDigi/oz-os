@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { UpgradeKind } from '../sim/types'
-import { block, lambertMaterials } from './parts'
+import { addOutlines, block, shadedMaterials } from './parts'
 
 /** A crate's colour says what is inside before it is opened. */
 export const CRATE_COLOURS: Record<UpgradeKind, number> = {
@@ -126,7 +126,8 @@ export function buildCrate(upgrade: UpgradeKind): CrateView {
   top.position.set(0, 1.07, 0)
   box.add(top)
 
-  const materials = lambertMaterials(box)
+  addOutlines(box)
+  const materials = shadedMaterials(box)
 
   const label = new THREE.Sprite(labelMaterial(0))
   label.scale.setScalar(0.95)

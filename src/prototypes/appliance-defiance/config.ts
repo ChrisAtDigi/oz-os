@@ -80,4 +80,10 @@ export const CONFIG = {
     lookAhead: 12,
   },
   maxPixelRatio: 2,
+
+  /** The hand-animated finish. */
+  style: {
+    /** Drawings per second for characters' poses, as in films animated "on twos". */
+    animationFps: 12,
+  },
 }

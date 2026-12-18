@@ -2,15 +2,18 @@ import * as THREE from 'three'
 import { CONFIG } from '../config'
 import { buddyLane } from '../sim/game'
 import type { GameEvent, GameState } from '../sim/types'
-import { buildSarge, buildToaster, type Character } from './characters'
+import { buildSarge, buildToaster, SARGE_STRIDE_RATE, type Character } from './characters'
+import { createEffects } from './effects'
+import { footfalls, onTwos } from './timing'
 import { buildCrate, CRATE_COLOURS, disposeCrateLabels, type CrateView } from './crate'
 import { laneX, playerX } from './layout'
 import {
+  addOutlines,
   blobShadow,
   block,
   boxGeometry,
   disposeAll,
-  disposeGeometries,
+  disposeShared,
   flatMaterial,
   lumpGeometry,
   prismGeometry,
@@ -128,8 +131,8 @@ export function createRig(host: HTMLElement): Rig {
   /** Distance from the camera to Sarge's line, measured along the view direction. */
   const depthToLine = cameraHome.clone().negate().dot(lookAt.clone().sub(cameraHome).normalize())
 
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x7fae6a, 1.5))
-  const sun = new THREE.DirectionalLight(0xfff4dc, 2.2)
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x7fae6a, 1.1))
+  const sun = new THREE.DirectionalLight(0xfff4dc, 2.8)
   sun.position.set(-5, 10, 6)
   scene.add(sun)
 
@@ -161,6 +164,7 @@ export function createRig(host: HTMLElement): Rig {
   // The garden, likewise.
   const garden = new THREE.Group()
   for (let z = -SCENERY_NEAR; z < SCENERY_FAR; z += SCENERY_PERIOD) addSceneryPeriod(garden, -z)
+  addOutlines(garden, 0.03)
   scene.add(garden)
 
   // Sarge faces up the road, away from the camera.
@@ -195,6 +199,7 @@ export function createRig(host: HTMLElement): Rig {
     cup.rotation.x = Math.PI / 2
     cup.position.z = -0.32
     dart.add(shaft, cup)
+    addOutlines(dart, 0.025)
     scene.add(dart)
     return dart
   }
@@ -207,6 +212,7 @@ export function createRig(host: HTMLElement): Rig {
     heart: [flatMaterial(CRATE_COLOURS.heart), debrisMaterials[1]],
   }
   const debris: Debris[] = []
+  const effects = createEffects(scene)
 
   /** Game time at the last draw, to work out how much time the effects should advance. */
   let lastTime = 0
@@ -214,6 +220,9 @@ export function createRig(host: HTMLElement): Rig {
   let squash = 0
   let kick = 0
   let buddyKick = 0
+  /** Sarge's pose time at the last draw, and his slide, to spot footfalls and lane changes. */
+  let lastPose = 0
+  let lastSlide = 1
 
   const clearDebris = () => {
     for (const piece of debris) scene.remove(piece.mesh)
@@ -254,6 +263,8 @@ export function createRig(host: HTMLElement): Rig {
       // (A resume can step back by a fraction of a step; that is not a new game.)
       if (now < lastTime - 0.5) {
         clearDebris()
+        effects.clear()
+        lastPose = 0
         shake = squash = kick = buddyKick = 0
       }
       const dt = Math.max(0, Math.min(0.1, now - lastTime))
@@ -269,8 +280,15 @@ export function createRig(host: HTMLElement): Rig {
         if (event.type === 'heartLost') {
           squash = 1
           if (!reduced) shake = 1
-        } else if (event.type === 'enemyDefeated' && !reduced) {
-          burst(laneX(event.lane), -event.z)
+        } else if (event.type === 'enemyDefeated') {
+          // Fire and smoke, drawn by hand, in place of the toaster.
+          effects.spawn('boom', laneX(event.lane), 1.2, -event.z + 0.4, reduced ? 0.6 : 1)
+        } else if (event.type === 'enemyHit' || event.type === 'crateHit') {
+          const target =
+            event.type === 'enemyHit'
+              ? state.enemies.find((e) => e.id === event.id)
+              : state.crates.find((c) => c.id === event.id)
+          if (target) effects.spawn('impact', laneX(target.lane), 1, -target.z + 0.5, reduced ? 0.7 : 1)
         }
       }
       shake = Math.max(0, shake - dt / 0.3)
@@ -290,7 +308,22 @@ export function createRig(host: HTMLElement): Rig {
       // Lean into a lane change.
       sarge.root.rotation.z = p.slide < 1 ? Math.sign(laneX(p.lane) - laneX(p.fromLane)) * -0.25 * (1 - p.slide) : 0
       sarge.root.visible = p.safe <= 0 || state.over || Math.floor(now * 10) % 2 === 0
-      sarge.animate(now, 0, squash, kick)
+      const pose = onTwos(now, CONFIG.style.animationFps)
+      sarge.animate(pose, 0, squash, kick)
+      if (!reduced && !state.over) {
+        // A puff of dust each time a foot comes down, and a sweep of it on a lane change.
+        const steps = footfalls(lastPose, pose, SARGE_STRIDE_RATE)
+        for (let i = 0; i < Math.min(steps, 2); i++) {
+          const left = Math.floor((pose * SARGE_STRIDE_RATE) / Math.PI) % 2 === 0
+          effects.spawn('dust', x + (left ? -0.22 : 0.22), 0.3, 0.55, 1, left)
+        }
+        if (lastSlide === 1 && p.slide < 1) {
+          const goingRight = p.lane > p.fromLane
+          effects.spawn('skid', laneX(p.fromLane) + (goingRight ? -0.4 : 0.4), 0.45, 0.6, 1, goingRight)
+        }
+      }
+      lastPose = pose
+      lastSlide = p.slide
 
       // The buddy keeps to the lane beside Sarge, and flickers when about to leave.
       const hasBuddy = p.buddyTime > 0
@@ -300,7 +333,7 @@ export function createRig(host: HTMLElement): Rig {
           ? buddyHolder.position.x + (target - buddyHolder.position.x) * Math.min(1, dt * 16)
           : target
         buddy.root.visible = p.buddyTime > 2 || Math.floor(now * 8) % 2 === 0
-        buddy.animate(now + 0.25, 0, 0, buddyKick)
+        buddy.animate(onTwos(now + 0.25, CONFIG.style.animationFps), 0, 0, buddyKick)
       }
       buddyHolder.visible = hasBuddy
 
@@ -348,7 +381,7 @@ export function createRig(host: HTMLElement): Rig {
         }
         entry.holder.position.set(laneX(enemy.lane), hop, -z)
         // Each one is a little out of step with the others.
-        entry.character.animate(now + enemy.id * 0.37, enemy.flash, enemy.flash * 0.5)
+        entry.character.animate(onTwos(now + enemy.id * 0.37, CONFIG.style.animationFps), enemy.flash, enemy.flash * 0.5)
       }
       for (const [id, entry] of enemies) {
         if (seen.has(id)) continue
@@ -385,6 +418,8 @@ export function createRig(host: HTMLElement): Rig {
         piece.mesh.scale.setScalar(1 - (piece.age / DEBRIS_LIFE) ** 2)
       }
 
+      effects.update(dt, CONFIG.scrollSpeed * dt)
+
       camera.position.set(
         cameraHome.x + Math.sin(now * 95) * 0.16 * shake,
         cameraHome.y + Math.cos(now * 80) * 0.12 * shake,
@@ -395,8 +430,9 @@ export function createRig(host: HTMLElement): Rig {
     },
 
     dispose() {
+      effects.dispose()
       disposeAll(scene)
-      disposeGeometries()
+      disposeShared()
       disposeCrateLabels()
       renderer.dispose()
       // Hand the WebGL context back now; browsers allow only a handful at once.

@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { block, flatMaterial, lambertMaterials, limb, prismGeometry } from './parts'
+import { addOutlines, block, flatMaterial, limb, prismGeometry, shadedMaterials } from './parts'
 
 /**
  * The cast. Each builder returns a character standing on y = 0 and facing +z
@@ -18,6 +18,9 @@ export interface Character {
   animate(t: number, flash: number, squash: number, kick?: number): void
 }
 
+/** Sarge's walk cycle is sin(t * this): his feet come down PI / this seconds apart. */
+export const SARGE_STRIDE_RATE = 13
+
 /** Add `part` to `parent` at a position and hand it back. */
 function place<T extends THREE.Object3D>(parent: THREE.Object3D, part: T, x: number, y: number, z: number): T {
   part.position.set(x, y, z)
@@ -25,7 +28,7 @@ function place<T extends THREE.Object3D>(parent: THREE.Object3D, part: T, x: num
   return part
 }
 
-function applyFlash(materials: THREE.MeshLambertMaterial[], flash: number): void {
+function applyFlash(materials: THREE.MeshToonMaterial[], flash: number): void {
   for (const material of materials) material.emissive.setScalar(flash * 0.85)
 }
 
@@ -102,12 +105,13 @@ export function buildSarge(options: { moustache?: boolean } = {}): Character {
   place(head, block(0.66, 0.14, 0.6, SARGE.helmet), 0, 0.74, 0)
   place(head, block(0.9, 0.06, 0.86, SARGE.uniformDark), 0, 0.44, 0.02)
 
-  const materials = lambertMaterials(root)
+  addOutlines(root)
+  const materials = shadedMaterials(root)
 
   return {
     root,
     animate(t, flash, squash, kick = 0) {
-      const stride = Math.sin(t * 13)
+      const stride = Math.sin(t * SARGE_STRIDE_RATE)
       legs[0].rotation.x = stride * 0.95
       legs[1].rotation.x = -stride * 0.95
       leftArm.rotation.x = -stride * 0.8
@@ -176,7 +180,8 @@ export function buildToaster(): Character {
   })
 
   root.scale.setScalar(1.3)
-  const materials = lambertMaterials(root)
+  addOutlines(root)
+  const materials = shadedMaterials(root)
 
   return {
     root,
