@@ -273,6 +273,26 @@ Rules: the fridge shoots `ice` like the microwave shoots popcorn, with its door 
 
 ---
 
+### Task 7b: Speed rises with every stage (spec section 12)
+
+**Files:** Modify `sim/stages.ts`, `sim/enemies.ts`, `sim/game.ts` (wherever `scrollSpeed` and appliance speed are read), `config.ts`, `render/scene.ts` (stride rate); extend `sim/stages.test.ts`.
+
+**Interfaces (produces):**
+
+```ts
+export function stageSpeed(stage: number): { road: number; enemies: number }   // multipliers; stage 1 → { road: 1, enemies: 1 }
+// GameState exposes the current road speed (e.g. scroll: number) so the renderer and holes/crates read one value
+```
+
+`config.ts`: `speedRamp: { road: 0.06, roadMax: 1.6, enemies: 0.08 }`. Road multiplier `min(roadMax, 1 + road*(stage-1))`; enemy multiplier `1 + enemies*(stage-1)`. Remove the speed part of `lapScale` (keep its hp, numbers and fire-rate parts) so they don't stack.
+
+- [ ] **Step 1: Failing tests:** "stage 1 runs at base speed"; "stage 3 road and appliances are faster than stage 2"; "the road stops at roadMax"; "appliance speed keeps rising past stage 10"; "lap scaling no longer changes appliance speed"; "tells stay at least minTell at stage 12".
+- [ ] **Step 2–3:** Run — FAIL; implement. Crates, holes and scenery scroll at the current road speed; the speed change happens at the stage start (with the burst word), eased over about 2 seconds so nothing jumps.
+- [ ] **Step 4:** Render: Sarge's stride rate scales with the road multiplier.
+- [ ] **Step 5:** `npm test`, `npm run build`; play-check stages 1→3 with short stages (revert after). Commit `feat(appliance-defiance): speed rises with every stage`.
+
+---
+
 ### Task 8: Whole-branch review and fixes
 
 - [ ] Dispatch a fresh reviewer over `git diff main...HEAD -- src` with this plan, the spec and the Review Focus list.

@@ -192,6 +192,12 @@ Difficulty rises without a ceiling: every run eventually ends, which suits a hig
 - A kettle reaching the line costs the usual 20, not 20 plus its blast (5.3).
 - Difficulty has no ceiling; target a good run reaching stage 4 or 5; balance is judged by playing (8).
 
+## 12. Speed rises with every stage (owner's addition, 18 December 2026)
+
+- From stage 2 on, each stage runs faster: Sarge's running pace (the road's scroll, and so crates and holes coming at him) and the appliances' walking speed both step up at each stage, not only from stage 6.
+- Starting values (to tune by playing): road +6% per stage, appliances +8% per stage, both counted from stage 1. The road stops rising at 1.6× so the game stays readable; appliance speed keeps rising with no ceiling (section 8). This stage step replaces the speed part of the lap scaling from 5.4, so the two do not stack.
+- Sarge's stride animation speeds up with the road. Warnings (tells) never drop below 0.6s, as before.
+
 ## 11. Jump, duck and holes (owner's addition, 18 December 2026, approved)
 
 - **Controls.** Jump: Up arrow, W or Space, or a swipe up. Duck: Down arrow or S, or a swipe down. Both are short timed moves of about 0.6s (not held), so touch works the same. Sarge keeps firing while jumping or ducking and can still change lane during either.
