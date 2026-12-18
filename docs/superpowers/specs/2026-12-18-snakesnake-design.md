@@ -1,6 +1,6 @@
 # SnakeSnake — Design
 
-**Status:** draft, awaiting owner approval
+**Status:** approved by the owner, 18 December 2026
 **Date:** 18 December 2026
 **Where it lives:** an OZ game prototype (replaces the "coming soon" placeholder in `src/prototypes/snake-game/`)
 
