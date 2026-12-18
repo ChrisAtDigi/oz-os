@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { ControlCenterDropdown } from '../ControlCenter/ControlCenterDropdown'
+import { launchPrototype } from '../launch'
 import { Clock } from './Clock'
 import styles from './TopSystemBar.module.css'
 
@@ -12,7 +13,7 @@ export function TopSystemBar() {
       <header className={styles.bar} data-vibe-topbar>
         {/* Left — Activities */}
         <div className={styles.left}>
-          <button className={styles.activities}>Activities</button>
+          <button className={styles.activities} onClick={() => launchPrototype('launcher')}>Prototypes</button>
         </div>
 
         {/* Center — Clock */}

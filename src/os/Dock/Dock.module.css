@@ -63,3 +63,11 @@
   border-radius: 50%;
   background: var(--color-accent);
 }
+
+.divider {
+  align-self: center;
+  width: 1px;
+  height: 60%;
+  margin: 0 4px;
+  background: var(--color-border);
+}

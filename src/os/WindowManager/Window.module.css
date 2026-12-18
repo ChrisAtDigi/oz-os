@@ -9,8 +9,8 @@
   border-radius: var(--vibe-window-radius, var(--radius-lg));
   box-shadow: var(--shadow-strong);
   overflow: hidden;
-  min-width: 300px;
-  min-height: 200px;
+  min-width: 320px;
+  min-height: 220px;
 }
 
 .window.focused {
@@ -77,4 +77,29 @@
   flex: 1;
   overflow: auto;
   position: relative;
+  /* Prototypes lay out against their window, not the browser viewport. */
+  container: oz-window / inline-size;
 }
+
+.window.maximized {
+  border-radius: 0;
+  border-left: none;
+  border-right: none;
+  border-top: none;
+}
+
+/* Resize handles: invisible strips along each edge and corner. */
+.handle {
+  position: absolute;
+  z-index: 5;
+  touch-action: none;
+}
+
+.handle_n  { top: 0;    left: 10px;  right: 10px; height: 6px; cursor: ns-resize; }
+.handle_s  { bottom: 0; left: 10px;  right: 10px; height: 6px; cursor: ns-resize; }
+.handle_e  { right: 0;  top: 10px;   bottom: 10px; width: 6px; cursor: ew-resize; }
+.handle_w  { left: 0;   top: 10px;   bottom: 10px; width: 6px; cursor: ew-resize; }
+.handle_ne { top: 0;    right: 0;  width: 12px; height: 12px; cursor: nesw-resize; }
+.handle_sw { bottom: 0; left: 0;   width: 12px; height: 12px; cursor: nesw-resize; }
+.handle_nw { top: 0;    left: 0;   width: 12px; height: 12px; cursor: nwse-resize; }
+.handle_se { bottom: 0; right: 0;  width: 12px; height: 12px; cursor: nwse-resize; }

@@ -1,7 +1,7 @@
 import { AnimatePresence } from 'framer-motion'
 import { useWindowStore } from '../../stores/windowStore'
 import { Window } from './Window'
-import { AppRenderer } from '../../apps/AppRenderer'
+import { PrototypeRenderer } from './PrototypeRenderer'
 
 export function WindowManager() {
   const { windows } = useWindowStore()
@@ -11,7 +11,7 @@ export function WindowManager() {
       <AnimatePresence>
         {windows.map((win) => (
           <Window key={win.id} window={win}>
-            <AppRenderer appId={win.appId} windowId={win.id} />
+            <PrototypeRenderer appId={win.appId} windowId={win.id} />
           </Window>
         ))}
       </AnimatePresence>

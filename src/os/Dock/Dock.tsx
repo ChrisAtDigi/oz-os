@@ -1,41 +1,47 @@
 import { motion } from 'framer-motion'
-import { useAppsStore } from '../../stores/appsStore'
+import { registry } from '../../prototypes/registry'
 import { useWindowStore } from '../../stores/windowStore'
 import { useMotion } from '../../motion'
+import { launchPrototype } from '../launch'
 import styles from './Dock.module.css'
 
+/**
+ * The dock shows the pinned items (launcher, Settings and so on), then any
+ * other prototypes that are currently open. The full library lives in the
+ * launcher, so the dock stays short however many prototypes exist.
+ */
 export function Dock() {
-  const { apps } = useAppsStore()
-  const { windows, openWindow } = useWindowStore()
+  const windows = useWindowStore((s) => s.windows)
 
-  const pinnedApps = apps.filter((a) => a.pinned)
-
-  function launch(appId: string) {
-    const app = apps.find((a) => a.id === appId)
-    if (!app) return
-    openWindow({
-      appId: app.id,
-      title: app.label,
-      width: app.defaultWidth,
-      height: app.defaultHeight,
-    })
-  }
+  const pinnedIds = new Set(registry.pinned.map((p) => p.id))
+  const runningIds = [...new Set(windows.map((w) => w.appId))]
+  const runningOthers = runningIds
+    .filter((id) => !pinnedIds.has(id))
+    .map((id) => registry.byId[id])
+    .filter(Boolean)
 
   return (
-    <nav className={styles.dockWrapper} aria-label="App Dock">
+    <nav className={styles.dockWrapper} aria-label="Dock">
       <div className={styles.dock} data-vibe-dock>
-        {pinnedApps.map((app) => {
-          const isRunning = windows.some((w) => w.appId === app.id)
-          return (
-            <DockItem
-              key={app.id}
-              icon={app.icon}
-              label={app.label}
-              running={isRunning}
-              onClick={() => launch(app.id)}
-            />
-          )
-        })}
+        {registry.pinned.map((p) => (
+          <DockItem
+            key={p.id}
+            icon={p.icon}
+            label={p.title}
+            running={runningIds.includes(p.id)}
+            onClick={() => launchPrototype(p.id)}
+          />
+        ))}
+        {runningOthers.length > 0 && <span className={styles.divider} aria-hidden />}
+        {runningOthers.map((p) => (
+          <DockItem
+            key={p.id}
+            icon={p.icon}
+            label={p.title}
+            running
+            onClick={() => launchPrototype(p.id)}
+          />
+        ))}
       </div>
     </nav>
   )
@@ -55,6 +61,7 @@ function DockItem({ icon, label, running, onClick }: DockItemProps) {
       className={styles.item}
       onClick={onClick}
       title={label}
+      aria-label={label}
       whileHover={{ scale: 1.2, y: -6 }}
       whileTap={{ scale: 0.92 }}
       transition={t.spring.snappy}

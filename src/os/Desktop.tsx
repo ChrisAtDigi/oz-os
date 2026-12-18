@@ -13,7 +13,7 @@ export function Desktop() {
       <TopSystemBar />
 
       {/* Window layer */}
-      <main className={styles.workspace}>
+      <main className={styles.workspace} data-oz-workspace>
         <WindowManager />
       </main>
 
