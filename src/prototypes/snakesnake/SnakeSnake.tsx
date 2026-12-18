@@ -93,10 +93,10 @@ export function SnakeSnake(_props: PrototypeProps) {
       const config = classicConfig(level, orientation)
       if (config.width !== game.current.config.width) game.current = createGame(config, 1)
     }
-    rig.current?.resize(frame.width, frame.height)
+    rig.current?.resize(frame.width, frame.height, pad)
     draw()
     // `draw` reads only refs and `reduced`.
-  }, [frame.width, frame.height, screen, reduced, failed, level])
+  }, [frame.width, frame.height, screen, reduced, failed, level, pad])
 
   // Pause when the window is minimised or another window takes focus.
   useEffect(() => {
