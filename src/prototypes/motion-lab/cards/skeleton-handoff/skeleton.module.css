@@ -1,0 +1,66 @@
+.card {
+  position: relative;
+  width: 150px;
+  height: 138px;
+  overflow: hidden;
+}
+
+/* The naive skeleton does not match the loaded card's size. */
+.naiveLoading {
+  width: 120px;
+  height: 96px;
+}
+
+.layer {
+  position: absolute;
+  inset: 0;
+}
+
+.image {
+  height: 86px;
+  background:
+    radial-gradient(circle at 50% 62%, #fff3d6 0 12px, transparent 13px),
+    radial-gradient(circle at 50% 62%, rgba(255, 220, 150, 0.55) 0 30px, transparent 31px),
+    linear-gradient(135deg, #ff8a3d, #ff5a1f);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 10px;
+  font-size: 12px;
+  line-height: 1.25;
+  color: var(--color-text);
+}
+
+.body span {
+  font-size: 11px;
+  color: var(--color-muted);
+}
+
+.bone {
+  display: block;
+  background: var(--color-surface);
+  border-radius: var(--radius-sm);
+}
+
+.boneImage {
+  height: 86px;
+  border-radius: 0;
+}
+
+.boneImage.compact {
+  height: 48px;
+}
+
+.boneLine {
+  width: 80%;
+  height: 12px;
+  margin-top: 2px;
+}
+
+.boneShort {
+  width: 45%;
+  height: 10px;
+}

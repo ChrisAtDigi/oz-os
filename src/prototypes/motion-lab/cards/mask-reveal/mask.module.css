@@ -1,0 +1,30 @@
+.card {
+  position: relative;
+  width: 160px;
+  height: 120px;
+  margin: 0;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #ffe9d6;
+}
+
+/* Three scoops, drawn with gradients. */
+.art {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 30% 46%, #ff7aa8 0 22px, transparent 23px),
+    radial-gradient(circle at 52% 34%, #ffd166 0 24px, transparent 25px),
+    radial-gradient(circle at 72% 48%, #7fd8be 0 21px, transparent 22px),
+    linear-gradient(160deg, #fff1e0, #ffc9a3);
+  will-change: transform;
+}
+
+.card figcaption {
+  position: absolute;
+  left: 10px;
+  bottom: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #5a2a12;
+}

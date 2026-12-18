@@ -1,0 +1,31 @@
+.viewport {
+  width: 150px;
+  overflow: hidden;
+  touch-action: none;
+}
+
+.list {
+  padding: 4px;
+  list-style: none;
+  cursor: grab;
+  will-change: transform;
+}
+
+.list:active {
+  cursor: grabbing;
+}
+
+.row {
+  height: 26px;
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  font-size: 12px;
+  color: var(--color-text);
+  border-radius: var(--radius-sm);
+  user-select: none;
+}
+
+.row:nth-child(odd) {
+  background: var(--color-surface);
+}
