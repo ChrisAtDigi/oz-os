@@ -36,8 +36,35 @@ export const CONFIG = {
   /** How long the white hit flash lasts. */
   flashTime: 0.12,
 
-  /** Speed the road and scenery slide past, giving the feeling of running. */
-  scrollSpeed: 6,
+  /**
+   * Speed the road and scenery slide past, giving the feeling of running.
+   * Crates ride the road at this speed. It must stay below every enemy's
+   * speed, so enemies walk forwards over the ground and overtake crates.
+   */
+  scrollSpeed: 3.2,
+
+  /** Most rapid-fire steps Sarge can hold. */
+  rapidFireMax: 4,
+  /** Each rapid-fire step multiplies the time between volleys by this. */
+  rapidFireFactor: 0.84,
+  /** Most darts in one volley. */
+  dartCountMax: 3,
+  /** Sideways gap between darts in a volley. */
+  dartSpread: 0.36,
+
+  /** Seconds a buddy stays. */
+  buddyTime: 15,
+  buddyFireInterval: 0.34,
+
+  /** Seconds until the first crate, and between crates after that. */
+  crateFirst: 5,
+  crateInterval: 7,
+  /** A crate and a new enemy never appear in the same lane within this distance of the far end. */
+  crateClearance: 5,
+  /** Darts needed to open a crate, by what is inside. */
+  crateHits: { rapid: 6, double: 8, buddy: 7, heart: 5 },
+  /** How often each kind turns up, relative to the others. */
+  crateWeights: { rapid: 3, double: 2, buddy: 2, heart: 2 },
 
   maxEnemies: 40,
   maxDarts: 60,

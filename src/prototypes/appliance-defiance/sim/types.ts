@@ -20,6 +20,28 @@ export interface Player {
   hearts: number
   /** Seconds of safety left after losing a heart. */
   safe: number
+  /** Rapid-fire steps held, 0 to `CONFIG.rapidFireMax`. */
+  fireLevel: number
+  /** Darts per volley, 1 to `CONFIG.dartCountMax`. */
+  dartCount: number
+  /** Seconds the buddy has left. 0 means no buddy. */
+  buddyTime: number
+  /** Seconds until the buddy's next dart. */
+  buddyCooldown: number
+}
+
+export type UpgradeKind = 'rapid' | 'double' | 'buddy' | 'heart'
+
+export interface Crate {
+  id: number
+  lane: number
+  /** Distance up the road from Sarge's line. */
+  z: number
+  /** Darts still needed to open it. */
+  hits: number
+  upgrade: UpgradeKind
+  /** 1 when just hit, fading to 0. */
+  flash: number
 }
 
 export interface Enemy {
@@ -37,6 +59,8 @@ export interface Dart {
   id: number
   lane: number
   z: number
+  /** Sideways offset from the lane centre, so a volley flies side by side. */
+  dx: number
 }
 
 export interface GameState {
@@ -47,17 +71,23 @@ export interface GameState {
   nextId: number
   /** Seconds until the next enemy appears. */
   spawnTimer: number
+  /** Seconds until the next crate appears. */
+  crateTimer: number
   score: number
   over: boolean
   player: Player
   enemies: Enemy[]
+  crates: Crate[]
   darts: Dart[]
 }
 
 /** Things that happened during a step, for the picture and (later) sound. */
 export type GameEvent =
-  | { type: 'dartFired'; lane: number }
+  | { type: 'dartFired'; lane: number; by: 'sarge' | 'buddy' }
   | { type: 'enemyHit'; id: number }
   | { type: 'enemyDefeated'; id: number; lane: number; z: number }
+  | { type: 'crateHit'; id: number }
+  | { type: 'crateOpened'; id: number; lane: number; z: number; upgrade: UpgradeKind }
+  | { type: 'upgradeGained'; upgrade: UpgradeKind }
   | { type: 'heartLost'; hearts: number }
   | { type: 'gameOver' }

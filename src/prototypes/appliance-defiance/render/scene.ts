@@ -1,7 +1,9 @@
 import * as THREE from 'three'
 import { CONFIG } from '../config'
+import { buddyLane } from '../sim/game'
 import type { GameEvent, GameState } from '../sim/types'
 import { buildSarge, buildToaster, type Character } from './characters'
+import { buildCrate, CRATE_COLOURS, disposeCrateLabels, type CrateView } from './crate'
 import { laneX, playerX } from './layout'
 import {
   blobShadow,
@@ -63,6 +65,9 @@ interface Debris {
   age: number
 }
 const DEBRIS_LIFE = 0.6
+/** An enemy within this distance of a crate in its lane is in the air over it. */
+const HOP_REACH = 1.5
+const HOP_HEIGHT = 1.35
 
 /** Build the garden beside the path for one scenery period, starting at z = 0 and running to -period. */
 function addSceneryPeriod(parent: THREE.Group, z0: number): void {
@@ -166,7 +171,17 @@ export function createRig(host: HTMLElement): Rig {
   sargeHolder.add(sarge.root, blobShadow(0.72))
   scene.add(sargeHolder)
 
+  // The buddy: a smaller Sarge with no moustache, beside him for a while.
+  const buddy = buildSarge({ moustache: false })
+  const buddyHolder = new THREE.Group()
+  buddy.root.rotation.y = Math.PI
+  buddyHolder.add(buddy.root, blobShadow(0.55))
+  buddyHolder.position.z = 0.5
+  buddyHolder.visible = false
+  scene.add(buddyHolder)
+
   const enemies = new Map<number, { character: Character; holder: THREE.Group }>()
+  const crates = new Map<number, CrateView>()
 
   // Darts are pooled: made as needed, hidden when spare.
   const dartMaterial = flatMaterial(COLOURS.dart)
@@ -185,6 +200,12 @@ export function createRig(host: HTMLElement): Rig {
   }
 
   const debrisMaterials = COLOURS.debris.map(flatMaterial)
+  const crateDebris = {
+    rapid: [flatMaterial(CRATE_COLOURS.rapid), debrisMaterials[1]],
+    double: [flatMaterial(CRATE_COLOURS.double), debrisMaterials[1]],
+    buddy: [flatMaterial(CRATE_COLOURS.buddy), debrisMaterials[1]],
+    heart: [flatMaterial(CRATE_COLOURS.heart), debrisMaterials[1]],
+  }
   const debris: Debris[] = []
 
   /** Game time at the last draw, to work out how much time the effects should advance. */
@@ -192,15 +213,16 @@ export function createRig(host: HTMLElement): Rig {
   let shake = 0
   let squash = 0
   let kick = 0
+  let buddyKick = 0
 
   const clearDebris = () => {
     for (const piece of debris) scene.remove(piece.mesh)
     debris.length = 0
   }
 
-  const burst = (x: number, z: number) => {
+  const burst = (x: number, z: number, materials: THREE.Material[] = debrisMaterials) => {
     for (let i = 0; i < 8; i++) {
-      const mesh = new THREE.Mesh(boxGeometry(0.24, 0.24, 0.24), debrisMaterials[i % debrisMaterials.length])
+      const mesh = new THREE.Mesh(boxGeometry(0.24, 0.24, 0.24), materials[i % materials.length])
       mesh.position.set(x, 0.7, z)
       scene.add(mesh)
       const angle = (i / 8) * Math.PI * 2 + x + z
@@ -232,14 +254,19 @@ export function createRig(host: HTMLElement): Rig {
       // (A resume can step back by a fraction of a step; that is not a new game.)
       if (now < lastTime - 0.5) {
         clearDebris()
-        shake = squash = kick = 0
+        shake = squash = kick = buddyKick = 0
       }
       const dt = Math.max(0, Math.min(0.1, now - lastTime))
       lastTime = now
 
       for (const event of events) {
-        if (event.type === 'dartFired') kick = 1
-        else if (event.type === 'heartLost') {
+        if (event.type === 'dartFired') {
+          if (event.by === 'sarge') kick = 1
+          else buddyKick = 1
+        } else if (event.type === 'crateOpened') {
+          if (!reduced) burst(laneX(event.lane), -event.z, crateDebris[event.upgrade])
+        }
+        if (event.type === 'heartLost') {
           squash = 1
           if (!reduced) shake = 1
         } else if (event.type === 'enemyDefeated' && !reduced) {
@@ -249,6 +276,7 @@ export function createRig(host: HTMLElement): Rig {
       shake = Math.max(0, shake - dt / 0.3)
       squash = Math.max(0, squash - dt / 0.25)
       kick = Math.max(0, kick - dt / 0.1)
+      buddyKick = Math.max(0, buddyKick - dt / 0.1)
 
       // Scenery slides towards the camera and wraps.
       const travelled = now * CONFIG.scrollSpeed
@@ -264,6 +292,39 @@ export function createRig(host: HTMLElement): Rig {
       sarge.root.visible = p.safe <= 0 || state.over || Math.floor(now * 10) % 2 === 0
       sarge.animate(now, 0, squash, kick)
 
+      // The buddy keeps to the lane beside Sarge, and flickers when about to leave.
+      const hasBuddy = p.buddyTime > 0
+      if (hasBuddy) {
+        const target = laneX(buddyLane(p))
+        buddyHolder.position.x = buddyHolder.visible
+          ? buddyHolder.position.x + (target - buddyHolder.position.x) * Math.min(1, dt * 16)
+          : target
+        buddy.root.visible = p.buddyTime > 2 || Math.floor(now * 8) % 2 === 0
+        buddy.animate(now + 0.25, 0, 0, buddyKick)
+      }
+      buddyHolder.visible = hasBuddy
+
+      // Crates ride the road.
+      const cratesSeen = new Set<number>()
+      for (const crate of state.crates) {
+        cratesSeen.add(crate.id)
+        let view = crates.get(crate.id)
+        if (!view) {
+          view = buildCrate(crate.upgrade)
+          scene.add(view.root)
+          crates.set(crate.id, view)
+        }
+        view.root.position.set(laneX(crate.lane), 0, -(crate.z - CONFIG.scrollSpeed * CONFIG.step * alpha))
+        view.setHits(crate.hits)
+        view.setFlash(crate.flash)
+      }
+      for (const [id, view] of crates) {
+        if (cratesSeen.has(id)) continue
+        scene.remove(view.root)
+        disposeAll(view.root.children[0])
+        crates.delete(id)
+      }
+
       // Enemies: make the new, move the living, remove the gone.
       const seen = new Set<number>()
       for (const enemy of state.enemies) {
@@ -278,7 +339,14 @@ export function createRig(host: HTMLElement): Rig {
           enemies.set(enemy.id, entry)
         }
         const z = enemy.z - CONFIG[enemy.kind].speed * CONFIG.step * alpha
-        entry.holder.position.set(laneX(enemy.lane), 0, -z)
+        // An enemy that catches a crate hops over it.
+        let hop = 0
+        for (const crate of state.crates) {
+          if (crate.lane !== enemy.lane) continue
+          const gap = Math.abs(crate.z - enemy.z) / HOP_REACH
+          if (gap < 1) hop = Math.max(hop, (1 - gap * gap) * HOP_HEIGHT)
+        }
+        entry.holder.position.set(laneX(enemy.lane), hop, -z)
         // Each one is a little out of step with the others.
         entry.character.animate(now + enemy.id * 0.37, enemy.flash, enemy.flash * 0.5)
       }
@@ -294,7 +362,7 @@ export function createRig(host: HTMLElement): Rig {
       for (let i = 0; i < darts.length; i++) {
         const dart = state.darts[i]
         darts[i].visible = !!dart
-        if (dart) darts[i].position.set(laneX(dart.lane), DART_HEIGHT, -(dart.z + CONFIG.dartSpeed * CONFIG.step * alpha))
+        if (dart) darts[i].position.set(laneX(dart.lane) + dart.dx, DART_HEIGHT, -(dart.z + CONFIG.dartSpeed * CONFIG.step * alpha))
       }
 
       // Bits of toaster.
@@ -329,6 +397,7 @@ export function createRig(host: HTMLElement): Rig {
     dispose() {
       disposeAll(scene)
       disposeGeometries()
+      disposeCrateLabels()
       renderer.dispose()
       // Hand the WebGL context back now; browsers allow only a handful at once.
       renderer.forceContextLoss()

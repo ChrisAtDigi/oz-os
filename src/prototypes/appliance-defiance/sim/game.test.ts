@@ -19,6 +19,7 @@ function toaster(id: number, lane: number, z: number, hp = 3): Enemy {
 function quietGame(seed = 1): GameState {
   const g = createGame(seed)
   g.spawnTimer = 999
+  g.crateTimer = 999
   return g
 }
 
@@ -79,7 +80,7 @@ describe('darts', () => {
   it('a fast dart cannot skip through an enemy', () => {
     const g = quietGame()
     g.player.fireCooldown = 999
-    g.darts.push({ id: 1, lane: 1, z: 9.9 })
+    g.darts.push({ id: 1, lane: 1, z: 9.9, dx: 0 })
     g.enemies.push(toaster(90, 1, 10.2))
     step(g, { steer: 0 }, [])
     expect(g.enemies[0].hp).toBe(2)

@@ -16,6 +16,20 @@ type Screen = 'title' | 'playing' | 'paused' | 'over'
 const CONFIRM_KEYS = ['Enter', ' ']
 const PAUSE_KEYS = ['p', 'P', 'Escape']
 
+/** What the HUD shows. It changes a few times a minute, not every frame. */
+interface Hud {
+  hearts: number
+  score: number
+  /** Rapid-fire steps held. */
+  fire: number
+  /** Darts per volley. */
+  darts: number
+  /** Whole seconds the buddy has left; 0 for no buddy. */
+  buddy: number
+}
+
+const FRESH_HUD: Hud = { hearts: CONFIG.hearts, score: 0, fire: 0, darts: 1, buddy: 0 }
+
 /** Appliance Defiance: hold the garden path against the toasters. */
 export function ApplianceDefiance(_props: PrototypeProps) {
   const frame = useWindowFrame()
@@ -35,7 +49,7 @@ export function ApplianceDefiance(_props: PrototypeProps) {
 
   const [screen, setScreen] = useState<Screen>('title')
   const [failed, setFailed] = useState(false)
-  const [hud, setHud] = useState({ hearts: CONFIG.hearts, score: 0 })
+  const [hud, setHud] = useState<Hud>(FRESH_HUD)
 
   const draw = () => {
     rig.current?.render(game.current, events.current, alpha.current, reduced)
@@ -85,8 +99,16 @@ export function ApplianceDefiance(_props: PrototypeProps) {
       step(g, { steer: steers.current.shift() ?? 0 }, events.current)
     })
     draw()
-    if (g.player.hearts !== hud.hearts || g.score !== hud.score) {
-      setHud({ hearts: g.player.hearts, score: g.score })
+    const p = g.player
+    const buddy = Math.ceil(p.buddyTime)
+    if (
+      p.hearts !== hud.hearts ||
+      g.score !== hud.score ||
+      p.fireLevel !== hud.fire ||
+      p.dartCount !== hud.darts ||
+      buddy !== hud.buddy
+    ) {
+      setHud({ hearts: p.hearts, score: g.score, fire: p.fireLevel, darts: p.dartCount, buddy })
     }
     if (g.over) setScreen('over')
   }, frame.visible && frame.focused && screen === 'playing' && !failed)
@@ -97,7 +119,7 @@ export function ApplianceDefiance(_props: PrototypeProps) {
     steers.current.length = 0
     events.current.length = 0
     alpha.current = 0
-    setHud({ hearts: CONFIG.hearts, score: 0 })
+    setHud(FRESH_HUD)
     setScreen('playing')
     root.current?.focus()
   }
@@ -163,6 +185,23 @@ export function ApplianceDefiance(_props: PrototypeProps) {
                 ))}
               </span>
               <span className={styles.score}>{hud.score}</span>
+              <span className={styles.upgrades}>
+                {hud.fire > 0 && (
+                  <span className={styles.chip} data-kind="rapid">
+                    Rapid fire {hud.fire}/{CONFIG.rapidFireMax}
+                  </span>
+                )}
+                {hud.darts > 1 && (
+                  <span className={styles.chip} data-kind="double">
+                    Darts ×{hud.darts}
+                  </span>
+                )}
+                {hud.buddy > 0 && (
+                  <span className={styles.chip} data-kind="buddy">
+                    Buddy {hud.buddy}s
+                  </span>
+                )}
+              </span>
             </div>
           )}
 
