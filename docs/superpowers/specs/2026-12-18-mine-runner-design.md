@@ -1,6 +1,6 @@
 # Mine Runner (working title) — Design for the first browser slice
 
-**Status:** draft, awaiting owner approval
+**Status:** approved by the owner, 18 December 2026
 **Date:** 18 December 2026
 **Where it lives:** an OZ game prototype on the Games shelf; **not** part of the future kids' games hub.
 
