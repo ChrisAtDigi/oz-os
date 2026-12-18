@@ -1,0 +1,65 @@
+.dockWrapper {
+  position: fixed;
+  bottom: 12px;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  z-index: 900;
+  pointer-events: none;
+}
+
+.dock {
+  pointer-events: all;
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 8px 14px;
+  background: var(--vibe-panel-bg);
+  backdrop-filter: blur(var(--vibe-panel-blur, 0px));
+  -webkit-backdrop-filter: blur(var(--vibe-panel-blur, 0px));
+  border: var(--vibe-panel-border);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-strong);
+  height: var(--vibe-dock-height, 56px);
+}
+
+/* Tiles vibe — square corners */
+[data-vibe='tiles'] .dock {
+  border-radius: var(--radius-xl);
+  gap: 4px;
+}
+
+.item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: var(--radius-md);
+  background: transparent;
+  transition: background var(--motion-fast) ease;
+}
+
+.item:hover {
+  background: var(--color-accent-soft);
+}
+
+.icon {
+  font-size: 24px;
+  line-height: 1;
+  display: block;
+}
+
+.indicator {
+  position: absolute;
+  bottom: -6px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--color-accent);
+}

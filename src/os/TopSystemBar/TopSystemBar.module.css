@@ -1,0 +1,84 @@
+.bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--vibe-topbar-height, 32px);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+  background: var(--vibe-panel-bg);
+  backdrop-filter: blur(var(--vibe-panel-blur, 0px));
+  -webkit-backdrop-filter: blur(var(--vibe-panel-blur, 0px));
+  border-bottom: var(--vibe-panel-border);
+  user-select: none;
+}
+
+.left,
+.right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+}
+
+.right {
+  justify-content: flex-end;
+}
+
+.center {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+}
+
+.activities {
+  color: var(--color-text);
+  font-size: 12px;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  transition: background var(--motion-fast) ease;
+}
+
+.activities:hover {
+  background: var(--color-accent-soft);
+}
+
+.sysIcon {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--color-text);
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  transition: background var(--motion-fast) ease;
+}
+
+.sysIcon:hover {
+  background: var(--color-accent-soft);
+}
+
+.iconLabel {
+  opacity: 0.7;
+}
+
+.clock {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.clockTime {
+  color: var(--color-text);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.clockDate {
+  color: var(--color-muted);
+  font-size: 11px;
+}
