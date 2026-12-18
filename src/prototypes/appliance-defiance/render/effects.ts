@@ -8,7 +8,7 @@ import { effectFrame } from './timing'
  * here in code, at start-up, so there are no image files.
  */
 
-export type EffectKind = 'impact' | 'boom' | 'dust' | 'skid'
+export type EffectKind = 'impact' | 'boom' | 'blast' | 'steam' | 'dust' | 'skid'
 
 /** Drawings per second. Matches the characters, who also move on twos. */
 const FPS = 12
@@ -158,6 +158,57 @@ const SPECS: Record<EffectKind, Spec> = {
         if (f < 6) puffs.push({ x: 0.5, y: 0.5, r: 0.1 + smoke * 0.08 })
         cloud(ctx, puffs, '#e3e1e6', '#a9a6b0')
       }
+    },
+  },
+
+  // A kettle going off: the boom, bigger, with a white ring of steam rolling out low around it.
+  blast: {
+    px: 320,
+    size: 7.2,
+    frames: 10,
+    grounded: false,
+    draw(ctx, f, frames) {
+      const w = ctx.canvas.width
+      // The steam ring sits behind the fireball, squashed so it reads as lying on the road.
+      if (f >= 1 && f < 9) {
+        const t = Math.min(1, f / 6)
+        // Fading puffs get smaller and so does their ink, so they never shrink to dark dots.
+        const fade = f < 7 ? 1 : 1 - (f - 6) * 0.3
+        const rand = wobble(41)
+        const radius = 0.22 + t * 0.24
+        const puffs: Puff[] = Array.from({ length: 14 }, (_, i) => {
+          const angle = (i / 14) * Math.PI * 2 + rand() * 0.2
+          return {
+            x: 0.5 + Math.cos(angle) * radius,
+            y: 0.6 + Math.sin(angle) * radius * 0.42,
+            r: (0.05 + rand() * 0.025) * fade * (0.7 + t * 0.5),
+          }
+        })
+        cloud(ctx, puffs, '#ffffff', '#cfe3ec', 0.022 * fade)
+      }
+      // The fireball and smoke, as the toaster's boom, drawn smaller in the middle of this larger card.
+      const inner = document.createElement('canvas')
+      inner.width = inner.height = Math.round(w * 0.66)
+      SPECS.boom.draw(inner.getContext('2d')!, Math.min(f, SPECS.boom.frames - 1), frames)
+      ctx.drawImage(inner, (w - inner.width) / 2, (w - inner.width) / 2 - w * 0.06)
+    },
+  },
+
+  // A puff of steam from an angry kettle's spout: a small curl that rises and thins.
+  steam: {
+    px: 96,
+    size: 0.75,
+    frames: 4,
+    grounded: false,
+    draw(ctx, f) {
+      const lift = f * 0.08
+      const grow = [0.6, 1, 1, 0.7][f]
+      const puffs: Puff[] = [
+        { x: 0.45, y: 0.66 - lift, r: 0.15 * grow },
+        { x: 0.6, y: 0.56 - lift, r: 0.12 * grow },
+        { x: 0.48, y: 0.46 - lift, r: f < 3 ? 0.1 * grow : 0.06 },
+      ]
+      cloud(ctx, puffs, '#ffffff', '#cfe3ec', 0.03)
     },
   },
 

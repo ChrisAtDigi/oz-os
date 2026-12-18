@@ -1,5 +1,7 @@
 import { CONFIG } from '../config'
-import { dartCount, fireLevel, grant } from './upgrades'
+import { crateDamaged } from './damage'
+import { enemyDamaged } from './enemies'
+import { dartCount, fireLevel } from './upgrades'
 import type { Crate, Enemy, GameEvent, GameState, Player, Steer } from './types'
 
 /** The lane the buddy stands in: beside Sarge, on his right unless Sarge is at the right edge. */
@@ -85,23 +87,11 @@ export function moveDarts(state: GameState, events: GameEvent[]): void {
       if (!crate || c.z < crate.z) crate = c
     }
     if (crate && (!enemy || crate.z < enemy.z)) {
-      crate.hits -= 1
-      crate.flash = 1
-      events.push({ type: 'crateHit', id: crate.id })
-      if (crate.hits <= 0) {
-        events.push({ type: 'crateOpened', id: crate.id, lane: crate.lane, z: crate.z, upgrade: crate.upgrade })
-        grant(state, crate.upgrade, events)
-      }
+      crateDamaged(state, crate, 1, events)
       continue
     }
     if (enemy) {
-      enemy.hp -= 1
-      enemy.flash = 1
-      events.push({ type: 'enemyHit', id: enemy.id })
-      if (enemy.hp <= 0) {
-        state.score += CONFIG[enemy.kind].points
-        events.push({ type: 'enemyDefeated', id: enemy.id, lane: enemy.lane, z: enemy.z })
-      }
+      enemyDamaged(state, enemy, 1, events)
       continue
     }
     dart.z += travel

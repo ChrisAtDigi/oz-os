@@ -26,7 +26,24 @@ export const CONFIG = {
   /** Seconds Sarge cannot be hurt after a hit. */
   safeTime: 1.5,
 
-  toaster: { hp: 3, speed: 4.2, points: 10 },
+  /**
+   * The cast. `hp` is darts to destroy, `speed` metres a second down the road.
+   * A kettle below full health is angry and runs at `angrySpeed`.
+   */
+  enemies: {
+    toaster: { hp: 3, speed: 4.2, points: 10 },
+    kettle: { hp: 4, speed: 3.4, angrySpeed: 6, points: 25 },
+    // Not in play yet: they join in later stages.
+    vacuum: { hp: 2, speed: 6.5, points: 20 },
+    microwave: { hp: 5, speed: 3.2, points: 35 },
+    fridge: { hp: 12, speed: 2.2, points: 60 },
+    blender: { hp: 6, speed: 3.6, points: 50 },
+  },
+  /** A kettle's explosion: reach in metres (lanes are `laneWidth` apart) and the hits it deals appliances and crates. */
+  blast: { radius: 2.6, damage: 3 },
+  /** In stage 1, kettles join the toasters after this many seconds, as about this share of arrivals. */
+  kettleFrom: 15,
+  kettleShare: 0.25,
 
   /** Seconds between toasters at the start, and once the ramp is over. */
   spawnIntervalStart: 1.5,
@@ -66,7 +83,7 @@ export const CONFIG = {
   crateHits: { rapid: 6, double: 8, buddy: 7, health: 5 },
   /**
    * How often each kind turns up, relative to the others. Health is weighted up as
-   * health falls: × (1 + `healthCrateBias` × the fraction of health missing).
+   * health falls: Ã— (1 + `healthCrateBias` Ã— the fraction of health missing).
    */
   crateWeights: { rapid: 3, double: 2, buddy: 2, health: 2 },
   healthCrateBias: 2,

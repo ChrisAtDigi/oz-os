@@ -1,5 +1,6 @@
 import { nextRandom } from '../../../game/random'
 import { CONFIG } from '../config'
+import { newEnemy } from './enemies'
 import { canUse } from './upgrades'
 import type { GameState } from './types'
 
@@ -24,7 +25,7 @@ export function moveCrates(state: GameState): void {
   for (const crate of state.crates) {
     crate.z -= CONFIG.scrollSpeed * CONFIG.step
     crate.flash = Math.max(0, crate.flash - CONFIG.step / CONFIG.flashTime)
-    if (crate.z > 0) kept.push(crate)
+    if (crate.z > 0 && crate.hits > 0) kept.push(crate)
   }
   state.crates = kept
 }
@@ -47,14 +48,9 @@ export function spawnEnemy(state: GameState): void {
   // Never appear just behind a crate: it would arrive hidden.
   const lanes = clearLanes(state.crates)
   if (lanes.length === 0) return
-  state.enemies.push({
-    id: state.nextId++,
-    kind: 'toaster',
-    lane: lanes[Math.floor(random(state) * lanes.length)],
-    z: CONFIG.roadLength,
-    hp: CONFIG.toaster.hp,
-    flash: 0,
-  })
+  const lane = lanes[Math.floor(random(state) * lanes.length)]
+  const kettle = state.time >= CONFIG.kettleFrom && random(state) < CONFIG.kettleShare
+  state.enemies.push(newEnemy(state, kettle ? 'kettle' : 'toaster', lane, CONFIG.roadLength))
 }
 
 /** What the next crate holds: weighted, never something Sarge cannot use, and health more often as health falls. */

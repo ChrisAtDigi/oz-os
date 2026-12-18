@@ -16,7 +16,7 @@ function crate(id: number, lane: number, z: number, upgrade: UpgradeKind, hits =
 }
 
 function toaster(id: number, lane: number, z: number, hp = 3): Enemy {
-  return { id, kind: 'toaster', lane, z, hp, flash: 0 }
+  return { id, kind: 'toaster', lane, z, hp, maxHp: 3, flash: 0, state: 'walk', timer: 0, shots: 0, fromLane: lane }
 }
 
 /** A game where nothing arrives on its own. */

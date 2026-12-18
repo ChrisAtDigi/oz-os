@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { CONFIG } from '../config'
 import { hurt } from './damage'
+import { newEnemy } from './enemies'
 import { createGame, step } from './game'
 import type { GameEvent, GameState } from './types'
 
@@ -50,7 +51,7 @@ describe('hurt', () => {
   it('two sources in the same step cost one hit', () => {
     const g = quietGame()
     g.player.upgrades = ['rapid', 'double']
-    g.enemies.push({ id: 90, kind: 'toaster', lane: 0, z: 0.01, hp: 3, flash: 0 })
+    g.enemies.push(newEnemy(g, 'toaster', 0, 0.01))
     const events: GameEvent[] = []
     step(g, { steer: 0 }, events)
     hurt(g, CONFIG.health.projectile, 'projectile', events)

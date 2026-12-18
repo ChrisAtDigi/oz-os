@@ -14,25 +14,28 @@ export interface Character {
    * @param flash  0 to 1, how white it is (just been hit)
    * @param squash 0 to 1, flattened and widened (just been hurt)
    * @param kick   0 to 1, recoil from firing (Sarge only)
+   * @param mood   0 to 1, how worked up it is (an angry kettle)
    */
-  animate(t: number, flash: number, squash: number, kick?: number): void
+  animate(t: number, flash: number, squash: number, kick?: number, mood?: number): void
+  /** Where steam or smoke comes out, for characters that have such a place. */
+  vent?: THREE.Object3D
 }
 
 /** Sarge's walk cycle is sin(t * this): his feet come down PI / this seconds apart. */
 export const SARGE_STRIDE_RATE = 13
 
 /** Add `part` to `parent` at a position and hand it back. */
-function place<T extends THREE.Object3D>(parent: THREE.Object3D, part: T, x: number, y: number, z: number): T {
+export function place<T extends THREE.Object3D>(parent: THREE.Object3D, part: T, x: number, y: number, z: number): T {
   part.position.set(x, y, z)
   parent.add(part)
   return part
 }
 
-function applyFlash(materials: THREE.MeshToonMaterial[], flash: number): void {
+export function applyFlash(materials: THREE.MeshToonMaterial[], flash: number): void {
   for (const material of materials) material.emissive.setScalar(flash * 0.85)
 }
 
-function applySquash(body: THREE.Object3D, squash: number): void {
+export function applySquash(body: THREE.Object3D, squash: number): void {
   body.scale.set(1 + squash * 0.25, 1 - squash * 0.3, 1 + squash * 0.25)
 }
 

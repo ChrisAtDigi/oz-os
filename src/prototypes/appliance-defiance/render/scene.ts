@@ -1,7 +1,9 @@
 import * as THREE from 'three'
 import { CONFIG } from '../config'
 import { buddyLane } from '../sim/game'
-import type { GameEvent, GameState, UpgradeKind } from '../sim/types'
+import { enemySpeed, isAngry } from '../sim/enemies'
+import type { EnemyKind, GameEvent, GameState, UpgradeKind } from '../sim/types'
+import { buildKettle } from './appliances'
 import { buildSarge, buildToaster, SARGE_STRIDE_RATE, type Character } from './characters'
 import { createEffects } from './effects'
 import { footfalls, onTwos } from './timing'
@@ -71,6 +73,55 @@ const DEBRIS_LIFE = 0.6
 /** An enemy within this distance of a crate in its lane is in the air over it. */
 const HOP_REACH = 1.5
 const HOP_HEIGHT = 1.35
+
+/** A model for each kind of appliance. Kinds not yet drawn stand in as toasters. */
+const BUILDERS: Partial<Record<EnemyKind, () => Character>> = {
+  toaster: buildToaster,
+  kettle: buildKettle,
+}
+
+const BLAST_RING = { colour: 0xff5a3c, ink: 0x1f1a24 }
+/** Seconds between steam puffs from an angry kettle's spout. */
+const STEAM_EVERY = 0.25
+
+interface EnemyView {
+  character: Character
+  holder: THREE.Group
+  /** The danger zone of a kettle's blast, drawn on the road once it is low. */
+  ring: THREE.Group | null
+  /** Game time of the next steam puff. */
+  nextSteam: number
+}
+
+/**
+ * The reach of a kettle's blast as a flat ring on the road: a red band with an
+ * ink edge over a faint fill, exactly the blast radius so it never promises less
+ * than the blast does.
+ */
+function blastRingGeometries(): THREE.BufferGeometry[] {
+  const radius = CONFIG.blast.radius
+  return [
+    new THREE.CircleGeometry(radius, 36),
+    new THREE.RingGeometry(radius - 0.16, radius, 36),
+    new THREE.RingGeometry(radius, radius + 0.06, 36),
+  ]
+}
+
+function buildBlastRing([fill, band, edge]: THREE.BufferGeometry[]): THREE.Group {
+  const ring = new THREE.Group()
+  const flat = (geometry: THREE.BufferGeometry, colour: number, opacity: number, y: number) => {
+    const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity, depthWrite: false }))
+    mesh.rotation.x = -Math.PI / 2
+    mesh.position.y = y
+    mesh.renderOrder = 1
+    ring.add(mesh)
+    return mesh
+  }
+  flat(fill, BLAST_RING.colour, 0.12, 0.03)
+  flat(band, BLAST_RING.colour, 0.75, 0.035)
+  flat(edge, BLAST_RING.ink, 0.85, 0.035)
+  return ring
+}
 
 /** Build the garden beside the path for one scenery period, starting at z = 0 and running to -period. */
 function addSceneryPeriod(parent: THREE.Group, z0: number): void {
@@ -184,7 +235,7 @@ export function createRig(host: HTMLElement): Rig {
   buddyHolder.visible = false
   scene.add(buddyHolder)
 
-  const enemies = new Map<number, { character: Character; holder: THREE.Group }>()
+  const enemies = new Map<number, EnemyView>()
   const crates = new Map<number, CrateView>()
 
   // Darts are pooled: made as needed, hidden when spare.
@@ -217,6 +268,8 @@ export function createRig(host: HTMLElement): Rig {
   }
   const debris: Debris[] = []
   const effects = createEffects(scene)
+  const steamAt = new THREE.Vector3()
+  const ringGeometries = blastRingGeometries()
 
   /** Game time at the last draw, to work out how much time the effects should advance. */
   let lastTime = 0
@@ -287,8 +340,11 @@ export function createRig(host: HTMLElement): Rig {
         } else if (event.type === 'shieldPopped') {
           squash = 0.6
         } else if (event.type === 'enemyDefeated') {
-          // Fire and smoke, drawn by hand, in place of the toaster.
-          effects.spawn('boom', laneX(event.lane), 1.2, -event.z + 0.4, reduced ? 0.6 : 1)
+          // Fire and smoke, drawn by hand, in place of the toaster. A kettle's blast is drawn for its own event.
+          if (event.kind !== 'kettle') effects.spawn('boom', laneX(event.lane), 1.2, -event.z + 0.4, reduced ? 0.6 : 1)
+        } else if (event.type === 'blast') {
+          effects.spawn('blast', laneX(event.lane), 1.1, -event.z + 0.4, reduced ? 0.6 : 1)
+          if (!reduced) shake = Math.max(shake, 0.7)
         } else if (event.type === 'enemyHit' || event.type === 'crateHit') {
           const target =
             event.type === 'enemyHit'
@@ -370,14 +426,14 @@ export function createRig(host: HTMLElement): Rig {
         seen.add(enemy.id)
         let entry = enemies.get(enemy.id)
         if (!entry) {
-          const character = buildToaster()
+          const character = (BUILDERS[enemy.kind] ?? buildToaster)()
           const holder = new THREE.Group()
           holder.add(character.root, blobShadow(0.72))
           scene.add(holder)
-          entry = { character, holder }
+          entry = { character, holder, ring: null, nextSteam: now }
           enemies.set(enemy.id, entry)
         }
-        const z = enemy.z - CONFIG[enemy.kind].speed * CONFIG.step * alpha
+        const z = enemy.z - enemySpeed(enemy) * CONFIG.step * alpha
         // An enemy that catches a crate hops over it.
         let hop = 0
         for (const crate of state.crates) {
@@ -386,8 +442,38 @@ export function createRig(host: HTMLElement): Rig {
           if (gap < 1) hop = Math.max(hop, (1 - gap * gap) * HOP_HEIGHT)
         }
         entry.holder.position.set(laneX(enemy.lane), hop, -z)
+        const angry = isAngry(enemy)
         // Each one is a little out of step with the others.
-        entry.character.animate(onTwos(now + enemy.id * 0.37, CONFIG.style.animationFps), enemy.flash, enemy.flash * 0.5)
+        entry.character.animate(
+          onTwos(now + enemy.id * 0.37, CONFIG.style.animationFps),
+          enemy.flash,
+          enemy.flash * 0.5,
+          0,
+          angry ? 1 : 0
+        )
+
+        // A kettle at half health or below shows how far its blast will reach.
+        const showRing = enemy.kind === 'kettle' && enemy.hp <= enemy.maxHp / 2
+        if (showRing && !entry.ring) {
+          entry.ring = buildBlastRing(ringGeometries)
+          entry.holder.add(entry.ring)
+        }
+        if (entry.ring) {
+          entry.ring.visible = showRing
+          // Stays on the road while the kettle hops, and throbs on twos (steady with reduced motion).
+          entry.ring.position.y = -hop
+          const beat = reduced ? 1 : 0.7 + 0.3 * (Math.floor(now * CONFIG.style.animationFps) % 3 === 0 ? 1 : 0)
+          const band = entry.ring.children[1] as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
+          band.material.opacity = 0.75 * beat
+        }
+
+        // Steam puffs from the spout of an angry kettle; fewer and smaller with reduced motion.
+        const vent = entry.character.vent
+        if (angry && vent && !state.over && now >= entry.nextSteam) {
+          entry.nextSteam = now + STEAM_EVERY * (reduced ? 2 : 1)
+          vent.getWorldPosition(steamAt)
+          effects.spawn('steam', steamAt.x, steamAt.y, steamAt.z, reduced ? 0.7 : 1, enemy.id % 2 === 0)
+        }
       }
       for (const [id, entry] of enemies) {
         if (seen.has(id)) continue
@@ -437,6 +523,7 @@ export function createRig(host: HTMLElement): Rig {
 
     dispose() {
       effects.dispose()
+      for (const geometry of ringGeometries) geometry.dispose()
       disposeAll(scene)
       disposeShared()
       disposeCrateLabels()

@@ -49,15 +49,30 @@ export interface Crate {
   flash: number
 }
 
+export type EnemyKind = 'toaster' | 'kettle' | 'vacuum' | 'microwave' | 'fridge' | 'blender'
+
+/** What an appliance is doing: walking, changing lane, warning it is about to fire, or firing. */
+export type EnemyState = 'walk' | 'sidestep' | 'tell' | 'fire'
+
 export interface Enemy {
   id: number
-  kind: 'toaster'
+  kind: EnemyKind
   lane: number
   /** Distance up the road from Sarge's line. */
   z: number
+  /** Hits left. At 0 or below it is destroyed and is never hit again. */
   hp: number
+  /** Hits it started with. */
+  maxHp: number
   /** 1 when just hit, fading to 0. */
   flash: number
+  state: EnemyState
+  /** Seconds left in the current state, or until the next change of state. */
+  timer: number
+  /** Shots fired so far, for appliances that shoot. */
+  shots: number
+  /** During a sidestep, the lane it is leaving. `lane` is where it is going. */
+  fromLane: number
 }
 
 export interface Dart {
@@ -90,7 +105,8 @@ export interface GameState {
 export type GameEvent =
   | { type: 'dartFired'; lane: number; by: 'sarge' | 'buddy' }
   | { type: 'enemyHit'; id: number }
-  | { type: 'enemyDefeated'; id: number; lane: number; z: number }
+  | { type: 'enemyDefeated'; id: number; lane: number; z: number; kind: EnemyKind }
+  | { type: 'blast'; lane: number; z: number; radius: number }
   | { type: 'crateHit'; id: number }
   | { type: 'crateOpened'; id: number; lane: number; z: number; upgrade: UpgradeKind }
   | { type: 'upgradeGained'; upgrade: UpgradeKind }

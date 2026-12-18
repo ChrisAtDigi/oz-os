@@ -12,7 +12,7 @@ function run(state: GameState, seconds: number, first: Input = { steer: 0 }): Ga
 }
 
 function toaster(id: number, lane: number, z: number, hp = 3): Enemy {
-  return { id, kind: 'toaster', lane, z, hp, flash: 0 }
+  return { id, kind: 'toaster', lane, z, hp, maxHp: 3, flash: 0, state: 'walk', timer: 0, shots: 0, fromLane: lane }
 }
 
 /** A game with no toasters arriving on their own. */
@@ -93,7 +93,7 @@ describe('darts', () => {
     g.enemies.push(toaster(90, 1, 5, 1))
     const events = run(g, 0.3)
     expect(events.some((e) => e.type === 'enemyDefeated')).toBe(true)
-    expect(g.score).toBe(CONFIG.toaster.points)
+    expect(g.score).toBe(CONFIG.enemies.toaster.points)
     expect(g.enemies.length).toBe(0)
   })
 })
