@@ -1,0 +1,334 @@
+import * as THREE from 'three'
+import { CONFIG } from '../config'
+import type { GameEvent, GameState } from '../sim/types'
+import { buildSarge, buildToaster, type Character } from './characters'
+import { laneX, playerX } from './layout'
+import {
+  blobShadow,
+  block,
+  boxGeometry,
+  disposeAll,
+  disposeGeometries,
+  flatMaterial,
+  lumpGeometry,
+  prismGeometry,
+} from './parts'
+
+export { laneX, playerX } from './layout'
+
+export interface Rig {
+  /** Fit the picture to the window's content area, in CSS pixels. A zero size is ignored. */
+  resize(width: number, height: number): void
+  /**
+   * Draw the game as it stands. `events` are what happened since the last
+   * draw; `alpha` is how far (0 to 1) we are into the next step, so movement
+   * is smooth between steps. With `reduced` on there is no shake and no burst.
+   */
+  render(state: GameState, events: GameEvent[], alpha: number, reduced: boolean): void
+  dispose(): void
+}
+
+const COLOURS = {
+  sky: 0xa9def5,
+  grass: 0x86cf6c,
+  path: 0xe6d3a8,
+  pathLine: 0xcbb480,
+  kerb: 0xb9b3a6,
+  bush: 0x4f9f4a,
+  bushLight: 0x6fbd5a,
+  fence: 0xf6f1e6,
+  stem: 0x3f8f3f,
+  petals: [0xff5d73, 0xffc83d, 0xffffff, 0xb07cff],
+  dart: 0xff7a1a,
+  dartCup: 0xe23d3d,
+  debris: [0xd3dae3, 0xe6ae63, 0x8d97a6],
+}
+
+/** Scenery repeats every this many metres, so it can scroll for ever by wrapping. */
+const SCENERY_PERIOD = 16
+/** Lane dashes repeat every this many metres. */
+const DASH_PERIOD = 3.2
+/** How far up the road scenery is laid, and how far behind the camera's near edge. */
+const SCENERY_FAR = 80
+const SCENERY_NEAR = 16
+
+const ROAD_WIDTH = CONFIG.lanes * CONFIG.laneWidth
+/** Height darts fly at: roughly the end of Sarge's blaster. */
+const DART_HEIGHT = 0.78
+
+interface Debris {
+  mesh: THREE.Mesh
+  velocity: THREE.Vector3
+  spin: THREE.Vector3
+  age: number
+}
+const DEBRIS_LIFE = 0.6
+
+/** Build the garden beside the path for one scenery period, starting at z = 0 and running to -period. */
+function addSceneryPeriod(parent: THREE.Group, z0: number): void {
+  const edge = ROAD_WIDTH / 2 + 0.35
+  const put = (mesh: THREE.Object3D, x: number, y: number, z: number) => {
+    mesh.position.set(x, y, z0 - z)
+    parent.add(mesh)
+    return mesh
+  }
+  const bush = (x: number, z: number, size: number) => {
+    put(new THREE.Mesh(lumpGeometry(0.7), flatMaterial(COLOURS.bush)), x, size * 0.45, z).scale.setScalar(size)
+    put(new THREE.Mesh(lumpGeometry(0.7), flatMaterial(COLOURS.bushLight)), x + size * 0.5, size * 0.3, z + 0.3).scale.setScalar(size * 0.65)
+  }
+  const flower = (x: number, z: number, colour: number) => {
+    put(block(0.06, 0.5, 0.06, COLOURS.stem), x, 0.25, z)
+    put(block(0.26, 0.2, 0.26, colour), x, 0.56, z)
+  }
+  // A picket fence down both sides: posts every 2m joined by a rail.
+  for (const side of [-1, 1]) {
+    const x = side * (edge + 2.6)
+    for (let z = 0; z < SCENERY_PERIOD; z += 2) put(block(0.16, 0.9, 0.16, COLOURS.fence), x, 0.45, z)
+    put(block(0.08, 0.12, SCENERY_PERIOD, COLOURS.fence), x, 0.62, SCENERY_PERIOD / 2 - 1)
+  }
+  bush(-(edge + 1.3), 2.5, 1.1)
+  bush(edge + 1.5, 9, 1.35)
+  bush(-(edge + 1.6), 12.5, 0.9)
+  const [red, yellow, white, purple] = COLOURS.petals
+  flower(edge + 0.7, 1.5, red)
+  flower(edge + 1.2, 2.2, yellow)
+  flower(edge + 0.8, 4.4, white)
+  flower(-(edge + 0.7), 6.5, purple)
+  flower(-(edge + 1.3), 7.3, red)
+  flower(-(edge + 0.6), 8.6, yellow)
+  flower(edge + 0.9, 13.5, purple)
+  flower(edge + 0.5, 14.6, white)
+}
+
+/**
+ * Build the scene inside `host`. Throws if WebGL is unavailable; the caller
+ * shows a message instead.
+ */
+export function createRig(host: HTMLElement): Rig {
+  const renderer = new THREE.WebGLRenderer({ antialias: true })
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, CONFIG.maxPixelRatio))
+  renderer.setClearColor(COLOURS.sky)
+  renderer.domElement.style.display = 'block'
+  host.appendChild(renderer.domElement)
+
+  const scene = new THREE.Scene()
+  scene.fog = new THREE.Fog(COLOURS.sky, CONFIG.roadLength * 0.9, CONFIG.roadLength * 1.9)
+
+  const cam = CONFIG.camera
+  const camera = new THREE.PerspectiveCamera(cam.fov, 1, 0.5, 200)
+  const cameraHome = new THREE.Vector3(0, cam.height, cam.back)
+  const lookAt = new THREE.Vector3(0, 0, -cam.lookAhead)
+  camera.position.copy(cameraHome)
+  camera.lookAt(lookAt)
+  /** Distance from the camera to Sarge's line, measured along the view direction. */
+  const depthToLine = cameraHome.clone().negate().dot(lookAt.clone().sub(cameraHome).normalize())
+
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x7fae6a, 1.5))
+  const sun = new THREE.DirectionalLight(0xfff4dc, 2.2)
+  sun.position.set(-5, 10, 6)
+  scene.add(sun)
+
+  // Ground, path and kerbs. These do not move; the dashes and garden slide over them.
+  const ground = new THREE.Mesh(boxGeometry(240, 0.2, 240), flatMaterial(COLOURS.grass))
+  ground.position.y = -0.12
+  scene.add(ground)
+  const path = new THREE.Mesh(boxGeometry(ROAD_WIDTH + 0.4, 0.2, 240), flatMaterial(COLOURS.path))
+  path.position.y = -0.1
+  scene.add(path)
+  for (const side of [-1, 1]) {
+    const kerb = new THREE.Mesh(boxGeometry(0.3, 0.3, 240), flatMaterial(COLOURS.kerb))
+    kerb.position.set(side * (ROAD_WIDTH / 2 + 0.35), 0, 0)
+    scene.add(kerb)
+  }
+
+  // Lane dashes, in a group that slides towards the camera and wraps.
+  const dashes = new THREE.Group()
+  const dashMaterial = flatMaterial(COLOURS.pathLine)
+  for (let z = -SCENERY_NEAR; z < SCENERY_FAR; z += DASH_PERIOD) {
+    for (let line = 1; line < CONFIG.lanes; line++) {
+      const dash = new THREE.Mesh(boxGeometry(0.14, 0.04, 1.5), dashMaterial)
+      dash.position.set(laneX(line) - CONFIG.laneWidth / 2, 0.01, -z)
+      dashes.add(dash)
+    }
+  }
+  scene.add(dashes)
+
+  // The garden, likewise.
+  const garden = new THREE.Group()
+  for (let z = -SCENERY_NEAR; z < SCENERY_FAR; z += SCENERY_PERIOD) addSceneryPeriod(garden, -z)
+  scene.add(garden)
+
+  // Sarge faces up the road, away from the camera.
+  const sarge = buildSarge()
+  const sargeHolder = new THREE.Group()
+  sarge.root.rotation.y = Math.PI
+  sargeHolder.add(sarge.root, blobShadow(0.5))
+  scene.add(sargeHolder)
+
+  const enemies = new Map<number, { character: Character; holder: THREE.Group }>()
+
+  // Darts are pooled: made as needed, hidden when spare.
+  const dartMaterial = flatMaterial(COLOURS.dart)
+  const cupMaterial = flatMaterial(COLOURS.dartCup)
+  const darts: THREE.Group[] = []
+  const makeDart = () => {
+    const dart = new THREE.Group()
+    const shaft = new THREE.Mesh(prismGeometry(0.05, 0.05, 0.55, 5), dartMaterial)
+    shaft.rotation.x = Math.PI / 2
+    const cup = new THREE.Mesh(prismGeometry(0.16, 0.07, 0.14, 6), cupMaterial)
+    cup.rotation.x = Math.PI / 2
+    cup.position.z = -0.32
+    dart.add(shaft, cup)
+    scene.add(dart)
+    return dart
+  }
+
+  const debrisMaterials = COLOURS.debris.map(flatMaterial)
+  const debris: Debris[] = []
+
+  /** Game time at the last draw, to work out how much time the effects should advance. */
+  let lastTime = 0
+  let shake = 0
+  let squash = 0
+  let kick = 0
+
+  const clearDebris = () => {
+    for (const piece of debris) scene.remove(piece.mesh)
+    debris.length = 0
+  }
+
+  const burst = (x: number, z: number) => {
+    for (let i = 0; i < 8; i++) {
+      const mesh = new THREE.Mesh(boxGeometry(0.24, 0.24, 0.24), debrisMaterials[i % debrisMaterials.length])
+      mesh.position.set(x, 0.7, z)
+      scene.add(mesh)
+      const angle = (i / 8) * Math.PI * 2 + x + z
+      debris.push({
+        mesh,
+        velocity: new THREE.Vector3(Math.cos(angle) * 3.2, 4.5 + (i % 3) * 1.4, Math.sin(angle) * 3.2 + 2),
+        spin: new THREE.Vector3(6 + i, 4 + i * 2, 5),
+        age: 0,
+      })
+    }
+  }
+
+  return {
+    resize(width, height) {
+      if (width <= 0 || height <= 0) return
+      renderer.setSize(width, height)
+      const aspect = width / height
+      // Keep the whole width of the path (and a little garden) in view however narrow the window is.
+      const neededTan = (ROAD_WIDTH / 2 + 1.4) / depthToLine
+      const fitted = THREE.MathUtils.radToDeg(2 * Math.atan(neededTan / aspect))
+      camera.fov = Math.min(110, Math.max(cam.fov, fitted))
+      camera.aspect = aspect
+      camera.updateProjectionMatrix()
+    },
+
+    render(state, events, alpha, reduced) {
+      const now = state.time + alpha * CONFIG.step
+      // Time runs backwards only when a new game has started: drop leftovers from the old one.
+      if (now < lastTime) {
+        clearDebris()
+        shake = squash = kick = 0
+      }
+      const dt = Math.max(0, Math.min(0.1, now - lastTime))
+      lastTime = now
+
+      for (const event of events) {
+        if (event.type === 'dartFired') kick = 1
+        else if (event.type === 'heartLost') {
+          squash = 1
+          if (!reduced) shake = 1
+        } else if (event.type === 'enemyDefeated' && !reduced) {
+          burst(laneX(event.lane), -event.z)
+        }
+      }
+      shake = Math.max(0, shake - dt / 0.3)
+      squash = Math.max(0, squash - dt / 0.25)
+      kick = Math.max(0, kick - dt / 0.1)
+
+      // Scenery slides towards the camera and wraps.
+      const travelled = now * CONFIG.scrollSpeed
+      dashes.position.z = travelled % DASH_PERIOD
+      garden.position.z = travelled % SCENERY_PERIOD
+
+      // Sarge.
+      const p = state.player
+      const x = playerX(p)
+      sargeHolder.position.x = x
+      // Lean into a lane change.
+      sarge.root.rotation.z = p.slide < 1 ? Math.sign(laneX(p.lane) - laneX(p.fromLane)) * -0.25 * (1 - p.slide) : 0
+      sarge.root.visible = p.safe <= 0 || state.over || Math.floor(now * 10) % 2 === 0
+      sarge.animate(now, 0, squash, kick)
+
+      // Enemies: make the new, move the living, remove the gone.
+      const seen = new Set<number>()
+      for (const enemy of state.enemies) {
+        seen.add(enemy.id)
+        let entry = enemies.get(enemy.id)
+        if (!entry) {
+          const character = buildToaster()
+          const holder = new THREE.Group()
+          holder.add(character.root, blobShadow(0.62))
+          scene.add(holder)
+          entry = { character, holder }
+          enemies.set(enemy.id, entry)
+        }
+        const z = enemy.z - CONFIG[enemy.kind].speed * CONFIG.step * alpha
+        entry.holder.position.set(laneX(enemy.lane), 0, -z)
+        // Each one is a little out of step with the others.
+        entry.character.animate(now + enemy.id * 0.37, enemy.flash, enemy.flash * 0.5)
+      }
+      for (const [id, entry] of enemies) {
+        if (seen.has(id)) continue
+        scene.remove(entry.holder)
+        disposeAll(entry.holder)
+        enemies.delete(id)
+      }
+
+      // Darts.
+      while (darts.length < state.darts.length) darts.push(makeDart())
+      for (let i = 0; i < darts.length; i++) {
+        const dart = state.darts[i]
+        darts[i].visible = !!dart
+        if (dart) darts[i].position.set(laneX(dart.lane), DART_HEIGHT, -(dart.z + CONFIG.dartSpeed * CONFIG.step * alpha))
+      }
+
+      // Bits of toaster.
+      for (let i = debris.length - 1; i >= 0; i--) {
+        const piece = debris[i]
+        piece.age += dt
+        if (piece.age >= DEBRIS_LIFE) {
+          scene.remove(piece.mesh)
+          debris.splice(i, 1)
+          continue
+        }
+        piece.velocity.y -= 18 * dt
+        piece.mesh.position.addScaledVector(piece.velocity, dt)
+        if (piece.mesh.position.y < 0.12) {
+          piece.mesh.position.y = 0.12
+          piece.velocity.y *= -0.45
+        }
+        piece.mesh.rotation.x += piece.spin.x * dt
+        piece.mesh.rotation.y += piece.spin.y * dt
+        piece.mesh.scale.setScalar(1 - (piece.age / DEBRIS_LIFE) ** 2)
+      }
+
+      camera.position.set(
+        cameraHome.x + Math.sin(now * 95) * 0.16 * shake,
+        cameraHome.y + Math.cos(now * 80) * 0.12 * shake,
+        cameraHome.z
+      )
+
+      renderer.render(scene, camera)
+    },
+
+    dispose() {
+      disposeAll(scene)
+      disposeGeometries()
+      renderer.dispose()
+      renderer.domElement.remove()
+    },
+  }
+}
