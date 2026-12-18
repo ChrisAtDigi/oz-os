@@ -5,19 +5,54 @@ import { useReducedMotion } from '../../motion'
 import { useWindowFrame } from '../../os/WindowManager/WindowContext'
 import type { PrototypeProps } from '../manifest'
 import { ArrowPad } from './ArrowPad'
-import { loadBest, saveBest } from './best'
+import { loadBest, loadDeepest, saveBest, saveDeepest } from './best'
 import { CONFIG } from './config'
 import { GameOver } from './GameOver'
-import { Hud } from './Hud'
+import { Hud, type WildHud } from './Hud'
 import { dirFromKey, dirFromSwipe, isConfirmKey, isGameKey, isPauseKey } from './input'
+import { glowShare } from './render/light'
 import { createRig, type Rig } from './render/rig'
 import { classicConfig, type Orientation } from './sim/classic'
+import { advanceGlow } from './sim/light'
 import { createGame, queueTurn, tick } from './sim/snake'
+import { createWildGame } from './sim/wild'
 import type { Dir, GameEvent, GameState } from './sim/types'
 import { Title } from './Title'
 import styles from './snakesnake.module.css'
 
 type Screen = 'title' | 'playing' | 'paused' | 'over'
+type Mode = 'classic' | 'wild'
+
+/** Steps in the HUD's light gauge, so the HUD redraws a few times a second at most, not every frame. */
+const GAUGE_STEPS = 40
+
+function wildHudOf(g: GameState): WildHud | null {
+  const w = g.wild
+  const wc = g.config.wild
+  if (!w || !wc) return null
+  return {
+    hearts: w.hearts,
+    maxHearts: wc.hearts,
+    cave: wc.cave,
+    eaten: w.eatenHere,
+    seal: wc.seal,
+    open: w.crack.open,
+    light: Math.round(glowShare(w.glow, wc.glow.min, wc.glow.max) * GAUGE_STEPS) / GAUGE_STEPS,
+  }
+}
+
+const sameHud = (a: WildHud | null, b: WildHud | null) =>
+  a === b ||
+  (a !== null &&
+    b !== null &&
+    a.hearts === b.hearts &&
+    a.cave === b.cave &&
+    a.eaten === b.eaten &&
+    a.open === b.open &&
+    a.light === b.light &&
+    a.seal === b.seal)
+
+const newSeed = () => (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0
 
 /** Seconds on a steady clock, for the game-over guard. */
 const clock = () => performance.now() / 1000
@@ -32,7 +67,7 @@ function coarsePointer(): boolean {
   }
 }
 
-/** SnakeSnake: Classic for now; Wild comes next. */
+/** SnakeSnake: Classic on a monochrome board, or Wild in dark caves. */
 export function SnakeSnake(_props: PrototypeProps) {
   const frame = useWindowFrame()
   const reduced = useReducedMotion()
@@ -54,7 +89,14 @@ export function SnakeSnake(_props: PrototypeProps) {
   const [pad, setPad] = useState(coarsePointer)
   const [score, setScore] = useState(0)
   const [best, setBest] = useState(() => loadBest('classic', 1))
+  const [wildBest, setWildBest] = useState(() => loadBest('wild', 1))
+  const [deepest, setDeepest] = useState(() => loadDeepest())
   const [newBest, setNewBest] = useState(false)
+  /** The mode of the game being played (or last played). */
+  const [mode, setMode] = useState<Mode>('classic')
+  const [hud, setHud] = useState<WildHud | null>(null)
+  /** How far into the next tick the game is, so a redraw while paused keeps the snake where it was. */
+  const alpha = useRef<number | undefined>(undefined)
   /** The level of the game being played, which the title's picker may since have changed. */
   const [playLevel, setPlayLevel] = useState(1)
   /** When the game ended (clock seconds), so the over screen ignores a frantic press; null before then. */
@@ -62,7 +104,7 @@ export function SnakeSnake(_props: PrototypeProps) {
   const saved = useRef(false)
 
   const draw = () => {
-    rig.current?.render(game.current, events.current, reduced)
+    rig.current?.render(game.current, events.current, reduced, alpha.current)
     events.current.length = 0
   }
 
@@ -91,7 +133,8 @@ export function SnakeSnake(_props: PrototypeProps) {
     if (screen === 'title') {
       const orientation = orientationOf(frame.width, frame.height)
       const config = classicConfig(level, orientation)
-      if (config.width !== game.current.config.width) game.current = createGame(config, 1)
+      // The title always shows a Classic board, even after a Wild run.
+      if (game.current.wild || config.width !== game.current.config.width) game.current = createGame(config, 1)
     }
     rig.current?.resize(frame.width, frame.height, pad)
     draw()
@@ -110,17 +153,30 @@ export function SnakeSnake(_props: PrototypeProps) {
 
   useFrameLoop((dt) => {
     const g = game.current
-    stepper.current.advance(dt, () => tick(g, events.current))
+    alpha.current = stepper.current.advance(dt, () => tick(g, events.current))
+    // Wild's glow fades with time played, stopped or not; never while paused.
+    if (g.wild) advanceGlow(g, dt)
     draw()
     if (g.score !== score) setScore(g.score)
+    if (g.wild) {
+      const next = wildHudOf(g)
+      if (!sameHud(hud, next)) setHud(next)
+    }
     if (g.over) {
       // Saved once, as the game ends. Blocked storage just means it is kept for this session only.
       if (!saved.current) {
         saved.current = true
         overAt.current = clock()
-        const previous = loadBest('classic', playLevel)
-        setBest(saveBest('classic', playLevel, g.score))
-        setNewBest(g.score > previous)
+        if (g.wild) {
+          const previous = loadBest('wild', 1)
+          setWildBest(saveBest('wild', 1, g.score))
+          setDeepest(saveDeepest(g.config.wild?.cave ?? 1))
+          setNewBest(g.score > previous)
+        } else {
+          const previous = loadBest('classic', playLevel)
+          setBest(saveBest('classic', playLevel, g.score))
+          setNewBest(g.score > previous)
+        }
       }
       setScreen('over')
     }
@@ -128,11 +184,19 @@ export function SnakeSnake(_props: PrototypeProps) {
 
   const overReady = () => overAt.current === null || clock() - overAt.current >= CONFIG.overGuard
 
-  const start = () => {
-    // The board's shape is chosen now, from the window, and kept until the game ends.
-    const config = classicConfig(level, orientationOf(frame.width, frame.height))
-    game.current = createGame(config, (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0)
-    stepper.current = createStepper(config.tick, CONFIG.maxStepsPerFrame)
+  const start = (as: Mode = mode) => {
+    if (as === 'wild') {
+      game.current = createWildGame(1, newSeed())
+      setHud(wildHudOf(game.current))
+    } else {
+      // The board's shape is chosen now, from the window, and kept until the game ends.
+      const config = classicConfig(level, orientationOf(frame.width, frame.height))
+      game.current = createGame(config, newSeed())
+      setHud(null)
+    }
+    setMode(as)
+    stepper.current = createStepper(game.current.config.tick, CONFIG.maxStepsPerFrame)
+    alpha.current = undefined
     events.current.length = 0
     swipe.current = null
     setScore(0)
@@ -155,6 +219,8 @@ export function SnakeSnake(_props: PrototypeProps) {
 
   const toTitle = () => {
     setBest(loadBest('classic', level))
+    setWildBest(loadBest('wild', 1))
+    setDeepest(loadDeepest())
     setScreen('title')
     root.current?.focus()
   }
@@ -187,7 +253,7 @@ export function SnakeSnake(_props: PrototypeProps) {
     } else if (screen === 'paused') {
       if (isConfirmKey(event.key) || isPauseKey(event.key)) resume()
     } else if (screen === 'title') {
-      if (isConfirmKey(event.key)) start()
+      if (isConfirmKey(event.key)) start('classic')
     } else if (screen === 'over' && overReady()) {
       if (isConfirmKey(event.key)) start()
       else if (event.key === 'Escape') toTitle()
@@ -219,6 +285,7 @@ export function SnakeSnake(_props: PrototypeProps) {
     <div
       ref={root}
       className={styles.root}
+      data-mode={mode === 'wild' && screen !== 'title' ? 'wild' : 'classic'}
       tabIndex={0}
       onKeyDown={onKeyDown}
       onPointerDown={onPointerDown}
@@ -237,12 +304,27 @@ export function SnakeSnake(_props: PrototypeProps) {
       ) : (
         <>
           {screen !== 'title' && (
-            <Hud score={score} level={playLevel} onPause={screen === 'playing' ? () => setScreen('paused') : undefined} />
+            <Hud
+              score={score}
+              level={playLevel}
+              wild={mode === 'wild' && hud ? hud : undefined}
+              onPause={screen === 'playing' ? () => setScreen('paused') : undefined}
+            />
           )}
           {screen === 'playing' && pad && <ArrowPad onTurn={turn} />}
 
           {screen === 'title' && (
-            <Title level={level} best={best} pad={pad} onLevel={pickLevel} onPad={setPad} onPlay={start} />
+            <Title
+              level={level}
+              best={best}
+              wildBest={wildBest}
+              deepest={deepest}
+              pad={pad}
+              onLevel={pickLevel}
+              onPad={setPad}
+              onPlay={() => start('classic')}
+              onPlayWild={() => start('wild')}
+            />
           )}
 
           {screen === 'paused' && (
@@ -263,8 +345,10 @@ export function SnakeSnake(_props: PrototypeProps) {
             <GameOver
               won={game.current.over === 'won'}
               score={score}
-              best={best}
+              best={mode === 'wild' ? wildBest : best}
               newBest={newBest}
+              cave={mode === 'wild' ? game.current.config.wild?.cave : undefined}
+              deepest={mode === 'wild' ? deepest : undefined}
               onAgain={() => overReady() && start()}
               onTitle={() => overReady() && toTitle()}
             />

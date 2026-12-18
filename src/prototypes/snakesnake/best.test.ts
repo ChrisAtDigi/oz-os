@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { bestKey, forgetSessionBests, loadBest, saveBest } from './best'
+import { bestKey, DEEPEST_KEY, forgetSessionBests, loadBest, loadDeepest, saveBest, saveDeepest } from './best'
 
 function memory(initial: Record<string, string> = {}) {
   const data = { ...initial }
@@ -60,5 +60,32 @@ describe('best scores', () => {
     expect(saveBest('classic', 1, 55, broken)).toBe(55)
     // Another level is its own.
     expect(saveBest('classic', 2, 5, broken)).toBe(5)
+  })
+
+  it('keeps one Wild best, at oz.snakesnake.best.wild, apart from Classic', () => {
+    const s = memory()
+    expect(bestKey('wild', 1)).toBe('oz.snakesnake.best.wild')
+    expect(bestKey('wild', 7)).toBe('oz.snakesnake.best.wild')
+    expect(saveBest('wild', 1, 120, s)).toBe(120)
+    expect(s.data['oz.snakesnake.best.wild']).toBe('120')
+    expect(loadBest('classic', 1, s)).toBe(0)
+    expect(saveBest('wild', 1, 80, s)).toBe(120)
+  })
+
+  it('keeps the deepest cave at oz.snakesnake.deepest, only ever deeper', () => {
+    const s = memory()
+    expect(DEEPEST_KEY).toBe('oz.snakesnake.deepest')
+    expect(loadDeepest(s)).toBe(0)
+    expect(saveDeepest(3, s)).toBe(3)
+    expect(saveDeepest(2, s)).toBe(3)
+    expect(s.data[DEEPEST_KEY]).toBe('3')
+    expect(saveDeepest(5, s)).toBe(5)
+    expect(loadDeepest(s)).toBe(5)
+  })
+
+  it('with storage throwing, the deepest cave is still kept this session', () => {
+    expect(loadDeepest(broken)).toBe(0)
+    expect(saveDeepest(4, broken)).toBe(4)
+    expect(loadDeepest(broken)).toBe(4)
   })
 })

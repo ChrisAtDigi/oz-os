@@ -21,8 +21,8 @@ export const CONFIG = {
     tick: (cave: number) => Math.max(0.1, 0.16 * 0.97 ** (cave - 1)),
     hearts: 3,
     startLength: 4,
-    /** The head's glow radius in cells; it fades by `fade` cells a second, faster deeper down. */
-    glow: { start: 4.5, max: 6, min: 1, fade: (cave: number) => 0.12 + 0.02 * (cave - 1) },
+    /** The head's glow radius in cells; it fades by `fade` cells a second, faster deeper down (eased from 0.12 after play: the light ran out too soon to explore). */
+    glow: { start: 4.5, max: 6, min: 1, fade: (cave: number) => 0.08 + 0.015 * (cave - 1) },
     /** Radius lit round each body segment (1.5 lights the 3 x 3 block round it). */
     bodyLight: 1.5,
     /** Radius lit round the crack once it is open, seen from anywhere. */

@@ -5,7 +5,7 @@ const manifest: PrototypeManifest = {
   title: 'SnakeSnake',
   icon: '🐍',
   category: 'Games',
-  description: 'Classic snake: eat, grow, and mind the walls. Wild comes next',
+  description: 'Classic snake, or Wild: glow your way through dark caves',
   defaultWidth: 520,
   defaultHeight: 560,
   load: () => import('./SnakeSnake').then((m) => ({ default: m.SnakeSnake })),

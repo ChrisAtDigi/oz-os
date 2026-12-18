@@ -4,14 +4,18 @@ import styles from './snakesnake.module.css'
 interface TitleProps {
   level: number
   best: number
+  /** Wild's best score and the deepest cave reached (0 for none yet). */
+  wildBest: number
+  deepest: number
   pad: boolean
   onLevel: (level: number) => void
   onPad: (on: boolean) => void
   onPlay: () => void
+  onPlayWild: () => void
 }
 
-/** The name, a Classic card with its speed level and best, and Wild, coming next. */
-export function Title({ level, best, pad, onLevel, onPad, onPlay }: TitleProps) {
+/** The name, a Classic card with its speed level and best, and a Wild card with its best and deepest cave. */
+export function Title({ level, best, wildBest, deepest, pad, onLevel, onPad, onPlay, onPlayWild }: TitleProps) {
   const { min, max } = CONFIG.classic.levels
   const levels = Array.from({ length: max - min + 1 }, (_, i) => min + i)
   return (
@@ -43,13 +47,14 @@ export function Title({ level, best, pad, onLevel, onPad, onPlay }: TitleProps) 
               Play
             </button>
           </section>
-          <section className={styles.card} data-disabled="true" aria-labelledby="snakesnake-wild">
+          <section className={styles.card} data-wild="true" aria-labelledby="snakesnake-wild">
             <h2 id="snakesnake-wild" className={styles.cardTitle}>
               Wild
             </h2>
-            <p className={styles.cardText}>Glow through dark caves, deeper and deeper.</p>
-            <p className={styles.soon}>Coming next</p>
-            <button className={styles.button} disabled>
+            <p className={styles.cardText}>Glow through dark caves. Eat glow-bugs to keep your light; three hearts.</p>
+            <p className={styles.best}>Best {wildBest}</p>
+            <p className={styles.best}>Deepest cave {deepest > 0 ? deepest : '–'}</p>
+            <button className={styles.button} onClick={onPlayWild}>
               Play
             </button>
           </section>

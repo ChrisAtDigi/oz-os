@@ -108,3 +108,48 @@ export function cameraFit(input: FitInput): Fit {
     target,
   }
 }
+
+export interface FollowInput {
+  /** The point to follow (the head as drawn), in world units. */
+  head: [number, number, number]
+  /** The view, in CSS pixels. */
+  viewW: number
+  viewH: number
+  /** Room to keep clear at the window's edges, in CSS pixels; the head sits in the middle of what is left. */
+  margins: { top: number; bottom: number; side: number }
+  /** Cells to show across the shorter side of that room. */
+  cells: number
+  /** Degrees the camera leans from straight overhead, towards the player (+z). */
+  tilt: number
+  /** Vertical field of view, in degrees. */
+  fov: number
+}
+
+/**
+ * Wild's following camera: tilted a little, far enough back that about
+ * `cells` cells span the shorter side of the room between the HUD and the
+ * pad, with the head in the middle of that room.
+ */
+export function followFit(input: FollowInput): Fit {
+  const { head, viewW, viewH, margins, cells } = input
+  const tilt = (input.tilt * Math.PI) / 180
+  const tanV = Math.tan((input.fov * Math.PI) / 360)
+  const oy = Math.cos(tilt)
+  const oz = Math.sin(tilt)
+  const uy = Math.sin(tilt)
+  const uz = -Math.cos(tilt)
+
+  const roomW = Math.max(viewW * MIN_ROOM, viewW - 2 * margins.side)
+  const roomH = Math.max(viewH * MIN_ROOM, viewH - margins.top - margins.bottom)
+  const distance = (cells * viewH) / (2 * tanV * Math.min(roomW, roomH))
+
+  // The room's middle in normalised device units (y up): the head is panned there.
+  const roomMid = Math.min(0.75, Math.max(-0.75, (margins.bottom - margins.top) / viewH))
+  const pan = -roomMid * distance * tanV
+  const target: [number, number, number] = [head[0], head[1] + uy * pan, head[2] + uz * pan]
+  return {
+    distance,
+    position: [target[0], target[1] + oy * distance, target[2] + oz * distance],
+    target,
+  }
+}

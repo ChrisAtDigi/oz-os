@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
-import { cameraFit, type FitInput } from './fit'
+import { cameraFit, followFit, type FitInput, type FollowInput } from './fit'
 
 /** Every corner of the board's box, projected through a real three.js camera placed as `cameraFit` says. */
 function projected(input: FitInput) {
@@ -75,5 +75,71 @@ describe('cameraFit', () => {
     const r = cameraFit({ ...portrait, viewH: 150 })
     expect(Number.isFinite(r.distance)).toBe(true)
     expect(r.distance).toBeGreaterThan(0)
+  })
+})
+
+/** Where world points land on screen, in CSS pixels (y down), with the camera `followFit` places. */
+function followed(input: FollowInput, points: [number, number, number][]) {
+  const fit = followFit(input)
+  const camera = new THREE.PerspectiveCamera(input.fov, input.viewW / input.viewH, 0.1, 1000)
+  camera.position.set(...fit.position)
+  camera.lookAt(new THREE.Vector3(...fit.target))
+  camera.updateMatrixWorld()
+  return points.map(([x, y, z]) => {
+    const p = new THREE.Vector3(x, y, z).project(camera)
+    return { x: ((p.x + 1) / 2) * input.viewW, y: ((1 - p.y) / 2) * input.viewH }
+  })
+}
+
+describe('followFit', () => {
+  const margins = { top: 58, bottom: 142, side: 12 }
+  const tall: FollowInput = { head: [3, 0, -2], viewW: 420, viewH: 760, margins, cells: 13, tilt: 25, fov: 35 }
+  const wide: FollowInput = { ...tall, viewW: 1400, viewH: 820, margins: { ...margins, bottom: 14 } }
+
+  for (const [name, input] of [
+    ['portrait', tall],
+    ['landscape', wide],
+  ] as const) {
+    it(`puts the head in the middle of the room left between the HUD and the pad (${name})`, () => {
+      const [h] = followed(input, [input.head])
+      const roomMid = (input.margins.top + input.viewH - input.margins.bottom) / 2
+      expect(Math.abs(h.x - input.viewW / 2)).toBeLessThan(1)
+      expect(Math.abs(h.y - roomMid)).toBeLessThan(1)
+    })
+
+    it(`leans back by the tilt (${name})`, () => {
+      const { position, target } = followFit(input)
+      expect(THREE.MathUtils.radToDeg(Math.atan2(position[2] - target[2], position[1] - target[1]))).toBeCloseTo(25, 5)
+    })
+  }
+
+  it('shows about 13 cells across the room in portrait', () => {
+    const [x, y, z] = tall.head
+    const [l, r] = followed(tall, [
+      [x - 6.5, y, z],
+      [x + 6.5, y, z],
+    ])
+    const room = tall.viewW - 2 * margins.side
+    expect((r.x - l.x) / room).toBeGreaterThan(0.95)
+    expect((r.x - l.x) / room).toBeLessThan(1.05)
+  })
+
+  it('shows about 13 cells up the room in landscape, the shorter side', () => {
+    const [x, y, z] = wide.head
+    const [far, near] = followed(wide, [
+      [x, y, z - 6.5],
+      [x, y, z + 6.5],
+    ])
+    const room = wide.viewH - wide.margins.top - wide.margins.bottom
+    expect((near.y - far.y) / room).toBeGreaterThan(0.85)
+    expect((near.y - far.y) / room).toBeLessThan(1.15)
+  })
+
+  it('moves with the head and nothing else', () => {
+    const a = followFit(tall)
+    const b = followFit({ ...tall, head: [tall.head[0] + 5, 0, tall.head[2] - 2] })
+    expect(b.position[0] - a.position[0]).toBeCloseTo(5, 6)
+    expect(b.position[2] - a.position[2]).toBeCloseTo(-2, 6)
+    expect(b.position[1]).toBeCloseTo(a.position[1], 6)
   })
 })

@@ -3,17 +3,20 @@ import { effectFrame } from '../../appliance-defiance/render/timing'
 
 /**
  * Hand-drawn effects on flat cards that face the camera, played a dozen
- * drawings a second: a gulp puff where the snake eats and a bonk star where
- * it crashes. Every drawing is made here in code when the game opens.
+ * drawings a second: a gulp puff where the snake eats, a bonk star where
+ * it crashes or bumps, a "snip" where it bites itself (Wild) and sparkles
+ * where the crack opens (Wild). Every drawing is made here in code when the
+ * game opens.
  */
 
-export type EffectKind = 'gulp' | 'bonk'
+export type EffectKind = 'gulp' | 'bonk' | 'snip' | 'sparkle'
 
 const FPS = 12
 const PX = 128
 const INK = '#1f1a24'
 const PALE = '#eef3c4'
 const LCD = '#c8d65a'
+const GOLD = '#ffd27a'
 
 interface Spec {
   frames: number
@@ -117,9 +120,79 @@ function drawBonk(ctx: CanvasRenderingContext2D, frame: number, frames: number) 
   }
 }
 
+/** Two blades closing on the bitten spot, then a little burst of tail-dust. */
+function drawSnip(ctx: CanvasRenderingContext2D, frame: number, frames: number) {
+  const w = ctx.canvas.width
+  const c = w / 2
+  const open = [0.55, 0.32, 0.08, 0.04, 0.04][frame] ?? 0.04
+  for (const side of [-1, 1]) {
+    ctx.save()
+    ctx.translate(c, c)
+    ctx.rotate(side * open - Math.PI / 4)
+    const blade = new Path2D()
+    blade.moveTo(-0.06 * w, 0)
+    blade.quadraticCurveTo(0.12 * w, -0.07 * w * side, 0.4 * w, 0)
+    blade.quadraticCurveTo(0.12 * w, 0.03 * w * side, -0.06 * w, 0)
+    blade.closePath()
+    outlined(ctx, blade, PALE, 0.03 * w)
+    // The handle ring.
+    const ring = new Path2D()
+    ring.arc(-0.16 * w, 0.04 * w * side, 0.08 * w, 0, Math.PI * 2)
+    ctx.lineWidth = 0.035 * w
+    ctx.strokeStyle = INK
+    ctx.stroke(ring)
+    ctx.restore()
+  }
+  // Once shut, short strokes fly off the cut.
+  if (frame >= 2) {
+    const k = (frame - 1) / (frames - 1)
+    ctx.strokeStyle = PALE
+    ctx.lineWidth = 0.03 * w
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    for (const a of [0.4, 1.9, 3.3, 4.8]) {
+      const r0 = (0.18 + 0.12 * k) * w
+      const r1 = (0.26 + 0.16 * k) * w
+      ctx.moveTo(c + Math.cos(a) * r0, c + Math.sin(a) * r0)
+      ctx.lineTo(c + Math.cos(a) * r1, c + Math.sin(a) * r1)
+    }
+    ctx.stroke()
+  }
+}
+
+/** Four-pointed sparkles popping round the opened crack and fading out. */
+function drawSparkle(ctx: CanvasRenderingContext2D, frame: number, frames: number) {
+  const w = ctx.canvas.width
+  const rand = wobble(53)
+  const k = frame / (frames - 1)
+  for (let i = 0; i < 6; i++) {
+    const a = rand() * Math.PI * 2
+    const dist = (0.12 + rand() * 0.26) * w * (0.6 + 0.6 * k)
+    const x = w / 2 + Math.cos(a) * dist
+    const y = w / 2 + Math.sin(a) * dist
+    // Each one has its moment: small, big, small.
+    const life = Math.sin(Math.min(1, Math.max(0, k * 1.4 - i * 0.07)) * Math.PI)
+    const r = (0.05 + rand() * 0.05) * w * life
+    if (r < 1) continue
+    const star = new Path2D()
+    for (let p = 0; p < 8; p++) {
+      const ang = (p / 8) * Math.PI * 2
+      const rr = p % 2 === 0 ? r : r * 0.3
+      const px = x + Math.cos(ang) * rr
+      const py = y + Math.sin(ang) * rr
+      if (p === 0) star.moveTo(px, py)
+      else star.lineTo(px, py)
+    }
+    star.closePath()
+    outlined(ctx, star, GOLD, 0.02 * w)
+  }
+}
+
 const SPECS: Record<EffectKind, Spec> = {
   gulp: { frames: 4, size: 2.1, sizeReduced: 1.6, holds: false, pool: 3, draw: drawGulp },
   bonk: { frames: 6, size: 1.7, sizeReduced: 1.4, holds: true, pool: 1, draw: drawBonk },
+  snip: { frames: 5, size: 1.8, sizeReduced: 1.4, holds: false, pool: 1, draw: drawSnip },
+  sparkle: { frames: 8, size: 3.4, sizeReduced: 2.6, holds: false, pool: 1, draw: drawSparkle },
 }
 
 interface Live {
