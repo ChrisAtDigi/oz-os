@@ -8,7 +8,7 @@ import { effectFrame } from './timing'
  * here in code, at start-up, so there are no image files.
  */
 
-export type EffectKind = 'impact' | 'boom' | 'blast' | 'steam' | 'dust' | 'skid' | 'fall'
+export type EffectKind = 'impact' | 'boom' | 'blast' | 'steam' | 'dust' | 'skid' | 'fall' | 'splash' | 'pop' | 'smear'
 
 /** Drawings per second. Matches the characters, who also move on twos. */
 const FPS = 12
@@ -268,6 +268,125 @@ const SPECS: Record<EffectKind, Spec> = {
     },
   },
 
+  // The water stream striking something: a fan of droplets thrown up and out, falling away.
+  splash: {
+    px: 128,
+    size: 1.3,
+    frames: 4,
+    grounded: false,
+    draw(ctx, f) {
+      const w = ctx.canvas.width
+      const rand = wobble(71)
+      const t = (f + 1) / 4
+      for (let i = 0; i < 7; i++) {
+        // Up and outward, in an arc that sags as the drawings go on.
+        const angle = -Math.PI / 2 + (i / 6 - 0.5) * 2.4 + (rand() - 0.5) * 0.2
+        const d = (0.12 + t * 0.26) * (0.8 + rand() * 0.3)
+        const x = 0.5 + Math.cos(angle) * d
+        const y = 0.6 + Math.sin(angle) * d + t * t * 0.18
+        const r = (0.055 - f * 0.01) * (0.8 + rand() * 0.4)
+        // A teardrop: a circle with a point trailing back towards the middle.
+        const back = Math.atan2(0.6 - y, 0.5 - x)
+        for (const [fill, grow] of [
+          [INK, 0.018],
+          ['#9fe3ff', 0],
+        ] as const) {
+          ctx.fillStyle = fill
+          ctx.beginPath()
+          ctx.arc(x * w, y * w, (r + grow) * w, back + Math.PI / 2, back - Math.PI / 2)
+          ctx.lineTo((x + Math.cos(back) * (r * 2.2 + grow)) * w, (y + Math.sin(back) * (r * 2.2 + grow)) * w)
+          ctx.closePath()
+          ctx.fill()
+        }
+        ctx.fillStyle = '#ffffff'
+        ctx.beginPath()
+        ctx.arc((x - r * 0.3) * w, (y - r * 0.3) * w, r * 0.3 * w, 0, Math.PI * 2)
+        ctx.fill()
+      }
+      if (f === 0) star(ctx, 6, 0.06, 0.18, '#e6f8ff', 73, 0.02)
+    },
+  },
+
+  // The shield bubble used up: the bubble's ring breaks into curved shards flying outward.
+  pop: {
+    px: 192,
+    size: 3,
+    frames: 5,
+    grounded: false,
+    draw(ctx, f) {
+      const w = ctx.canvas.width
+      const rand = wobble(83)
+      if (f === 0) {
+        // The whole bubble, bright, an instant before it goes.
+        ctx.lineWidth = 0.05 * w
+        ctx.strokeStyle = INK
+        ctx.beginPath()
+        ctx.arc(w / 2, w / 2, 0.36 * w, 0, Math.PI * 2)
+        ctx.stroke()
+        ctx.lineWidth = 0.028 * w
+        ctx.strokeStyle = '#d9ccff'
+        ctx.stroke()
+        star(ctx, 8, 0.12, 0.3, 'rgba(255,255,255,0.9)', 85, 0.015)
+        return
+      }
+      const r = (0.36 + f * 0.06) * w
+      const arc = 0.5 - f * 0.07
+      ctx.lineCap = 'round'
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 7) * Math.PI * 2 + rand() * 0.4
+        for (const [colour, width] of [
+          [INK, 0.05],
+          ['#d9ccff', 0.026],
+        ] as const) {
+          ctx.strokeStyle = colour
+          ctx.lineWidth = width * w * (1 - f * 0.12)
+          ctx.beginPath()
+          ctx.arc(w / 2, w / 2, r, a, a + arc)
+          ctx.stroke()
+        }
+      }
+    },
+  },
+
+  // A dash: speed lines streaking back towards where Sarge rolled from, thinning out.
+  smear: {
+    px: 256,
+    size: 3,
+    frames: 4,
+    grounded: true,
+    draw(ctx, f) {
+      const w = ctx.canvas.width
+      const rand = wobble(97)
+      // Drawn heading right; flipped for a dash to the left. Lines start at the right and run back left.
+      const fade = 1 - f * 0.22
+      ctx.lineCap = 'round'
+      for (let i = 0; i < 6; i++) {
+        const y = (0.3 + i * 0.08 + rand() * 0.03) * w
+        const right = (0.8 - f * 0.06 - rand() * 0.08) * w
+        const length = (0.35 + rand() * 0.3) * fade * w
+        for (const [colour, width] of [
+          [INK, 0.04],
+          ['#ffffff', 0.02],
+        ] as const) {
+          ctx.strokeStyle = colour
+          ctx.lineWidth = width * w * fade
+          ctx.beginPath()
+          ctx.moveTo(right, y)
+          ctx.lineTo(right - length, y)
+          ctx.stroke()
+        }
+      }
+      if (f < 2) {
+        const puffs: Puff[] = [
+          { x: 0.2, y: 0.72, r: 0.07 * fade },
+          { x: 0.3, y: 0.7, r: 0.09 * fade },
+          { x: 0.4, y: 0.73, r: 0.06 * fade },
+        ]
+        cloud(ctx, puffs, '#f6ecd0', '#d3c19a', 0.02)
+      }
+    },
+  },
+
   // A sharp lane change: a low sweep of dust thrown out sideways.
   skid: {
     px: 192,
@@ -408,6 +527,42 @@ export function trailTexture(): THREE.CanvasTexture {
   streak(16, 90, 8)
   streak(32, 20, 12)
   streak(48, 120, 7)
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  return texture
+}
+
+/**
+ * The outline of Sarge's shield bubble as seen from anywhere: an ink ring with
+ * a pale rim and a white glint, on a card that always faces the camera, round
+ * the faceted bubble itself.
+ */
+export function bubbleTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 256
+  const ctx = canvas.getContext('2d')!
+  const c = 128
+  ctx.lineWidth = 12
+  ctx.strokeStyle = INK
+  ctx.beginPath()
+  ctx.arc(c, c, 118, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.lineWidth = 6
+  ctx.strokeStyle = '#d9ccff'
+  ctx.beginPath()
+  ctx.arc(c, c, 112, 0, Math.PI * 2)
+  ctx.stroke()
+  // A glint up and to the left, where the sun is.
+  ctx.lineCap = 'round'
+  ctx.lineWidth = 12
+  ctx.strokeStyle = '#ffffff'
+  ctx.beginPath()
+  ctx.arc(c, c, 88, Math.PI * 1.08, Math.PI * 1.38)
+  ctx.stroke()
+  ctx.beginPath()
+  ctx.arc(c - 50, c - 72, 7, 0, Math.PI * 2)
+  ctx.fillStyle = '#ffffff'
+  ctx.fill()
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
   return texture

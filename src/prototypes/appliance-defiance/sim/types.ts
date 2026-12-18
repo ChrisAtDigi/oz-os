@@ -8,6 +8,11 @@ export interface Input {
   jump?: boolean
   /** A press of duck this step. */
   duck?: boolean
+  /**
+   * A dash asked for this step, and which way. It happens only when Sarge holds
+   * the dash and it has recharged; otherwise `steer` is used as usual. Left out, no dash.
+   */
+  dash?: Steer
 }
 
 /** Running along, in the air for a jump, or ducked low. Jumps and ducks are short timed moves. */
@@ -37,6 +42,10 @@ export interface Player {
   move: Move
   /** Seconds left in the current jump or duck; 0 when running. */
   moveTime: number
+  /** Seconds until the dash can be used again; 0 when ready. */
+  dashCooldown: number
+  /** Seconds left of the current dash, for drawing it; 0 when not dashing. */
+  dashTime: number
 }
 
 export type BoostKind = 'rapid' | 'double'
@@ -119,7 +128,14 @@ export interface Dart {
   z: number
   /** Sideways offset from the lane centre, so a volley flies side by side. */
   dx: number
+  /** What fired it. It keeps this even if Sarge loses the weapon while it flies. */
+  weapon: WeaponKind
+  /** For the water stream, which passes through: the ids it has already hit. */
+  pierced: number[]
 }
+
+/** What hurt an appliance or crate: one of the weapons, or a blast. */
+export type HitCause = WeaponKind | 'blast'
 
 export interface GameState {
   /** Seed for the next random draw. */
@@ -152,10 +168,10 @@ export interface GameState {
 /** Things that happened during a step, for the picture and (later) sound. */
 export type GameEvent =
   | { type: 'dartFired'; lane: number; by: 'sarge' | 'buddy' }
-  | { type: 'enemyHit'; id: number }
+  | { type: 'enemyHit'; id: number; cause: HitCause }
   | { type: 'enemyDefeated'; id: number; lane: number; z: number; kind: EnemyKind }
   | { type: 'blast'; lane: number; z: number; radius: number }
-  | { type: 'crateHit'; id: number }
+  | { type: 'crateHit'; id: number; cause: HitCause }
   | { type: 'crateOpened'; id: number; lane: number; z: number; upgrade: UpgradeKind }
   | { type: 'upgradeGained'; upgrade: UpgradeKind }
   | { type: 'damaged'; amount: number; source: DamageSource; health: number; lost: UpgradeKind | null }
@@ -163,6 +179,8 @@ export type GameEvent =
   | { type: 'upgradeLost'; upgrade: UpgradeKind }
   | { type: 'shotWarned'; id: number; lane: number }
   | { type: 'shotFired'; id: number; kind: ProjectileKind; lane: number }
+  | { type: 'dashed'; lane: number }
+  | { type: 'bombLanded'; lane: number; z: number }
   | { type: 'jumped' }
   | { type: 'landed' }
   | { type: 'ducked' }

@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import { useReducedMotion } from '../../motion'
 import { CONFIG } from './config'
 import type { UpgradeKind } from './sim/types'
@@ -12,9 +13,12 @@ export interface HudProps {
   buddyTime: number
   score: number
   stage: number
+  /** How far the dash has recharged, 0 to 1 (1 is ready). Only shown while the dash is held. */
+  dashCharge: number
 }
 
 const SEGMENTS = 10
+const WEAPONS: UpgradeKind[] = ['spread', 'water', 'bomb']
 
 /** How each held kind is shown: a glyph on a coloured badge, and a name for screen readers. */
 const ICONS: Record<UpgradeKind, { glyph: string; name: string }> = {
@@ -37,10 +41,12 @@ const PIPS: Partial<Record<UpgradeKind, number>> = {
 }
 
 /** Health bar, upgrade row, score and stage, drawn over the game. */
-export function Hud({ health, max, upgrades, buddyTime, score, stage }: HudProps) {
+export function Hud({ health, max, upgrades, buddyTime, score, stage, dashCharge }: HudProps) {
   const reduced = useReducedMotion()
   const percent = Math.max(0, Math.min(100, (health / max) * 100))
   const newest = upgrades[upgrades.length - 1]
+  // The weapon in use is the newest one held; any below it wait their turn.
+  const weapon = [...upgrades].reverse().find((u) => WEAPONS.includes(u))
 
   // One badge per kind held, in the order first received.
   const kinds: UpgradeKind[] = []
@@ -65,14 +71,29 @@ export function Hud({ health, max, upgrades, buddyTime, score, stage }: HudProps
             const held = upgrades.filter((u) => u === kind).length
             const pips = PIPS[kind]
             const next = kind === newest
+            const isWeapon = WEAPONS.includes(kind)
+            const charging = kind === 'dash' && dashCharge < 1
             return (
-              <li key={kind} className={styles.upgrade} data-kind={kind} data-next={next ? 'true' : 'false'}>
-                <span className={styles.icon} aria-hidden="true">
+              <li
+                key={kind}
+                className={styles.upgrade}
+                data-kind={kind}
+                data-next={next ? 'true' : 'false'}
+                data-weapon={isWeapon ? (kind === weapon ? 'current' : 'waiting') : undefined}
+              >
+                <span
+                  className={styles.icon}
+                  aria-hidden="true"
+                  data-charging={charging ? 'true' : undefined}
+                  style={kind === 'dash' ? ({ '--charge': `${Math.round(dashCharge * 100)}%` } as CSSProperties) : undefined}
+                >
                   {ICONS[kind].glyph}
                 </span>
                 <span className={styles.label}>
                   {ICONS[kind].name}
                   {pips ? ` ${held} of ${pips}` : ''}
+                  {isWeapon && kind !== weapon ? ', waiting' : ''}
+                  {charging ? ', recharging' : ''}
                   {next ? ', next to lose' : ''}
                 </span>
                 {pips !== undefined && (

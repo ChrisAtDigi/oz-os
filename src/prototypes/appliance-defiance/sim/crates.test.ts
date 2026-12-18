@@ -255,7 +255,8 @@ describe('crates arriving', () => {
       for (const c of g.crates) kinds.add(c.upgrade)
     }
     expect(kinds.has('health')).toBe(false)
-    expect(kinds.size).toBe(3)
+    // Everything else turns up in time.
+    expect(kinds.size).toBe(Object.keys(CONFIG.crateWeights).length - 1)
   })
 
   it('offer health more often when health is low', () => {

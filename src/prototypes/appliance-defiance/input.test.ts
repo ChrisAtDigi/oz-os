@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { moveFromKey, moveFromSwipe, steerFromKey, steerFromPoint } from './input'
+import { CONFIG } from './config'
+import { dashFromKey, dashFromSteer, moveFromKey, moveFromSwipe, steerFromKey, steerFromPoint } from './input'
 
 describe('steerFromKey', () => {
   it('maps arrows and A/D to a lane move', () => {
@@ -55,5 +56,49 @@ describe('moveFromSwipe', () => {
     expect(moveFromSwipe(0, -20)).toBeNull()
     expect(moveFromSwipe(80, -40)).toBeNull()
     expect(moveFromSwipe(0, 0)).toBeNull()
+  })
+})
+
+describe('dashFromKey', () => {
+  const key = (k: string, shiftKey = false, repeat = false) => ({ key: k, shiftKey, repeat })
+  const gap = CONFIG.dash.doubleTap
+
+  it('Shift with a direction dashes that way', () => {
+    expect(dashFromKey(key('ArrowLeft', true), null, 0)).toBe(-1)
+    expect(dashFromKey(key('ArrowRight', true), null, 0)).toBe(1)
+    expect(dashFromKey(key('D', true), null, 0)).toBe(1)
+    expect(dashFromKey(key('ArrowUp', true), null, 0)).toBe(0)
+  })
+
+  it('the same direction twice within the double-tap gap dashes', () => {
+    expect(dashFromKey(key('ArrowRight'), { key: 'ArrowRight', at: 10 }, 10 + gap * 0.8)).toBe(1)
+    // Either key for a direction counts as that direction.
+    expect(dashFromKey(key('a'), { key: 'ArrowLeft', at: 10 }, 10.1)).toBe(-1)
+  })
+
+  it('a slow double tap, or two different directions, steers twice instead', () => {
+    expect(dashFromKey(key('ArrowRight'), { key: 'ArrowRight', at: 10 }, 10 + gap * 1.2)).toBe(0)
+    expect(dashFromKey(key('ArrowRight'), { key: 'ArrowLeft', at: 10 }, 10.05)).toBe(0)
+    expect(dashFromKey(key('ArrowRight'), null, 10)).toBe(0)
+  })
+
+  it('a held key never dashes', () => {
+    expect(dashFromKey(key('ArrowRight', true, true), null, 0)).toBe(0)
+    expect(dashFromKey(key('ArrowRight', false, true), { key: 'ArrowRight', at: 10 }, 10.05)).toBe(0)
+  })
+})
+
+describe('dashFromSteer (touch)', () => {
+  const gap = CONFIG.dash.doubleTap
+
+  it('two taps or swipes to the same side in quick succession dash', () => {
+    expect(dashFromSteer(1, { steer: 1, at: 5 }, 5 + gap * 0.5)).toBe(1)
+    expect(dashFromSteer(-1, { steer: -1, at: 5 }, 5 + gap * 0.5)).toBe(-1)
+  })
+
+  it('slow taps, or taps to opposite sides, do not', () => {
+    expect(dashFromSteer(1, { steer: 1, at: 5 }, 5 + gap * 1.5)).toBe(0)
+    expect(dashFromSteer(1, { steer: -1, at: 5 }, 5.05)).toBe(0)
+    expect(dashFromSteer(1, null, 5)).toBe(0)
   })
 })

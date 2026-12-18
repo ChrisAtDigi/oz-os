@@ -1,7 +1,7 @@
 import { CONFIG } from '../config'
 import { blast, hurt } from './damage'
 import { lapScale, random } from './stages'
-import type { Enemy, EnemyKind, GameEvent, GameState, ProjectileKind } from './types'
+import type { Enemy, EnemyKind, GameEvent, GameState, HitCause, ProjectileKind } from './types'
 
 /** Part of a sidestep spent winding up on the spot; the rest is the dash across. */
 export const SIDESTEP_WIND = 0.5
@@ -133,11 +133,13 @@ export function enemySpeed(state: GameState, enemy: Enemy): number {
  * One already destroyed is left alone, which is what stops a chain of kettle
  * blasts going round for ever: a kettle is destroyed before it blasts.
  */
-export function enemyDamaged(state: GameState, enemy: Enemy, amount: number, events: GameEvent[]): void {
+export function enemyDamaged(state: GameState, enemy: Enemy, amount: number, events: GameEvent[], cause: HitCause = 'dart'): void {
   if (enemy.hp <= 0) return
   enemy.hp -= amount
+  // What fractional hits (the water stream) leave behind counts as nothing.
+  if (enemy.hp <= 1e-6) enemy.hp = 0
   enemy.flash = 1
-  events.push({ type: 'enemyHit', id: enemy.id })
+  events.push({ type: 'enemyHit', id: enemy.id, cause })
   if (enemy.hp > 0) return
   state.score += CONFIG.enemies[enemy.kind].points
   const lane = hitLane(enemy)

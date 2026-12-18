@@ -1,7 +1,7 @@
 import { CONFIG } from '../config'
 import { enemyDamaged, hitLane } from './enemies'
-import { grant, loseNewest } from './upgrades'
-import type { Crate, DamageSource, GameEvent, GameState } from './types'
+import { grant, hasAbility, loseNewest } from './upgrades'
+import type { Crate, DamageSource, GameEvent, GameState, HitCause, Player } from './types'
 
 /**
  * Sarge takes a hit. Nothing happens while he is safe or once the run is over.
@@ -29,36 +29,73 @@ export function hurt(state: GameState, amount: number, source: DamageSource, eve
   }
 }
 
-/** The one way anything opens a crate. What is inside goes to Sarge, however it was opened. */
-export function crateDamaged(state: GameState, crate: Crate, amount: number, events: GameEvent[]): void {
+/** Left over from fractional hits (the water stream), this little counts as nothing. */
+const NOTHING = 1e-6
+
+/**
+ * The one way anything opens a crate. What is inside goes to Sarge, however it
+ * was opened. With the magnet every hit counts double, which halves the hits a
+ * crate needs, rounded up.
+ */
+export function crateDamaged(state: GameState, crate: Crate, amount: number, events: GameEvent[], cause: HitCause = 'dart'): void {
   if (crate.hits <= 0) return
-  crate.hits -= amount
+  crate.hits -= amount * crateHitScale(state.player)
+  if (crate.hits <= NOTHING) crate.hits = 0
   crate.flash = 1
-  events.push({ type: 'crateHit', id: crate.id })
+  events.push({ type: 'crateHit', id: crate.id, cause })
   if (crate.hits > 0) return
   events.push({ type: 'crateOpened', id: crate.id, lane: crate.lane, z: crate.z, upgrade: crate.upgrade })
   grant(state, crate.upgrade, events)
 }
 
-/** Whether a point `lanes` lanes across and `dz` metres along is inside a blast's reach. */
-function inReach(lanes: number, dz: number): boolean {
+/** How much each hit on a crate counts for: double with the magnet. */
+export function crateHitScale(p: Player): number {
+  return hasAbility(p, 'magnet') ? 2 : 1
+}
+
+/** Whether a point `lanes` lanes across and `dz` metres along is inside a reach of `radius`. */
+function inReach(lanes: number, dz: number, radius: number): boolean {
   const dx = lanes * CONFIG.laneWidth
-  return dx * dx + dz * dz <= CONFIG.blast.radius * CONFIG.blast.radius
+  return dx * dx + dz * dz <= radius * radius
+}
+
+/**
+ * Something goes off at `lane`, `z`: every appliance and crate within `radius`
+ * takes `damage` (a kettle destroyed by it goes off in turn, see `enemyDamaged`).
+ * Sarge is hurt only if `hurtsSarge` and his place on the line is inside it.
+ */
+function areaHit(
+  state: GameState,
+  lane: number,
+  z: number,
+  radius: number,
+  damage: number,
+  cause: HitCause,
+  hurtsSarge: boolean,
+  events: GameEvent[]
+): void {
+  // A snapshot, so the lists can be filtered later without upsetting this loop.
+  for (const enemy of [...state.enemies]) {
+    if (inReach(hitLane(enemy) - lane, enemy.z - z, radius)) enemyDamaged(state, enemy, damage, events, cause)
+  }
+  for (const crate of [...state.crates]) {
+    if (inReach(crate.lane - lane, crate.z - z, radius)) crateDamaged(state, crate, damage, events, cause)
+  }
+  if (hurtsSarge && inReach(state.player.lane - lane, z, radius)) hurt(state, CONFIG.health.blast, 'blast', events)
 }
 
 /**
  * A kettle goes off at `lane`, `z`. Every appliance and crate within reach takes
  * `CONFIG.blast.damage`, and Sarge is hurt if his place on the line is inside it.
- * A kettle it destroys goes off in turn (see `enemyDamaged`).
  */
 export function blast(state: GameState, lane: number, z: number, events: GameEvent[]): void {
   events.push({ type: 'blast', lane, z, radius: CONFIG.blast.radius })
-  // A snapshot, so the lists can be filtered later without upsetting this loop.
-  for (const enemy of [...state.enemies]) {
-    if (inReach(hitLane(enemy) - lane, enemy.z - z)) enemyDamaged(state, enemy, CONFIG.blast.damage, events)
-  }
-  for (const crate of [...state.crates]) {
-    if (inReach(crate.lane - lane, crate.z - z)) crateDamaged(state, crate, CONFIG.blast.damage, events)
-  }
-  if (inReach(state.player.lane - lane, z)) hurt(state, CONFIG.health.blast, 'blast', events)
+  areaHit(state, lane, z, CONFIG.blast.radius, CONFIG.blast.damage, 'blast', true, events)
+}
+
+/** One of Sarge's bombs lands at `lane`, `z`: appliances and crates around it are hurt, Sarge never. */
+export function bombLanded(state: GameState, lane: number, z: number, events: GameEvent[]): void {
+  const { radius, damage } = CONFIG.weapons.bomb
+  events.push({ type: 'bombLanded', lane, z })
+  areaHit(state, lane, z, radius, damage, 'bomb', false, events)
 }

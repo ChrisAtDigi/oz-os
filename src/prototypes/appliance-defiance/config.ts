@@ -16,6 +16,7 @@ export const CONFIG = {
   /** Time Sarge takes to slide one lane. */
   slideTime: 0.12,
 
+  /** Seconds between volleys of the basic dart. Other weapons have their own, in `weapons`. */
   fireInterval: 0.34,
   dartSpeed: 34,
   /** How close along the road a dart must pass to hit. */
@@ -93,6 +94,24 @@ export const CONFIG = {
    */
   scrollSpeed: 3.2,
 
+  /**
+   * The weapons beyond the basic dart. `interval` is seconds between volleys (rapid
+   * fire shortens every one). The water stream passes through everything in its lane,
+   * doing `damage` to each; a bomb hops up the lane at `speed` and goes off at the
+   * first thing it meets, doing `damage` to every appliance and crate within `radius`.
+   */
+  weapons: {
+    spread: { interval: 0.42 },
+    water: { interval: 0.12, damage: 0.4 },
+    bomb: { interval: 0.9, radius: 2.4, damage: 3, speed: 20 },
+  },
+  /**
+   * The dash: Sarge rolls one lane at once and cannot be hurt for `time` seconds,
+   * then must wait `cooldown`. The same direction twice within `doubleTap` seconds
+   * (keys, taps or swipes) asks for one.
+   */
+  dash: { time: 0.4, cooldown: 3, doubleTap: 0.25 },
+
   /** Most rapid-fire steps Sarge can hold. */
   rapidFireMax: 4,
   /** Each rapid-fire step multiplies the time between volleys by this. */
@@ -111,13 +130,24 @@ export const CONFIG = {
   crateInterval: 7,
   /** A crate and a new enemy never appear in the same lane within this distance of the far end. */
   crateClearance: 5,
-  /** Darts needed to open a crate, by what is inside. */
-  crateHits: { rapid: 6, double: 8, buddy: 7, health: 5 },
+  /** Darts needed to open a crate, by what is inside. The magnet halves these, rounded up. */
+  crateHits: { rapid: 6, double: 8, buddy: 7, health: 5, spread: 7, water: 7, bomb: 8, shield: 6, magnet: 6, dash: 6 },
   /**
    * How often each kind turns up, relative to the others. Health is weighted up as
    * health falls: × (1 + `healthCrateBias` × the fraction of health missing).
    */
-  crateWeights: { rapid: 3, double: 2, buddy: 2, health: 2 },
+  crateWeights: {
+    rapid: 3,
+    double: 2,
+    buddy: 2,
+    health: 2,
+    spread: 1.2,
+    water: 1.2,
+    bomb: 1.2,
+    shield: 1.2,
+    magnet: 1,
+    dash: 1,
+  },
   healthCrateBias: 2,
 
   maxEnemies: 40,

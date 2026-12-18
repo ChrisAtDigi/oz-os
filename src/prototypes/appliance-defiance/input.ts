@@ -1,3 +1,4 @@
+import { CONFIG } from './config'
 import type { Steer } from './sim/types'
 
 /** Shortest swipe, in CSS pixels, that counts as a jump or duck. */
@@ -62,4 +63,32 @@ export function moveFromKey(event: {
 export function moveFromSwipe(dx: number, dy: number): 'jump' | 'duck' | null {
   if (Math.abs(dy) < SWIPE_MIN || Math.abs(dy) <= Math.abs(dx)) return null
   return dy < 0 ? 'jump' : 'duck'
+}
+
+/**
+ * Which way a key press asks to dash: Shift with a direction, or the same
+ * direction pressed twice within `CONFIG.dash.doubleTap` seconds. `lastSteer`
+ * is the last steering key and when it was pressed (seconds, same clock as
+ * `now`). 0 for no dash: the press is an ordinary steer. A held key never dashes.
+ */
+export function dashFromKey(
+  event: { key: string; repeat: boolean; shiftKey: boolean },
+  lastSteer: { key: string; at: number } | null,
+  now: number
+): Steer {
+  if (event.repeat) return 0
+  const dir = steerFromKey(event)
+  if (dir === 0) return 0
+  if (event.shiftKey) return dir
+  if (!lastSteer) return 0
+  return dashFromSteer(dir, { steer: steerFromKey({ key: lastSteer.key, repeat: false }), at: lastSteer.at }, now)
+}
+
+/**
+ * The touch form of the double tap: a tap or sideways swipe to the same side
+ * as the last one, within `CONFIG.dash.doubleTap` seconds, asks to dash that way.
+ */
+export function dashFromSteer(steer: Steer, last: { steer: Steer; at: number } | null, now: number): Steer {
+  if (steer === 0 || !last || last.steer !== steer) return 0
+  return now - last.at <= CONFIG.dash.doubleTap ? steer : 0
 }

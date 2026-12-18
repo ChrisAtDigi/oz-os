@@ -1,12 +1,15 @@
 import * as THREE from 'three'
 import { CONFIG } from '../config'
+import { crateHitScale } from '../sim/damage'
 import { buddyLane } from '../sim/game'
+import { hasAbility } from '../sim/upgrades'
 import { enemySpeed, hitLane, isAngry, SIDESTEP_WIND, sidestepProgress } from '../sim/enemies'
+import { shotSpeed as shotSpeedOf } from '../sim/player'
 import { stageSpec } from '../sim/stages'
-import type { Enemy, EnemyKind, GameEvent, GameState, ProjectileKind, ThemeId, UpgradeKind } from '../sim/types'
+import type { Enemy, EnemyKind, GameEvent, GameState, ProjectileKind, ThemeId, UpgradeKind, WeaponKind } from '../sim/types'
 import { buildKettle, buildMicrowave, buildVacuum } from './appliances'
 import { buildSarge, buildToaster, SARGE_STRIDE_RATE, type Character } from './characters'
-import { createEffects, trailTexture } from './effects'
+import { bubbleTexture, createEffects, trailTexture } from './effects'
 import { footfalls, onTwos } from './timing'
 import { buildCrate, crateColour, disposeCrateLabels, type CrateView } from './crate'
 import { laneX, playerX } from './layout'
@@ -39,6 +42,13 @@ export interface Rig {
 const COLOURS = {
   dart: 0xff7a1a,
   dartCup: 0xe23d3d,
+  band: 0xe2557a,
+  water: 0x9fe3ff,
+  waterCore: 0xe6f8ff,
+  bomb: 0x2b2a30,
+  fuse: 0xc9a26b,
+  spark: 0xffd23f,
+  bubble: 0xc9b8ff,
   debris: [0xd3dae3, 0xe6ae63, 0x8d97a6],
 }
 
@@ -51,6 +61,9 @@ const SCENERY_NEAR = 16
 const ROAD_WIDTH = CONFIG.lanes * CONFIG.laneWidth
 /** Height darts fly at: roughly the end of Sarge's blaster. */
 const DART_HEIGHT = 0.78
+/** A bomb hops up the road: this high at the top of each hop, this many metres from one bounce to the next. */
+const BOMB_HOP = { height: 1.1, length: 6 }
+const WEAPON_KINDS: WeaponKind[] = ['dart', 'spread', 'water', 'bomb']
 
 interface Debris {
   mesh: THREE.Mesh
@@ -293,22 +306,86 @@ export function createRig(host: HTMLElement): Rig {
   const enemies = new Map<number, EnemyView>()
   const crates = new Map<number, CrateView>()
 
-  // Darts are pooled: made as needed, hidden when spare.
+  // Shots are pooled per weapon: made as needed, hidden when spare. Each weapon has its own look.
   const dartMaterial = flatMaterial(COLOURS.dart)
   const cupMaterial = flatMaterial(COLOURS.dartCup)
-  const darts: THREE.Group[] = []
-  const makeDart = () => {
-    const dart = new THREE.Group()
-    const shaft = new THREE.Mesh(prismGeometry(0.05, 0.05, 0.55, 5), dartMaterial)
-    shaft.rotation.x = Math.PI / 2
-    const cup = new THREE.Mesh(prismGeometry(0.16, 0.07, 0.14, 6), cupMaterial)
-    cup.rotation.x = Math.PI / 2
-    cup.position.z = -0.32
-    dart.add(shaft, cup)
-    addOutlines(dart, 0.025)
-    scene.add(dart)
-    return dart
+  const bandMaterial = flatMaterial(COLOURS.band)
+  const waterMaterial = flatMaterial(COLOURS.water)
+  const waterCoreMaterial = flatMaterial(COLOURS.waterCore)
+  const bombMaterial = flatMaterial(COLOURS.bomb)
+  const fuseMaterial = flatMaterial(COLOURS.fuse)
+  const sparkMaterial = flatMaterial(COLOURS.spark)
+  const bandGeometry = new THREE.TorusGeometry(0.2, 0.05, 4, 10)
+  const bombGeometry = new THREE.IcosahedronGeometry(0.26, 1)
+  const makeShot: Record<WeaponKind, () => THREE.Group> = {
+    // A suction-cup dart.
+    dart: () => {
+      const dart = new THREE.Group()
+      const shaft = new THREE.Mesh(prismGeometry(0.05, 0.05, 0.55, 5), dartMaterial)
+      shaft.rotation.x = Math.PI / 2
+      const cup = new THREE.Mesh(prismGeometry(0.16, 0.07, 0.14, 6), cupMaterial)
+      cup.rotation.x = Math.PI / 2
+      cup.position.z = -0.32
+      dart.add(shaft, cup)
+      return dart
+    },
+    // A rubber band: a thin loop facing back down the road, spinning as it goes.
+    spread: () => {
+      const band = new THREE.Group()
+      const loop = new THREE.Mesh(bandGeometry, bandMaterial)
+      loop.scale.set(1, 0.6, 1)
+      band.add(loop)
+      return band
+    },
+    // A slug of water: a long pale-blue drop with a brighter core, one segment of the stream.
+    water: () => {
+      const drop = new THREE.Group()
+      const body = new THREE.Mesh(prismGeometry(0.11, 0.11, 1.1, 6), waterMaterial)
+      body.rotation.x = Math.PI / 2
+      const core = new THREE.Mesh(prismGeometry(0.05, 0.05, 0.7, 5), waterCoreMaterial)
+      core.rotation.x = Math.PI / 2
+      core.position.set(-0.03, 0.06, 0.1)
+      drop.add(body, core)
+      return drop
+    },
+    // A round black bomb with a fuse and a spark on the end.
+    bomb: () => {
+      const bomb = new THREE.Group()
+      bomb.add(new THREE.Mesh(bombGeometry, bombMaterial))
+      const fuse = new THREE.Mesh(prismGeometry(0.035, 0.035, 0.22, 5), fuseMaterial)
+      fuse.position.set(0.06, 0.3, 0)
+      fuse.rotation.z = -0.4
+      const spark = new THREE.Mesh(boxGeometry(0.1, 0.1, 0.1), sparkMaterial)
+      spark.position.set(0.11, 0.42, 0)
+      spark.name = 'spark'
+      bomb.add(fuse, spark)
+      return bomb
+    },
   }
+  const shotPools = Object.fromEntries(WEAPON_KINDS.map((w) => [w, [] as THREE.Group[]])) as Record<WeaponKind, THREE.Group[]>
+  const takeShot = (weapon: WeaponKind, index: number) => {
+    const pool = shotPools[weapon]
+    while (pool.length <= index) {
+      const shot = makeShot[weapon]()
+      addOutlines(shot, 0.025)
+      scene.add(shot)
+      pool.push(shot)
+    }
+    return pool[index]
+  }
+
+  // The shield bubble: a faint faceted globe round Sarge, ringed in ink by a card that always faces the camera.
+  const bubble = new THREE.Group()
+  const bubbleGlobe = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(1.05, 1),
+    new THREE.MeshToonMaterial({ color: COLOURS.bubble, transparent: true, opacity: 0.28, depthWrite: false })
+  )
+  const bubbleRing = new THREE.Sprite(new THREE.SpriteMaterial({ map: bubbleTexture(), transparent: true, depthWrite: false }))
+  bubbleRing.scale.setScalar(2.2)
+  bubble.add(bubbleGlobe, bubbleRing)
+  bubble.position.y = 0.95
+  bubble.visible = false
+  sargeHolder.add(bubble)
 
   const debrisMaterials = COLOURS.debris.map(flatMaterial)
   /** Splinters for an opened crate, in its own colour. Made once per kind. */
@@ -480,6 +557,16 @@ export function createRig(host: HTMLElement): Rig {
           if (!reduced) shake = 1
         } else if (event.type === 'shieldPopped') {
           squash = 0.6
+          effects.spawn('pop', playerX(state.player), 1.1, 0.2, reduced ? 0.7 : 1)
+        } else if (event.type === 'dashed') {
+          // Speed lines streaking back to the lane he rolled from.
+          const from = laneX(state.player.fromLane)
+          const to = laneX(event.lane)
+          effects.spawn('smear', (from + to) / 2, 0.8, 0.3, reduced ? 0.7 : 1, to < from)
+        } else if (event.type === 'bombLanded') {
+          // A bomb goes off: the boom, sized to its reach, with no steam ring.
+          effects.spawn('boom', laneX(event.lane), 1.1, -event.z + 0.4, reduced ? 0.8 : 1.15)
+          if (!reduced) shake = Math.max(shake, 0.35)
         } else if (event.type === 'enemyDefeated') {
           // Fire and smoke, drawn by hand, in place of the toaster. A kettle's blast is drawn for its own event.
           if (event.kind !== 'kettle') effects.spawn('boom', laneX(event.lane), 1.2, -event.z + 0.4, reduced ? 0.6 : 1)
@@ -491,7 +578,9 @@ export function createRig(host: HTMLElement): Rig {
             event.type === 'enemyHit'
               ? state.enemies.find((e) => e.id === event.id)
               : state.crates.find((c) => c.id === event.id)
-          if (target) effects.spawn('impact', laneX(target.lane), 1, -target.z + 0.5, reduced ? 0.7 : 1)
+          // The water stream splashes rather than strikes.
+          if (target && event.cause === 'water') effects.spawn('splash', laneX(target.lane), 0.9, -target.z + 0.5, reduced ? 0.6 : 0.8)
+          else if (target) effects.spawn('impact', laneX(target.lane), 1, -target.z + 0.5, reduced ? 0.7 : 1)
         }
       }
       shake = Math.max(0, shake - dt / 0.3)
@@ -523,7 +612,8 @@ export function createRig(host: HTMLElement): Rig {
       sargeHolder.position.x = x
       // Lean into a lane change.
       sarge.root.rotation.z = p.slide < 1 ? Math.sign(laneX(p.lane) - laneX(p.fromLane)) * -0.25 * (1 - p.slide) : 0
-      sarge.root.visible = p.safe <= 0 || state.over || Math.floor(now * 10) % 2 === 0
+      // He blinks while safe after a hit, but not through the short safety of a dash.
+      sarge.root.visible = p.safe <= p.dashTime || state.over || Math.floor(now * 10) % 2 === 0
       const fps = CONFIG.style.animationFps
       const pose = onTwos(now, fps)
       // Jumps, ducks, landings and falls are posed on twos like everything else he does.
@@ -570,6 +660,13 @@ export function createRig(host: HTMLElement): Rig {
       lastPose = pose
       lastSlide = p.slide
 
+      // The shield bubble, while he holds one: bobbing a little on twos, and moving with his jumps and ducks.
+      bubble.visible = hasAbility(p, 'shield') && !state.over
+      if (bubble.visible) {
+        bubble.position.y = 0.95 + lift * 0.9 + (reduced ? 0 : Math.sin(pose * 3) * 0.05)
+        bubble.scale.set(wide, Math.max(0.75, stretch), wide)
+      }
+
       // The buddy keeps to the lane beside Sarge, and flickers when about to leave.
       const hasBuddy = p.buddyTime > 0
       if (hasBuddy) {
@@ -612,7 +709,8 @@ export function createRig(host: HTMLElement): Rig {
           crates.set(crate.id, view)
         }
         view.root.position.set(laneX(crate.lane), 0, -(crate.z - CONFIG.scrollSpeed * CONFIG.step * alpha))
-        view.setHits(crate.hits)
+        // The number shown is darts still needed: halved, rounded up, with the magnet.
+        view.setHits(Math.ceil(crate.hits / crateHitScale(p) - 1e-6))
         view.setFlash(crate.flash)
       }
       for (const [id, view] of crates) {
@@ -752,12 +850,30 @@ export function createRig(host: HTMLElement): Rig {
         shots.delete(id)
       }
 
-      // Darts.
-      while (darts.length < state.darts.length) darts.push(makeDart())
-      for (let i = 0; i < darts.length; i++) {
-        const dart = state.darts[i]
-        darts[i].visible = !!dart
-        if (dart) darts[i].position.set(laneX(dart.lane) + dart.dx, DART_HEIGHT, -(dart.z + CONFIG.dartSpeed * CONFIG.step * alpha))
+      // Darts, bands, water and bombs, each from its own pool.
+      const used: Record<WeaponKind, number> = { dart: 0, spread: 0, water: 0, bomb: 0 }
+      const spin = onTwos(now, CONFIG.style.animationFps)
+      for (const dart of state.darts) {
+        const view = takeShot(dart.weapon, used[dart.weapon]++)
+        view.visible = true
+        const z = dart.z + shotSpeedOf(dart.weapon) * CONFIG.step * alpha
+        let y = DART_HEIGHT
+        if (dart.weapon === 'bomb') {
+          // Hopping up the road, its spark flickering on twos.
+          y = 0.3 + BOMB_HOP.height * Math.abs(Math.sin((z / BOMB_HOP.length) * Math.PI))
+          view.rotation.x = -spin * 6
+          const spark = view.getObjectByName('spark')
+          if (spark) spark.scale.setScalar(Math.floor(spin * 12) % 2 ? 1.5 : 0.8)
+        } else if (dart.weapon === 'spread') {
+          view.rotation.z = spin * 8 + dart.id
+        } else if (dart.weapon === 'water') {
+          y = DART_HEIGHT - 0.05 + Math.sin(dart.id) * 0.04
+        }
+        view.position.set(laneX(dart.lane) + dart.dx, y, -z)
+      }
+      for (const weapon of WEAPON_KINDS) {
+        const pool = shotPools[weapon]
+        for (let i = used[weapon]; i < pool.length; i++) pool[i].visible = false
       }
 
       // Bits of toaster.
@@ -796,7 +912,8 @@ export function createRig(host: HTMLElement): Rig {
       for (const material of [...popcornMaterials, warningFill, warningInk]) material.dispose()
       trailMaterial.map?.dispose()
       trailMaterial.dispose()
-      for (const geometry of [trailGeometry, chevronFill, chevronInk]) geometry.dispose()
+      for (const geometry of [trailGeometry, chevronFill, chevronInk, bandGeometry, bombGeometry, bubbleGlobe.geometry]) geometry.dispose()
+      bubbleRing.material.map?.dispose()
       for (const geometry of ringGeometries) geometry.dispose()
       for (const view of holes.values()) disposeHole(view)
       disposeThemes()

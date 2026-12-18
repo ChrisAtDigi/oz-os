@@ -81,7 +81,7 @@ describe('darts', () => {
   it('a fast dart cannot skip through an enemy', () => {
     const g = quietGame()
     g.player.fireCooldown = 999
-    g.darts.push({ id: 1, lane: 1, z: 9.9, dx: 0 })
+    g.darts.push({ id: 1, lane: 1, z: 9.9, dx: 0, weapon: 'dart', pierced: [] })
     g.enemies.push(toaster(90, 1, 10.2))
     step(g, { steer: 0 }, [])
     expect(g.enemies[0].hp).toBe(2)

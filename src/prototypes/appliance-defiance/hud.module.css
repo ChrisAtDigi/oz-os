@@ -153,6 +153,46 @@
   background: #5bb450;
 }
 
+.upgrade[data-kind='spread'] .icon {
+  background: #e8a0c8;
+  color: #2c2a26;
+}
+
+.upgrade[data-kind='water'] .icon {
+  background: #4fb8e8;
+}
+
+.upgrade[data-kind='bomb'] .icon {
+  background: #3b3742;
+}
+
+.upgrade[data-kind='shield'] .icon {
+  background: #9b7bff;
+}
+
+.upgrade[data-kind='magnet'] .icon {
+  background: #e23d3d;
+}
+
+.upgrade[data-kind='dash'] .icon {
+  background: #2ec4a0;
+}
+
+/* The weapon in use stands out; a weapon held underneath it is greyed until its turn. */
+.upgrade[data-weapon='current'] {
+  background: #fff1b8;
+}
+
+.upgrade[data-weapon='waiting'] .icon {
+  filter: grayscale(0.85);
+  opacity: 0.6;
+}
+
+/* The dash recharging: the badge fills up like a clock until it is ready again. */
+.icon[data-charging='true'] {
+  background: conic-gradient(#2ec4a0 var(--charge), #8a7d6e var(--charge));
+}
+
 .pips {
   display: flex;
   gap: 2px;

@@ -2,12 +2,18 @@ import * as THREE from 'three'
 import type { UpgradeKind } from '../sim/types'
 import { addOutlines, block, shadedMaterials } from './parts'
 
-/** A crate's colour says what is inside before it is opened. Kinds not yet on the road fall back to `PLAIN_CRATE`. */
+/** A crate's colour says what is inside before it is opened. Anything without a colour falls back to `PLAIN_CRATE`. */
 export const CRATE_COLOURS: Partial<Record<UpgradeKind, number>> = {
   rapid: 0xff9f1c,
   double: 0x3b82f6,
   buddy: 0x5bb450,
   health: 0xff4d6d,
+  spread: 0xe8a0c8,
+  water: 0x4fb8e8,
+  bomb: 0x5d5866,
+  shield: 0x9b7bff,
+  magnet: 0xc9d1db,
+  dash: 0x2ec4a0,
 }
 export const PLAIN_CRATE = 0xb08a5a
 
@@ -56,9 +62,44 @@ function icon(kind: UpgradeKind): THREE.Group {
     // A white plus: health back.
     bar(0.56, 0.18, 0, 0)
     bar(0.18, 0.56, 0, 0)
+  } else if (kind === 'spread') {
+    // Three bands fanning out: one up each lane.
+    for (const turn of [-0.55, 0, 0.55]) {
+      const x = Math.sin(turn) * 0.22
+      const y = Math.cos(turn) * 0.22 - 0.12
+      bar(0.1, 0.42, x, y, ICON, -turn)
+    }
+  } else if (kind === 'water') {
+    // A drop: a diamond on top of a block, with a white glint.
+    bar(0.3, 0.3, 0, 0.08, 0x9fe3ff, Math.PI / 4)
+    bar(0.32, 0.26, 0, -0.1, 0x9fe3ff)
+    bar(0.07, 0.12, -0.08, -0.08)
+  } else if (kind === 'bomb') {
+    // A black bomb with a fuse and a spark.
+    bar(0.42, 0.42, -0.04, -0.08, 0x1f1a24)
+    bar(0.06, 0.2, 0.14, 0.2, 0xc9a26b, -0.6)
+    bar(0.12, 0.12, 0.22, 0.32, 0xffd23f, 0.7)
+    bar(0.08, 0.08, -0.12, 0, ICON)
+  } else if (kind === 'shield') {
+    // A bubble: an outlined octagon with a glint.
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2
+      bar(0.2, 0.07, Math.cos(a) * 0.26, Math.sin(a) * 0.26, ICON, a + Math.PI / 2)
+    }
+    bar(0.08, 0.08, -0.08, 0.08)
+  } else if (kind === 'magnet') {
+    // A horseshoe magnet, red with white tips.
+    bar(0.12, 0.38, -0.17, 0.06, 0xe23d3d)
+    bar(0.12, 0.38, 0.17, 0.06, 0xe23d3d)
+    bar(0.46, 0.12, 0, -0.16, 0xe23d3d)
+    bar(0.12, 0.1, -0.17, 0.27, ICON)
+    bar(0.12, 0.1, 0.17, 0.27, ICON)
   } else {
-    // Not drawn yet: a plain square.
-    bar(0.3, 0.3, 0, 0)
+    // The dash: a double chevron.
+    for (const x of [-0.12, 0.1]) {
+      bar(0.26, 0.09, x, 0.08, ICON, -0.75)
+      bar(0.26, 0.09, x, -0.08, ICON, 0.75)
+    }
   }
   return group
 }

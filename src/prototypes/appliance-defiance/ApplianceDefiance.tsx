@@ -7,7 +7,7 @@ import type { PrototypeProps } from '../manifest'
 import { loadBest, saveBest } from './best'
 import { CONFIG } from './config'
 import { Hud, StageBurst } from './Hud'
-import { moveFromKey, moveFromSwipe, steerFromKey, steerFromPoint, SWIPE_MIN } from './input'
+import { dashFromKey, dashFromSteer, moveFromKey, moveFromSwipe, steerFromKey, steerFromPoint, SWIPE_MIN } from './input'
 import { createRig, type Rig } from './render/scene'
 import { createGame, step } from './sim/game'
 import type { GameEvent, Steer, UpgradeKind } from './sim/types'
@@ -28,6 +28,15 @@ interface Touch {
   used: boolean
 }
 
+/** A lane move waiting for the game: which way, and whether it asks to dash. */
+interface SteerPress {
+  steer: Steer
+  dash: Steer
+}
+
+/** Seconds on a steady clock, for spotting double taps. */
+const clock = () => performance.now() / 1000
+
 /** What the HUD shows. It changes a few times a minute, not every frame. */
 interface HudState {
   health: number
@@ -38,12 +47,14 @@ interface HudState {
   stage: number
   /** Whether the stage word is showing: the first moments of each stage. */
   burst: boolean
+  /** The dash's recharge, 0 to 1 in tenths. */
+  dash: number
 }
 
 /** Seconds the "STAGE n!" burst shows as a stage begins. */
 const BURST_TIME = 1.5
 
-const FRESH_HUD: HudState = { health: CONFIG.health.max, score: 0, upgrades: [], buddy: 0, stage: 1, burst: true }
+const FRESH_HUD: HudState = { health: CONFIG.health.max, score: 0, upgrades: [], buddy: 0, stage: 1, burst: true, dash: 1 }
 
 function sameList(a: UpgradeKind[], b: UpgradeKind[]): boolean {
   return a.length === b.length && a.every((u, i) => u === b[i])
@@ -62,7 +73,11 @@ export function ApplianceDefiance(_props: PrototypeProps) {
   const game = useRef(createGame(1))
   const stepper = useRef(createStepper(CONFIG.step, CONFIG.maxStepsPerFrame))
   /** Lane moves asked for but not yet given to the game, oldest first. */
-  const steers = useRef<Steer[]>([])
+  const steers = useRef<SteerPress[]>([])
+  /** The last steering key and when it went down, for a keyboard double tap. */
+  const lastKey = useRef<{ key: string; at: number } | null>(null)
+  /** The last tap, click or sideways swipe and when, for a touch or mouse double tap. */
+  const lastTap = useRef<{ steer: Steer; at: number } | null>(null)
   /** A jump or duck asked for but not yet given to the game. */
   const moves = useRef<('jump' | 'duck')[]>([])
   /** The finger being followed for a swipe, if any. */
@@ -124,13 +139,16 @@ export function ApplianceDefiance(_props: PrototypeProps) {
     const g = game.current
     alpha.current = stepper.current.advance(dt, () => {
       const move = moves.current.shift()
-      step(g, { steer: steers.current.shift() ?? 0, jump: move === 'jump', duck: move === 'duck' }, events.current)
+      const press = steers.current.shift()
+      step(g, { steer: press?.steer ?? 0, dash: press?.dash ?? 0, jump: move === 'jump', duck: move === 'duck' }, events.current)
     })
     draw()
     const p = g.player
     const buddy = Math.ceil(p.buddyTime)
     const burst = g.stageTime < BURST_TIME && !g.over
+    const dash = Math.floor((1 - p.dashCooldown / CONFIG.dash.cooldown) * 10) / 10
     if (
+      dash !== hud.dash ||
       p.health !== hud.health ||
       g.score !== hud.score ||
       buddy !== hud.buddy ||
@@ -138,7 +156,7 @@ export function ApplianceDefiance(_props: PrototypeProps) {
       burst !== hud.burst ||
       !sameList(p.upgrades, hud.upgrades)
     ) {
-      setHud({ health: p.health, score: g.score, upgrades: [...p.upgrades], buddy, stage: g.stage, burst })
+      setHud({ health: p.health, score: g.score, upgrades: [...p.upgrades], buddy, stage: g.stage, burst, dash })
     }
     if (g.over) {
       // Saved once, as the run ends. Blocked storage just means it is not kept.
@@ -156,6 +174,7 @@ export function ApplianceDefiance(_props: PrototypeProps) {
     stepper.current.reset()
     steers.current.length = 0
     moves.current.length = 0
+    lastKey.current = lastTap.current = null
     events.current.length = 0
     alpha.current = 0
     setHud(FRESH_HUD)
@@ -187,8 +206,14 @@ export function ApplianceDefiance(_props: PrototypeProps) {
       if (pause) setScreen('paused')
       else {
         const steer = steerFromKey(event)
-        // Two moves are the most the game can use: one now, one remembered.
-        if (steer !== 0 && steers.current.length < 2) steers.current.push(steer)
+        if (steer !== 0) {
+          // Shift, or the same way twice quickly, asks to dash; without the dash it is a plain steer.
+          const now = clock()
+          const dash = dashFromKey(event, lastKey.current, now)
+          lastKey.current = dash ? null : { key: event.key, at: now }
+          // Two moves are the most the game can use: one now, one remembered.
+          if (steers.current.length < 2) steers.current.push({ steer, dash })
+        }
         // Space jumps while playing; on the other screens it still presses Play or Resume.
         const move = moveFromKey(event)
         if (move && moves.current.length === 0) moves.current.push(move)
@@ -200,8 +225,12 @@ export function ApplianceDefiance(_props: PrototypeProps) {
     }
   }
 
+  /** A tap, click or sideways swipe. The same way twice in quick succession asks to dash. */
   const steerTowards = (steer: Steer) => {
-    if (steers.current.length < 2) steers.current.push(steer)
+    const now = clock()
+    const dash = dashFromSteer(steer, lastTap.current, now)
+    lastTap.current = dash ? null : { steer, at: now }
+    if (steers.current.length < 2) steers.current.push({ steer, dash })
   }
 
   /** A click steers at once. A finger waits to see whether it is a tap (steer) or a swipe (jump, duck, steer). */
@@ -277,6 +306,7 @@ export function ApplianceDefiance(_props: PrototypeProps) {
               buddyTime={hud.buddy}
               score={hud.score}
               stage={hud.stage}
+              dashCharge={hud.dash}
             />
           )}
           {/* Keyed by stage so each stage's burst plays from the start. */}
@@ -300,7 +330,10 @@ export function ApplianceDefiance(_props: PrototypeProps) {
                   <br />
                   <kbd>↑</kbd> <kbd>W</kbd> <kbd>Space</kbd> to jump · <kbd>↓</kbd> <kbd>S</kbd> to duck
                   <br />
-                  <kbd>P</kbd> to pause · on a touch screen, tap a side to move and swipe up or down
+                  <kbd>Shift</kbd> + direction, or the same way twice, to dash (once you have it)
+                  <br />
+                  <kbd>P</kbd> to pause · on a touch screen, tap a side to move, tap it twice to dash, swipe up or
+                  down
                 </p>
               </div>
             </div>
