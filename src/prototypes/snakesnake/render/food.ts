@@ -23,6 +23,8 @@ export interface FoodModels {
   group: THREE.Group
   resize(w: number, h: number): void
   update(state: GameState, now: number, reduced: boolean): void
+  /** Whether the bonus critter showed in the last update (it blinks off the on-twos beat). */
+  critterShown(): boolean
   dispose(): void
 }
 
@@ -98,6 +100,8 @@ export function createFood(): FoodModels {
 
   return {
     group,
+
+    critterShown: () => critter.visible,
 
     resize(w, h) {
       boardW = w

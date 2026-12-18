@@ -1,3 +1,4 @@
+import { holdFocus } from './input'
 import styles from './snakesnake.module.css'
 
 /** What the Wild HUD shows, beside the score. */
@@ -24,7 +25,7 @@ interface HudProps {
 
 function PauseButton({ onPause }: { onPause: () => void }) {
   return (
-    <button className={styles.pause} onPointerDown={(e) => e.stopPropagation()} onClick={onPause} aria-label="Pause">
+    <button className={styles.pause} onPointerDown={holdFocus} onMouseDown={holdFocus} onClick={onPause} aria-label="Pause">
       II
     </button>
   )

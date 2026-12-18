@@ -45,3 +45,13 @@ export function isPauseKey(key: string): boolean {
 export function isGameKey(key: string): boolean {
   return key in KEY_DIRS || isConfirmKey(key) || isPauseKey(key)
 }
+
+/**
+ * For a button's pointerdown: the press is not a swipe, and the button must not
+ * take the keyboard from the game (once it disappears, focus would fall to the
+ * page and P, Escape and Enter would stop working).
+ */
+export function holdFocus(e: { preventDefault(): void; stopPropagation(): void }): void {
+  e.stopPropagation()
+  e.preventDefault()
+}

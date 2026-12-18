@@ -43,7 +43,8 @@ export interface Shade {
 
 /**
  * Ease every cell towards what it should show now. `head` is where the head is
- * drawn (between cells while it glides), in cells.
+ * drawn (between cells while it glides), in cells. Returns the largest step any
+ * cell took, so the caller can tell when the light has settled.
  */
 export function shadeCells(
   shade: Shade,
@@ -54,9 +55,10 @@ export function shadeCells(
   glow: number,
   dt: number,
   rate = LIGHT.rate
-): void {
+): number {
   const k = dt > 0 ? Math.exp(-rate * dt) : 1
   const { light, sketch } = shade
+  let moved = 0
   for (let i = 0; i < light.length; i++) {
     const on = lit[i] === 1
     let target = 0
@@ -66,7 +68,11 @@ export function shadeCells(
       target = lightTarget(true, Math.sqrt(dx * dx + dy * dy), glow)
     }
     const s = !on && seen[i] === 1 ? 1 : 0
-    light[i] = target + (light[i] - target) * k
-    sketch[i] = s + (sketch[i] - s) * k
+    const l = target + (light[i] - target) * k
+    const m = s + (sketch[i] - s) * k
+    moved = Math.max(moved, Math.abs(l - light[i]), Math.abs(m - sketch[i]))
+    light[i] = l
+    sketch[i] = m
   }
+  return moved
 }

@@ -208,6 +208,12 @@ export function SnakeSnake(_props: PrototypeProps) {
     root.current?.focus()
   }
 
+  /** Pausing from the button keeps the keyboard on the game, so P, Escape and Enter resume. */
+  const pause = () => {
+    setScreen('paused')
+    root.current?.focus()
+  }
+
   const resume = () => {
     // Keys pressed while paused never reach the game, and nothing queued before the pause survives it.
     game.current.queue.length = 0
@@ -308,7 +314,7 @@ export function SnakeSnake(_props: PrototypeProps) {
               score={score}
               level={playLevel}
               wild={mode === 'wild' && hud ? hud : undefined}
-              onPause={screen === 'playing' ? () => setScreen('paused') : undefined}
+              onPause={screen === 'playing' ? pause : undefined}
             />
           )}
           {screen === 'playing' && pad && <ArrowPad onTurn={turn} />}

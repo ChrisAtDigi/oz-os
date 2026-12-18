@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dirFromKey, dirFromSwipe, isConfirmKey, isPauseKey } from './input'
+import { dirFromKey, dirFromSwipe, holdFocus, isConfirmKey, isPauseKey } from './input'
 
 const press = (key: string, extra: Partial<{ repeat: boolean; ctrlKey: boolean; metaKey: boolean; altKey: boolean }> = {}) => ({
   key,
@@ -51,5 +51,14 @@ describe('input', () => {
     expect(isPauseKey('P')).toBe(true)
     expect(isPauseKey('Escape')).toBe(true)
     expect(isPauseKey('Enter')).toBe(false)
+  })
+})
+
+describe('holdFocus', () => {
+  it('stops a button press from taking the keyboard from the game, and from starting a swipe', () => {
+    const calls: string[] = []
+    holdFocus({ preventDefault: () => calls.push('prevent'), stopPropagation: () => calls.push('stop') })
+    expect(calls).toContain('prevent')
+    expect(calls).toContain('stop')
   })
 })

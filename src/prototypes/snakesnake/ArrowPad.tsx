@@ -1,3 +1,4 @@
+import { holdFocus } from './input'
 import type { Dir } from './sim/types'
 import styles from './snakesnake.module.css'
 
@@ -20,9 +21,7 @@ export function ArrowPad({ onTurn }: { onTurn: (dir: Dir) => void }) {
           aria-label={b.label}
           tabIndex={-1}
           onPointerDown={(e) => {
-            // The pad is not a swipe, and must not take the keyboard from the game.
-            e.stopPropagation()
-            e.preventDefault()
+            holdFocus(e)
             onTurn(b.dir)
           }}
         >

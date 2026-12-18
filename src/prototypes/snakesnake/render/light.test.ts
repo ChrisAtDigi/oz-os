@@ -81,3 +81,16 @@ describe('shadeCells', () => {
     expect(s.light[0]).toBeLessThan(0.5)
   })
 })
+
+describe('shadeCells movement', () => {
+  it('reports how far the light moved, and nothing once it has settled', () => {
+    const shade = { light: new Float32Array(4), sketch: new Float32Array(4) }
+    const lit = Uint8Array.from([1, 1, 0, 0])
+    const seen = Uint8Array.from([1, 1, 1, 0])
+    const first = shadeCells(shade, lit, seen, 2, { x: 0, y: 0 }, 3, 1 / 60)
+    expect(first).toBeGreaterThan(0.1)
+    let moved = first
+    for (let i = 0; i < 120; i++) moved = shadeCells(shade, lit, seen, 2, { x: 0, y: 0 }, 3, 1 / 60)
+    expect(moved).toBeLessThan(0.001)
+  })
+})
