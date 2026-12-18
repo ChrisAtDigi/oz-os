@@ -22,8 +22,8 @@ No API keys or server are needed.
 - **Motion tokens**: every duration and easing curve lives in `src/motion/tokens.ts`, exposed both as CSS variables and as Framer Motion transitions.
 - **Data prototypes**: Crypto Monitor, Weather Center, Country Intel and Global Events, which read public APIs.
 
-- **Motion Lab**: 53 before/after demo cards in six sections, each with its own sliders.
-- **Hero prototypes**: nine page-sized effects for a fictional studio site, each in its own window.
+- **Motion Lab**: 54 before/after demo cards in six sections, each with its own sliders.
+- **Hero prototypes**: ten page-sized effects for a fictional studio site, each in its own window.
 - **Colour tool**: one colour in, a balanced four-colour palette out, with an option to apply it to OZ.
 - **Tuning panel**: change the global motion tokens live, slow everything down, or force reduced motion.
 
@@ -35,7 +35,7 @@ No API keys or server are needed.
 | 2. Micro-interactions | 16 | Small components, crafted |
 | 3. Timing principles | 11 | How long, how fast and in what order |
 | 4. UX laws | 3 | Fitts, Hick and the Doherty threshold |
-| 5. Hero effects | 9 | Page-sized effects; each card opens its prototype |
+| 5. Hero effects | 10 | Page-sized effects; each card opens its prototype |
 | 6. Extra prototypes | 13 | Ideas added after the first review; every value is a suggestion to test |
 
 Section 6 holds: morphing button label, number roll counter, delete with undo, copy-to-clipboard morph, swipe-to-action rows, drag to reorder, bottom sheet with snap points, shrinking header, page-to-page morph, gliding focus ring, warm tooltips, menu safe triangle and blur-up images.
@@ -65,7 +65,7 @@ The Crypto Monitor prototype can use a free [Coinlayer](https://coinlayer.com) k
 
 ## Stack
 
-React 19, Vite 7, TypeScript (strict), Zustand 5, Framer Motion 12, CSS Modules and CSS custom properties. Two hero effects use three.js and one uses matter-js; both load only when those prototypes are opened.
+React 19, Vite 7, TypeScript (strict), Zustand 5, Framer Motion 12, CSS Modules and CSS custom properties. Two hero effects use three.js and one uses matter-js; both load only when those prototypes are opened. The fluid grid hero uses WebGL2 directly, with no library.
 
 ## History
 

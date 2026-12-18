@@ -2,7 +2,7 @@
 
 Date: 18 December 2026
 Status: approved and built; updated 18 December 2026 with section 12 (what changed during the build, and the spec's new section 6)
-Companion document: `UI-motion-prototypes-spec.md` (project root). That file is the source of truth for what each of the demo cards shows (40 when this was written, 53 since the spec gained its section 6; see section 12 below) and for every value marked "shown" or "suggested". This document does not repeat it.
+Companion document: `UI-motion-prototypes-spec.md` (project root). That file is the source of truth for what each of the demo cards shows (40 when this was written, 54 now; see section 12 below) and for every value marked "shown" or "suggested". This document does not repeat it.
 
 ---
 
@@ -282,3 +282,14 @@ Choices made while building them:
 - **Spotlight reveal** (5.7): a click locks the beam in place and opens it wide; a second click, Enter or Escape releases it.
 - **Liquid heart** (2.10) drains when unliked, over its own tunable time. **Velocity tilt** (2.9) trails behind the direction of travel.
 - Pre-existing type errors in three data services were fixed so the build passes.
+
+### 12.3 A tenth hero: 5.10 Fluid grid
+
+Added at the owner's request from a reference video (a smoke-like fluid shown only through a grid of small squares). It is not in the motion spec; it is listed as 5.10 in the Hero section and opens as its own prototype, `hero-fluid-grid`.
+
+- **What it does:** a stable-fluids simulation runs on the GPU (WebGL2, half-float render targets, no library). The fluid is never drawn directly: each grid cell samples the colour at its centre and draws a faint resting dot, a small solid dot for thin colour, or a larger, brighter outline square for thick colour, with about one cell in eight drawing a circle.
+- **Trigger:** moving the cursor over the hero pushes the fluid and adds colour; a click adds a larger burst. Three slow drifting sources keep it alive when nobody is hovering, and ease off while the cursor is over the hero.
+- **Reduced motion:** a single still frame, seeded with fixed plumes to the right of the headline. No loop and no pointer response.
+- **Stops when hidden:** the frame loop runs only while the window is open, visible and the hero is on screen.
+- **Fallback:** without WebGL2 or float render targets, the hero shows a short message in place of the effect.
+- **Tuning:** every number (solver, grid look, cursor, sources, still frame) is in the `SOLVER` and `CONFIG` blocks at the top of `FluidGridHero.tsx`.

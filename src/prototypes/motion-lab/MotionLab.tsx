@@ -10,7 +10,7 @@ import { cardsForSection, sections, type SectionCard, type SectionId } from './c
 import styles from './MotionLab.module.css'
 
 /** Total cards the motion spec describes per section, for the progress count. */
-const PLANNED: Record<SectionId, number> = { colour: 1, micro: 16, timing: 11, laws: 3, hero: 9, extras: 13 }
+const PLANNED: Record<SectionId, number> = { colour: 1, micro: 16, timing: 11, laws: 3, hero: 10, extras: 13 }
 
 export function MotionLab({ windowId }: PrototypeProps) {
   const [sectionId, setSectionId] = useState<SectionId>('micro')
