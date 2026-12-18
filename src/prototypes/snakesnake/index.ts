@@ -1,7 +1,7 @@
 import type { PrototypeManifest } from '../manifest'
 
 const manifest: PrototypeManifest = {
-  id: 'snake-game',
+  id: 'snakesnake',
   title: 'SnakeSnake',
   icon: '🐍',
   category: 'Games',
