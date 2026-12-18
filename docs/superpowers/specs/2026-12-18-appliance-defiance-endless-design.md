@@ -26,6 +26,7 @@ The game as built gets easy once the upgrades are collected: every upgrade lasts
 - More upgrade variety: different weapons and abilities.
 - The journey: garden path → suburban street → junkyard → appliance showroom → factory, then round again, harder.
 - Next phase, **not this one**: a character-select menu in a card-game style (`_scratch/menu ideas`), in the same low-poly look with 2D effects.
+- Also next phase, planned together with the menu (owner's decision, 18 December 2026): loot. Coins and diamonds (`_scratch/element ideas`) are collected by running over them in their lane; destroyed appliances (and bosses, which return for this) drop loot into their lane. Loot is kept between runs and spent in the character menu on permanent upgrades, purchases and other options. This replaces "nothing carried between runs except the best score" once that phase is designed.
 
 ## 3. Goals, non-goals, anti-goals
 
