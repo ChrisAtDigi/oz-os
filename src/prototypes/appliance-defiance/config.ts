@@ -33,22 +33,35 @@ export const CONFIG = {
   enemies: {
     toaster: { hp: 3, speed: 4.2, points: 10 },
     kettle: { hp: 4, speed: 3.4, angrySpeed: 6, points: 25 },
+    /** Changes lane every `laneChangeEvery` seconds, after a sideways wind-up of `windUp`. */
+    vacuum: { hp: 2, speed: 6.5, points: 20, laneChangeEvery: 2.2, windUp: 0.35 },
     // Not in play yet: they join in later stages.
-    vacuum: { hp: 2, speed: 6.5, points: 20 },
     microwave: { hp: 5, speed: 3.2, points: 35 },
     fridge: { hp: 12, speed: 2.2, points: 60 },
     blender: { hp: 6, speed: 3.6, points: 50 },
   },
   /** A kettle's explosion: reach in metres (lanes are `laneWidth` apart) and the hits it deals appliances and crates. */
   blast: { radius: 2.6, damage: 3 },
-  /** In stage 1, kettles join the toasters after this many seconds, as about this share of arrivals. */
+  /** In stage 1, kettles join the toasters after this many seconds. */
   kettleFrom: 15,
-  kettleShare: 0.25,
 
-  /** Seconds between toasters at the start, and once the ramp is over. */
+  /** Seconds of play in each stage. */
+  stageLength: 75,
+  /** What each lap of five stages adds to appliances' health, speed, numbers and rate of fire (0.25 = +25%). */
+  lap: { hp: 0.25, speed: 0.08, spawn: 0.12, fire: 0.15 },
+  /** A stage's new appliance first turns up alone this many times. */
+  newcomerSolo: 2,
+
+  /**
+   * Seconds between arrivals at the start of stage 1, and the least it ramps
+   * down to. Each stage starts `spawnStageStep` quicker, never below
+   * `spawnStageFloor`; each lap divides both by its `spawn` scale.
+   */
   spawnIntervalStart: 1.5,
   spawnIntervalEnd: 0.55,
-  /** Seconds taken to go from the first interval to the second. */
+  spawnStageStep: 0.15,
+  spawnStageFloor: 0.75,
+  /** Seconds taken, within a stage, to go from its first interval to the end one. */
   spawnRampTime: 90,
 
   /** How long the white hit flash lasts. */

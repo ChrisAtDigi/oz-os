@@ -6,7 +6,7 @@ import { useWindowFrame } from '../../os/WindowManager/WindowContext'
 import type { PrototypeProps } from '../manifest'
 import { loadBest, saveBest } from './best'
 import { CONFIG } from './config'
-import { Hud } from './Hud'
+import { Hud, StageBurst } from './Hud'
 import { steerFromKey, steerFromPoint } from './input'
 import { createRig, type Rig } from './render/scene'
 import { createGame, step } from './sim/game'
@@ -25,15 +25,21 @@ interface HudState {
   upgrades: UpgradeKind[]
   /** Whole seconds the buddy has left; 0 for no buddy. */
   buddy: number
+  stage: number
+  /** Whether the stage word is showing: the first moments of each stage. */
+  burst: boolean
 }
 
-const FRESH_HUD: HudState = { health: CONFIG.health.max, score: 0, upgrades: [], buddy: 0 }
+/** Seconds the "STAGE n!" burst shows as a stage begins. */
+const BURST_TIME = 1.5
+
+const FRESH_HUD: HudState = { health: CONFIG.health.max, score: 0, upgrades: [], buddy: 0, stage: 1, burst: true }
 
 function sameList(a: UpgradeKind[], b: UpgradeKind[]): boolean {
   return a.length === b.length && a.every((u, i) => u === b[i])
 }
 
-/** Appliance Defiance: hold the garden path against the toasters. */
+/** Appliance Defiance: hold the road against the appliances, stage after stage. */
 export function ApplianceDefiance(_props: PrototypeProps) {
   const frame = useWindowFrame()
   const reduced = useReducedMotion()
@@ -108,8 +114,16 @@ export function ApplianceDefiance(_props: PrototypeProps) {
     draw()
     const p = g.player
     const buddy = Math.ceil(p.buddyTime)
-    if (p.health !== hud.health || g.score !== hud.score || buddy !== hud.buddy || !sameList(p.upgrades, hud.upgrades)) {
-      setHud({ health: p.health, score: g.score, upgrades: [...p.upgrades], buddy })
+    const burst = g.stageTime < BURST_TIME && !g.over
+    if (
+      p.health !== hud.health ||
+      g.score !== hud.score ||
+      buddy !== hud.buddy ||
+      g.stage !== hud.stage ||
+      burst !== hud.burst ||
+      !sameList(p.upgrades, hud.upgrades)
+    ) {
+      setHud({ health: p.health, score: g.score, upgrades: [...p.upgrades], buddy, stage: g.stage, burst })
     }
     if (g.over) {
       // Saved once, as the run ends. Blocked storage just means it is not kept.
@@ -193,9 +207,11 @@ export function ApplianceDefiance(_props: PrototypeProps) {
               upgrades={hud.upgrades}
               buddyTime={hud.buddy}
               score={hud.score}
-              stage={1}
+              stage={hud.stage}
             />
           )}
+          {/* Keyed by stage so each stage's burst plays from the start. */}
+          {screen !== 'title' && hud.burst && <StageBurst key={hud.stage} stage={hud.stage} />}
 
           {screen === 'title' && (
             <div className={styles.screen}>

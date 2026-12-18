@@ -1,23 +1,23 @@
 import * as THREE from 'three'
 import { CONFIG } from '../config'
 import { buddyLane } from '../sim/game'
-import { enemySpeed, isAngry } from '../sim/enemies'
-import type { EnemyKind, GameEvent, GameState, UpgradeKind } from '../sim/types'
-import { buildKettle } from './appliances'
+import { enemySpeed, hitLane, isAngry, SIDESTEP_WIND, sidestepProgress } from '../sim/enemies'
+import { stageSpec } from '../sim/stages'
+import type { EnemyKind, GameEvent, GameState, ThemeId, UpgradeKind } from '../sim/types'
+import { buildKettle, buildVacuum } from './appliances'
 import { buildSarge, buildToaster, SARGE_STRIDE_RATE, type Character } from './characters'
 import { createEffects } from './effects'
 import { footfalls, onTwos } from './timing'
 import { buildCrate, crateColour, disposeCrateLabels, type CrateView } from './crate'
 import { laneX, playerX } from './layout'
+import { disposeThemes, SCENERY_PERIOD, THEMES, type Theme } from './themes'
 import {
   addOutlines,
   blobShadow,
-  block,
   boxGeometry,
   disposeAll,
   disposeShared,
   flatMaterial,
-  lumpGeometry,
   prismGeometry,
 } from './parts'
 
@@ -36,23 +36,11 @@ export interface Rig {
 }
 
 const COLOURS = {
-  sky: 0xa9def5,
-  grass: 0x86cf6c,
-  path: 0xe6d3a8,
-  pathLine: 0xcbb480,
-  kerb: 0xb9b3a6,
-  bush: 0x4f9f4a,
-  bushLight: 0x6fbd5a,
-  fence: 0xf6f1e6,
-  stem: 0x3f8f3f,
-  petals: [0xff5d73, 0xffc83d, 0xffffff, 0xb07cff],
   dart: 0xff7a1a,
   dartCup: 0xe23d3d,
   debris: [0xd3dae3, 0xe6ae63, 0x8d97a6],
 }
 
-/** Scenery repeats every this many metres, so it can scroll for ever by wrapping. */
-const SCENERY_PERIOD = 16
 /** Lane dashes repeat every this many metres. */
 const DASH_PERIOD = 3.2
 /** How far up the road scenery is laid, and how far behind the camera's near edge. */
@@ -78,7 +66,14 @@ const HOP_HEIGHT = 1.35
 const BUILDERS: Partial<Record<EnemyKind, () => Character>> = {
   toaster: buildToaster,
   kettle: buildKettle,
+  vacuum: buildVacuum,
 }
+
+/** Seconds the sky, ground and road take to change colour into a new stage's theme. */
+const THEME_BLEND = 3
+/** The colours of a theme that are blended rather than rebuilt. */
+type Palette = Pick<Theme, 'sky' | 'fog' | 'ground' | 'path' | 'line' | 'kerb'>
+const PALETTE_KEYS = ['sky', 'fog', 'ground', 'path', 'line', 'kerb'] as const
 
 const BLAST_RING = { colour: 0xff5a3c, ink: 0x1f1a24 }
 /** Seconds between steam puffs from an angry kettle's spout. */
@@ -123,42 +118,6 @@ function buildBlastRing([fill, band, edge]: THREE.BufferGeometry[]): THREE.Group
   return ring
 }
 
-/** Build the garden beside the path for one scenery period, starting at z = 0 and running to -period. */
-function addSceneryPeriod(parent: THREE.Group, z0: number): void {
-  const edge = ROAD_WIDTH / 2 + 0.35
-  const put = (mesh: THREE.Object3D, x: number, y: number, z: number) => {
-    mesh.position.set(x, y, z0 - z)
-    parent.add(mesh)
-    return mesh
-  }
-  const bush = (x: number, z: number, size: number) => {
-    put(new THREE.Mesh(lumpGeometry(0.7), flatMaterial(COLOURS.bush)), x, size * 0.45, z).scale.setScalar(size)
-    put(new THREE.Mesh(lumpGeometry(0.7), flatMaterial(COLOURS.bushLight)), x + size * 0.5, size * 0.3, z + 0.3).scale.setScalar(size * 0.65)
-  }
-  const flower = (x: number, z: number, colour: number) => {
-    put(block(0.06, 0.5, 0.06, COLOURS.stem), x, 0.25, z)
-    put(block(0.26, 0.2, 0.26, colour), x, 0.56, z)
-  }
-  // A picket fence down both sides: posts every 2m joined by a rail.
-  for (const side of [-1, 1]) {
-    const x = side * (edge + 2.6)
-    for (let z = 0; z < SCENERY_PERIOD; z += 2) put(block(0.16, 0.9, 0.16, COLOURS.fence), x, 0.45, z)
-    put(block(0.08, 0.12, SCENERY_PERIOD, COLOURS.fence), x, 0.62, SCENERY_PERIOD / 2 - 1)
-  }
-  bush(-(edge + 1.3), 2.5, 1.1)
-  bush(edge + 1.5, 9, 1.35)
-  bush(-(edge + 1.6), 12.5, 0.9)
-  const [red, yellow, white, purple] = COLOURS.petals
-  flower(edge + 0.7, 1.5, red)
-  flower(edge + 1.2, 2.2, yellow)
-  flower(edge + 0.8, 4.4, white)
-  flower(-(edge + 0.7), 6.5, purple)
-  flower(-(edge + 1.3), 7.3, red)
-  flower(-(edge + 0.6), 8.6, yellow)
-  flower(edge + 0.9, 13.5, purple)
-  flower(edge + 0.5, 14.6, white)
-}
-
 /**
  * Build the scene inside `host`. Throws if WebGL is unavailable; the caller
  * shows a message instead.
@@ -166,12 +125,14 @@ function addSceneryPeriod(parent: THREE.Group, z0: number): void {
 export function createRig(host: HTMLElement): Rig {
   const renderer = new THREE.WebGLRenderer({ antialias: true })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, CONFIG.maxPixelRatio))
-  renderer.setClearColor(COLOURS.sky)
+  const firstTheme = THEMES.garden
+  renderer.setClearColor(firstTheme.sky)
   renderer.domElement.style.display = 'block'
   host.appendChild(renderer.domElement)
 
   const scene = new THREE.Scene()
-  scene.fog = new THREE.Fog(COLOURS.sky, CONFIG.roadLength * 0.9, CONFIG.roadLength * 1.9)
+  const fog = new THREE.Fog(firstTheme.fog, CONFIG.roadLength * 0.9, CONFIG.roadLength * 1.9)
+  scene.fog = fog
 
   const cam = CONFIG.camera
   const camera = new THREE.PerspectiveCamera(cam.fov, 1, 0.5, 200)
@@ -187,22 +148,25 @@ export function createRig(host: HTMLElement): Rig {
   sun.position.set(-5, 10, 6)
   scene.add(sun)
 
-  // Ground, path and kerbs. These do not move; the dashes and garden slide over them.
-  const ground = new THREE.Mesh(boxGeometry(240, 0.2, 240), flatMaterial(COLOURS.grass))
+  // Ground, path and kerbs. These do not move; the dashes and scenery slide over them.
+  const groundMaterial = flatMaterial(firstTheme.ground)
+  const pathMaterial = flatMaterial(firstTheme.path)
+  const kerbMaterial = flatMaterial(firstTheme.kerb)
+  const ground = new THREE.Mesh(boxGeometry(240, 0.2, 240), groundMaterial)
   ground.position.y = -0.12
   scene.add(ground)
-  const path = new THREE.Mesh(boxGeometry(ROAD_WIDTH + 0.4, 0.2, 240), flatMaterial(COLOURS.path))
+  const path = new THREE.Mesh(boxGeometry(ROAD_WIDTH + 0.4, 0.2, 240), pathMaterial)
   path.position.y = -0.1
   scene.add(path)
   for (const side of [-1, 1]) {
-    const kerb = new THREE.Mesh(boxGeometry(0.3, 0.3, 240), flatMaterial(COLOURS.kerb))
+    const kerb = new THREE.Mesh(boxGeometry(0.3, 0.3, 240), kerbMaterial)
     kerb.position.set(side * (ROAD_WIDTH / 2 + 0.35), 0, 0)
     scene.add(kerb)
   }
 
   // Lane dashes, in a group that slides towards the camera and wraps.
   const dashes = new THREE.Group()
-  const dashMaterial = flatMaterial(COLOURS.pathLine)
+  const dashMaterial = flatMaterial(firstTheme.line)
   for (let z = -SCENERY_NEAR; z < SCENERY_FAR; z += DASH_PERIOD) {
     for (let line = 1; line < CONFIG.lanes; line++) {
       const dash = new THREE.Mesh(boxGeometry(0.14, 0.04, 1.5), dashMaterial)
@@ -212,11 +176,63 @@ export function createRig(host: HTMLElement): Rig {
   }
   scene.add(dashes)
 
-  // The garden, likewise.
-  const garden = new THREE.Group()
-  for (let z = -SCENERY_NEAR; z < SCENERY_FAR; z += SCENERY_PERIOD) addSceneryPeriod(garden, -z)
-  addOutlines(garden, 0.03)
-  scene.add(garden)
+  // The scenery: a strip of stretches, dropped once behind the camera and built at the far
+  // end as they come into view. Stretch k starts k periods along the road from where the run
+  // began. When the theme changes, a front sweeps from the horizon to the camera over
+  // THEME_BLEND seconds, rebuilding every stretch it passes in the new theme.
+  const stretches = new Map<number, { group: THREE.Group; theme: ThemeId }>()
+  let theme: ThemeId = 'garden'
+  let sweepStart = -Infinity
+  const clearStretches = () => {
+    for (const stretch of stretches.values()) scene.remove(stretch.group)
+    stretches.clear()
+  }
+  const buildStretch = (k: number) => {
+    const group = new THREE.Group()
+    THEMES[theme].build(group, 0)
+    // Scenery shares its materials, geometry and ink, so a dropped stretch needs nothing freed.
+    addOutlines(group, 0.03)
+    scene.add(group)
+    stretches.set(k, { group, theme })
+  }
+  const layScenery = (travelled: number, now: number) => {
+    const first = Math.floor((travelled - SCENERY_NEAR) / SCENERY_PERIOD)
+    const last = Math.floor((travelled + SCENERY_FAR) / SCENERY_PERIOD)
+    /** How far ahead of Sarge the sweep has reached; stretches beyond it show the new theme. */
+    const front = SCENERY_FAR - ((now - sweepStart) / THEME_BLEND) * (SCENERY_FAR + SCENERY_NEAR + SCENERY_PERIOD)
+    for (const [k, stretch] of stretches) {
+      const ahead = k * SCENERY_PERIOD - travelled
+      if (k >= first && (stretch.theme === theme || ahead < front)) continue
+      scene.remove(stretch.group)
+      stretches.delete(k)
+    }
+    for (let k = first; k <= last; k++) {
+      if (!stretches.has(k)) buildStretch(k)
+      stretches.get(k)!.group.position.z = travelled - k * SCENERY_PERIOD
+    }
+  }
+
+  // Sky, fog, ground and road colours blend from one theme's to the next.
+  const paletteOf = (id: ThemeId): Palette => {
+    const t = THEMES[id]
+    return { sky: t.sky, fog: t.fog, ground: t.ground, path: t.path, line: t.line, kerb: t.kerb }
+  }
+  let blendFrom = paletteOf('garden')
+  let blendTo = blendFrom
+  let blendStart = -Infinity
+  const blended = new THREE.Color()
+  const other = new THREE.Color()
+  const paint = (now: number) => {
+    const t = Math.min(1, Math.max(0, (now - blendStart) / THEME_BLEND))
+    const colour = (key: (typeof PALETTE_KEYS)[number]) =>
+      blended.setHex(blendFrom[key]).lerp(other.setHex(blendTo[key]), t)
+    renderer.setClearColor(colour('sky'))
+    fog.color.copy(colour('fog'))
+    groundMaterial.color.copy(colour('ground'))
+    pathMaterial.color.copy(colour('path'))
+    kerbMaterial.color.copy(colour('kerb'))
+    dashMaterial.color.copy(colour('line'))
+  }
 
   // Sarge faces up the road, away from the camera.
   const sarge = buildSarge()
@@ -320,6 +336,12 @@ export function createRig(host: HTMLElement): Rig {
       // (A resume can step back by a fraction of a step; that is not a new game.)
       if (now < lastTime - 0.5) {
         clearDebris()
+        // A new run starts in its first theme at once, with no blend.
+        clearStretches()
+        theme = stageSpec(state.stage).theme
+        blendFrom = blendTo = paletteOf(theme)
+        blendStart = -Infinity
+        sweepStart = -Infinity
         effects.clear()
         lastPose = 0
         shake = squash = kick = buddyKick = 0
@@ -361,7 +383,18 @@ export function createRig(host: HTMLElement): Rig {
       // Scenery slides towards the camera and wraps.
       const travelled = now * CONFIG.scrollSpeed
       dashes.position.z = travelled % DASH_PERIOD
-      garden.position.z = travelled % SCENERY_PERIOD
+      // A new stage's theme: new stretches use it from now on, and the colours start to blend.
+      const wanted = stageSpec(state.stage).theme
+      if (wanted !== theme) {
+        theme = wanted
+        // Stages are far longer than a blend, so the last blend has always finished.
+        blendFrom = blendTo
+        blendTo = paletteOf(theme)
+        blendStart = now
+        sweepStart = now
+      }
+      layScenery(travelled, now)
+      paint(now)
 
       // Sarge.
       const p = state.player
@@ -433,15 +466,34 @@ export function createRig(host: HTMLElement): Rig {
           entry = { character, holder, ring: null, nextSteam: now }
           enemies.set(enemy.id, entry)
         }
-        const z = enemy.z - enemySpeed(enemy) * CONFIG.step * alpha
+        const z = enemy.z - enemySpeed(state, enemy) * CONFIG.step * alpha
         // An enemy that catches a crate hops over it.
         let hop = 0
         for (const crate of state.crates) {
-          if (crate.lane !== enemy.lane) continue
+          if (crate.lane !== hitLane(enemy)) continue
           const gap = Math.abs(crate.z - enemy.z) / HOP_REACH
           if (gap < 1) hop = Math.max(hop, (1 - gap * gap) * HOP_HEIGHT)
         }
-        entry.holder.position.set(laneX(enemy.lane), hop, -z)
+        // A sidestep: first a wind-up, leaning back away from where it is going, then a quick dash across.
+        let x = laneX(enemy.lane)
+        let lean = 0
+        if (enemy.state === 'sidestep') {
+          const from = laneX(enemy.fromLane)
+          const dir = Math.sign(x - from)
+          const progress = sidestepProgress(enemy)
+          if (progress < SIDESTEP_WIND) {
+            const wind = progress / SIDESTEP_WIND
+            x = from - dir * 0.18 * wind
+            lean = dir * 0.3 * wind
+          } else {
+            const dash = (progress - SIDESTEP_WIND) / (1 - SIDESTEP_WIND)
+            const eased = 1 - (1 - dash) * (1 - dash)
+            x = from - dir * 0.18 * (1 - eased) + (x - from) * eased
+            lean = -dir * 0.35 * (1 - dash)
+          }
+        }
+        entry.character.root.rotation.z = lean
+        entry.holder.position.set(x, hop, -z)
         const angry = isAngry(enemy)
         // Each one is a little out of step with the others.
         entry.character.animate(
@@ -524,6 +576,7 @@ export function createRig(host: HTMLElement): Rig {
     dispose() {
       effects.dispose()
       for (const geometry of ringGeometries) geometry.dispose()
+      disposeThemes()
       disposeAll(scene)
       disposeShared()
       disposeCrateLabels()

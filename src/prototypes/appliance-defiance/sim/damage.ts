@@ -1,5 +1,5 @@
 import { CONFIG } from '../config'
-import { enemyDamaged } from './enemies'
+import { enemyDamaged, hitLane } from './enemies'
 import { grant, loseNewest } from './upgrades'
 import type { Crate, DamageSource, GameEvent, GameState } from './types'
 
@@ -55,7 +55,7 @@ export function blast(state: GameState, lane: number, z: number, events: GameEve
   events.push({ type: 'blast', lane, z, radius: CONFIG.blast.radius })
   // A snapshot, so the lists can be filtered later without upsetting this loop.
   for (const enemy of [...state.enemies]) {
-    if (inReach(enemy.lane - lane, enemy.z - z)) enemyDamaged(state, enemy, CONFIG.blast.damage, events)
+    if (inReach(hitLane(enemy) - lane, enemy.z - z)) enemyDamaged(state, enemy, CONFIG.blast.damage, events)
   }
   for (const crate of [...state.crates]) {
     if (inReach(crate.lane - lane, crate.z - z)) crateDamaged(state, crate, CONFIG.blast.damage, events)

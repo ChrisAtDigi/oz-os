@@ -106,3 +106,36 @@ export function Hud({ health, max, upgrades, buddyTime, score, stage }: HudProps
     </div>
   )
 }
+
+/** Points of the comic burst behind the stage word: a ring of uneven spikes, the same every time. */
+function burstPoints(spikes: number): string {
+  const points: string[] = []
+  let seed = 7
+  for (let i = 0; i < spikes * 2; i++) {
+    seed = (seed * 16807) % 2147483647
+    const jitter = seed / 2147483647
+    const outer = i % 2 === 0
+    const r = outer ? 46 + jitter * 4 : 31 + jitter * 4
+    const angle = (i / (spikes * 2)) * Math.PI * 2 + (jitter - 0.5) * 0.12
+    // A wide burst: the word is longer than it is tall.
+    points.push(`${(50 + Math.cos(angle) * r * 1.5).toFixed(1)},${(50 + Math.sin(angle) * r).toFixed(1)}`)
+  }
+  return points.join(' ')
+}
+
+const BURST = burstPoints(14)
+
+/** The comic burst shown in the middle of the screen as a stage begins. */
+export function StageBurst({ stage }: { stage: number }) {
+  const reduced = useReducedMotion()
+  return (
+    <div className={styles.burst} data-reduced={reduced ? 'true' : 'false'} role="status">
+      <svg className={styles.burstShape} viewBox="-25 0 150 100" aria-hidden="true">
+        <polygon points={BURST} className={styles.burstInk} transform="translate(2 4)" />
+        <polygon points={BURST} className={styles.burstFill} />
+      </svg>
+      <span className={styles.burstWord}>STAGE {stage}!</span>
+    </div>
+  )
+}
+

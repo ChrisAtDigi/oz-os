@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { CONFIG } from '../config'
 import { blast } from './damage'
-import { enemyDamaged, newEnemy } from './enemies'
+import { enemyDamaged, hitLane, newEnemy } from './enemies'
 import { createGame, step } from './game'
 import type { Crate, GameEvent, GameState } from './types'
 
@@ -141,5 +141,46 @@ describe('kettles', () => {
     const share = later.filter((s) => s.kind === 'kettle').length / later.length
     expect(share).toBeGreaterThan(0.1)
     expect(share).toBeLessThan(0.45)
+  })
+})
+
+describe('vacuums', () => {
+  it('a vacuum winds up before changing lane and never leaves the road', () => {
+    const g = quietGame()
+    const vacuum = newEnemy(g, 'vacuum', 0, CONFIG.roadLength)
+    g.enemies.push(vacuum)
+    let lane = vacuum.lane
+    let changes = 0
+    let sidestepSteps = 0
+    for (let i = 0; i < Math.round(10 / CONFIG.step) && g.enemies.length > 0; i++) {
+      step(g, { steer: 0 }, [])
+      expect(vacuum.lane).toBeGreaterThanOrEqual(0)
+      expect(vacuum.lane).toBeLessThan(CONFIG.lanes)
+      if (vacuum.state === 'sidestep') sidestepSteps++
+      if (vacuum.lane !== lane) {
+        // It only ever moves one lane, and shows the wind-up as it starts.
+        expect(Math.abs(vacuum.lane - lane)).toBe(1)
+        expect(vacuum.state).toBe('sidestep')
+        expect(vacuum.fromLane).toBe(lane)
+        expect(vacuum.timer).toBeCloseTo(CONFIG.enemies.vacuum.windUp, 5)
+        lane = vacuum.lane
+        changes++
+      }
+    }
+    expect(changes).toBeGreaterThanOrEqual(2)
+    // Each change takes the whole wind-up.
+    expect(sidestepSteps * CONFIG.step).toBeGreaterThanOrEqual(changes * CONFIG.enemies.vacuum.windUp - 0.05)
+  })
+
+  it('a sidestepping vacuum is hit in the lane it is leaving until it is mostly across', () => {
+    const g = quietGame()
+    const vacuum = newEnemy(g, 'vacuum', 1, 10)
+    vacuum.state = 'sidestep'
+    vacuum.fromLane = 1
+    vacuum.lane = 2
+    vacuum.timer = CONFIG.enemies.vacuum.windUp
+    expect(hitLane(vacuum)).toBe(1)
+    vacuum.timer = CONFIG.enemies.vacuum.windUp * 0.1
+    expect(hitLane(vacuum)).toBe(2)
   })
 })

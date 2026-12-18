@@ -1,7 +1,7 @@
 import { CONFIG } from '../config'
 import { moveEnemies } from './enemies'
 import { fire, moveDarts, steerPlayer } from './player'
-import { moveCrates, spawnCrate, spawnEnemy } from './stages'
+import { advanceStage, moveCrates, spawnCrate, spawnEnemy } from './stages'
 import type { GameEvent, GameState, Input } from './types'
 
 export { buddyLane, fireInterval } from './player'
@@ -16,6 +16,9 @@ export function createGame(seed: number): GameState {
     spawnTimer: 1,
     crateTimer: CONFIG.crateFirst,
     score: 0,
+    stage: 1,
+    stageTime: 0,
+    soloLeft: 0,
     over: false,
     player: {
       lane: middle,
@@ -51,6 +54,7 @@ export function step(state: GameState, input: Input, events: GameEvent[]): void 
   moveEnemies(state, events)
   moveCrates(state)
   if (!state.over) {
+    advanceStage(state, events)
     spawnEnemy(state)
     spawnCrate(state)
   }

@@ -90,3 +90,64 @@ export function buildKettle(): Character {
     },
   }
 }
+
+const VACUUM = {
+  body: 0x3b3f4a,
+  lid: 0xb07cff,
+  bumper: 0xffc83d,
+  dark: 0x1f1a24,
+  eye: 0xfff4dc,
+  brush: 0x8d97a6,
+}
+
+/**
+ * The vacuum: a low robot disc with a bumper, a sensor bar for a face with
+ * tiny angry eyes, and two side brushes that spin. It glides rather than walks;
+ * the scene leans it into a lane change.
+ */
+export function buildVacuum(): Character {
+  const root = new THREE.Group()
+  const body = place(root, new THREE.Group(), 0, 0, 0)
+
+  const disc = place(body, new THREE.Group(), 0, 0.12, 0)
+  place(disc, new THREE.Mesh(prismGeometry(0.6, 0.66, 0.26, 10), flatMaterial(VACUUM.body)), 0, 0.13, 0)
+  place(disc, new THREE.Mesh(prismGeometry(0.48, 0.56, 0.08, 10), flatMaterial(VACUUM.lid)), 0, 0.3, -0.04)
+  // The bumper wraps the front in three angled pieces.
+  place(disc, block(0.62, 0.14, 0.12, VACUUM.bumper), 0, 0.1, 0.6)
+  for (const side of [-1, 1]) {
+    const wing = place(disc, block(0.4, 0.14, 0.12, VACUUM.bumper), side * 0.46, 0.1, 0.44)
+    wing.rotation.y = side * 0.7
+  }
+  // Sensor bar with the face on it: tiny eyes under heavy brows.
+  place(disc, block(0.56, 0.16, 0.2, VACUUM.dark), 0, 0.38, 0.28)
+  for (const side of [-1, 1]) {
+    place(disc, block(0.08, 0.06, 0.04, VACUUM.eye), side * 0.12, 0.38, 0.39)
+    const brow = place(disc, block(0.16, 0.05, 0.05, VACUUM.lid), side * 0.12, 0.47, 0.38)
+    brow.rotation.z = side * 0.45
+  }
+  // Side brushes under the front corners.
+  const brushes = [-1, 1].map((side) => {
+    const brush = place(body, new THREE.Group(), side * 0.5, 0.05, 0.42)
+    for (let i = 0; i < 3; i++) {
+      const bristle = place(brush, block(0.42, 0.03, 0.06, VACUUM.brush), 0, 0, 0)
+      bristle.rotation.y = (i / 3) * Math.PI
+    }
+    return brush
+  })
+
+  root.scale.setScalar(1.2)
+  addOutlines(root, 0.03)
+  const materials = shadedMaterials(root)
+
+  return {
+    root,
+    animate(t, flash, squash) {
+      // A hum rather than a stride: a tiny bob, and brushes turning (on twos, like everything else).
+      disc.position.y = 0.12 + Math.abs(Math.sin(t * 22)) * 0.025
+      brushes[0].rotation.y = t * 14
+      brushes[1].rotation.y = -t * 14
+      applySquash(body, squash)
+      applyFlash(materials, flash)
+    },
+  }
+}

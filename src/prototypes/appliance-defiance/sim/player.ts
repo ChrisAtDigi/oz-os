@@ -1,6 +1,6 @@
 import { CONFIG } from '../config'
 import { crateDamaged } from './damage'
-import { enemyDamaged } from './enemies'
+import { enemyDamaged, hitLane } from './enemies'
 import { dartCount, fireLevel } from './upgrades'
 import type { Crate, Enemy, GameEvent, GameState, Player, Steer } from './types'
 
@@ -78,7 +78,7 @@ export function moveDarts(state: GameState, events: GameEvent[]): void {
     // Whatever is nearest to Sarge in the lane takes the hit, enemy or crate.
     let enemy: Enemy | null = null
     for (const e of state.enemies) {
-      if (e.hp <= 0 || e.lane !== dart.lane || e.z < from || e.z > to) continue
+      if (e.hp <= 0 || hitLane(e) !== dart.lane || e.z < from || e.z > to) continue
       if (!enemy || e.z < enemy.z) enemy = e
     }
     let crate: Crate | null = null

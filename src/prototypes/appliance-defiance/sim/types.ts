@@ -49,6 +49,9 @@ export interface Crate {
   flash: number
 }
 
+/** The scenery a stage is played in. */
+export type ThemeId = 'garden' | 'street' | 'junkyard' | 'showroom' | 'factory'
+
 export type EnemyKind = 'toaster' | 'kettle' | 'vacuum' | 'microwave' | 'fridge' | 'blender'
 
 /** What an appliance is doing: walking, changing lane, warning it is about to fire, or firing. */
@@ -94,6 +97,12 @@ export interface GameState {
   /** Seconds until the next crate appears. */
   crateTimer: number
   score: number
+  /** 1-based, with no end. */
+  stage: number
+  /** Seconds played in the current stage. */
+  stageTime: number
+  /** Times the stage's new appliance must still arrive alone before the others join it. */
+  soloLeft: number
   over: boolean
   player: Player
   enemies: Enemy[]
@@ -113,4 +122,5 @@ export type GameEvent =
   | { type: 'damaged'; amount: number; source: DamageSource; health: number; lost: UpgradeKind | null }
   | { type: 'shieldPopped' }
   | { type: 'upgradeLost'; upgrade: UpgradeKind }
+  | { type: 'stageStarted'; stage: number; theme: ThemeId }
   | { type: 'gameOver' }
