@@ -293,6 +293,25 @@ export function stageSpeed(stage: number): { road: number; enemies: number }   /
 
 ---
 
+### Task 7c: Hand-drawn surfaces for the road and surroundings (owner's request, from `_scratch/texture ideas`)
+
+Ideas only: nothing from the reference images is traced, sampled or copied (no logos, signatures, handles or product labels). Every texture is drawn in code on a canvas once, greyscale where possible so the theme colour blend still tints it, power-of-two size with mipmaps, anisotropy ≤ 4, shared and disposed in the theme disposer.
+
+**Files:** Modify `render/themes.ts`, `render/parts.ts` (a `canvasTexture(size, draw)` helper), `render/scene.ts`; create `render/surfaces.ts` (one draw function per surface) and `render/surfaces.test.ts` (each draw function returns a power-of-two canvas, and is deterministic for a seed).
+
+1. **Garden path:** rounded cobbles and stepping stones with a lighter top face and ink gaps; scrolls with the road (`map.offset.y` by distance).
+2. **Street pavement and showroom floor:** running-bond flagstones with mottled patches and ink grout, replacing the per-slab joint boxes (fewer draw calls).
+3. **Verge edge:** a torn grass strip (jagged edge via `alphaTest`, never alpha blending) with darker grass dashes, along the kerbs in the garden and street.
+4. **Junkyard and factory ground:** painterly crack lines (wobbly hand-drawn strokes) over two-tone patches.
+5. **Holes:** a jagged rim with short radiating cracks; factory and junkyard holes get a glowing orange seam (MeshBasic, no bloom).
+6. **Bushes and hedges:** three tones (light, mid, dark lumps) instead of one.
+
+- [ ] **Step 1:** Failing tests in `surfaces.test.ts`; Step 2–3: run, implement.
+- [ ] **Step 4:** Play-check every theme in portrait and maximised: no shimmer while scrolling, the theme colour blend still works, frame rate unchanged. Reduced motion unaffected.
+- [ ] **Step 5:** `npm test`, `npm run build`. Commit `feat(appliance-defiance): hand-drawn road and surroundings`.
+
+---
+
 ### Task 8: Whole-branch review and fixes
 
 - [ ] Dispatch a fresh reviewer over `git diff main...HEAD -- src` with this plan, the spec and the Review Focus list.
