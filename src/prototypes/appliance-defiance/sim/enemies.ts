@@ -1,6 +1,6 @@
 import { CONFIG } from '../config'
 import { blast, hurt } from './damage'
-import { lapScale, random } from './stages'
+import { lapScale, pace, random } from './stages'
 import type { Enemy, EnemyKind, GameEvent, GameState, HitCause, ProjectileKind } from './types'
 
 /** Part of a sidestep spent winding up on the spot; the rest is the dash across. */
@@ -122,12 +122,12 @@ export function isAngry(enemy: Enemy): boolean {
   return enemy.kind === 'kettle' && enemy.hp < enemy.maxHp
 }
 
-/** Metres a second `enemy` moves down the road just now, in the current lap. */
+/** Metres a second `enemy` moves down the road just now, at the current stage's pace. */
 export function enemySpeed(state: GameState, enemy: Enemy): number {
   // A shooter stands still from its mark until its last shot is gone.
   if (enemy.state !== 'walk' && shooterSpec(enemy.kind)) return 0
   const base = isAngry(enemy) ? CONFIG.enemies.kettle.angrySpeed : CONFIG.enemies[enemy.kind].speed
-  return base * lapScale(state.stage).speed
+  return base * pace(state).enemies
 }
 
 /**

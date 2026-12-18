@@ -163,6 +163,10 @@ export interface GameState {
   holes: Hole[]
   /** Seconds until the next hole. */
   holeTimer: number
+  /** Metres a second the road (and with it crates, holes and scenery) moves just now. */
+  scroll: number
+  /** Metres the road has moved since the start, for the scenery and Sarge's stride. */
+  road: number
 }
 
 /** Things that happened during a step, for the picture and (later) sound. */

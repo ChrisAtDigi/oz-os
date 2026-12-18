@@ -10,7 +10,7 @@ import type { Enemy, EnemyKind, GameEvent, GameState, ProjectileKind, ThemeId, U
 import { buildBlender, buildFridge, buildKettle, buildMicrowave, buildVacuum } from './appliances'
 import { buildSarge, buildToaster, SARGE_STRIDE_RATE, type Character } from './characters'
 import { bubbleTexture, createEffects, laneStripTexture, trailTexture } from './effects'
-import { footfalls, onTwos } from './timing'
+import { footfalls, onTwos, strideClock } from './timing'
 import { buildCrate, crateColour, disposeCrateLabels, type CrateView } from './crate'
 import { laneX, playerX } from './layout'
 import { buildHole, disposeHole, disposeHoleMaterials, disposeThemes, SCENERY_PERIOD, THEMES, type Theme } from './themes'
@@ -586,6 +586,8 @@ export function createRig(host: HTMLElement): Rig {
       }
       const dt = Math.max(0, Math.min(0.1, now - lastTime))
       lastTime = now
+      // How far the road has run: the scenery rides it, and Sarge's stride keeps time with it.
+      const travelled = state.road + state.scroll * CONFIG.step * alpha
 
       for (const event of events) {
         if (event.type === 'dartFired') {
@@ -595,7 +597,7 @@ export function createRig(host: HTMLElement): Rig {
           if (!reduced) burst(laneX(event.lane), -event.z, crateDebris(event.upgrade))
         }
         if (event.type === 'jumped') {
-          airPose = onTwos(now, CONFIG.style.animationFps)
+          airPose = strideClock(travelled, state.scroll, CONFIG.scrollSpeed, now, CONFIG.style.animationFps)
         } else if (event.type === 'landed') {
           sinceLand = 0
           if (!reduced) {
@@ -644,7 +646,6 @@ export function createRig(host: HTMLElement): Rig {
       buddyKick = Math.max(0, buddyKick - dt / 0.1)
 
       // Scenery slides towards the camera and wraps.
-      const travelled = now * CONFIG.scrollSpeed
       dashes.position.z = travelled % DASH_PERIOD
       // A new stage's theme: new stretches use it from now on, and the colours start to blend.
       const wanted = stageSpec(state.stage).theme
@@ -668,7 +669,8 @@ export function createRig(host: HTMLElement): Rig {
       // He blinks while safe after a hit, but not through the short safety of a dash.
       sarge.root.visible = p.safe <= p.dashTime || state.over || Math.floor(now * 10) % 2 === 0
       const fps = CONFIG.style.animationFps
-      const pose = onTwos(now, fps)
+      // His stride keeps time with the road, so his feet match the ground as it speeds up.
+      const pose = strideClock(travelled, state.scroll, CONFIG.scrollSpeed, now, fps)
       // Jumps, ducks, landings and falls are posed on twos like everything else he does.
       let lift = 0
       let stretch = 1
@@ -728,7 +730,8 @@ export function createRig(host: HTMLElement): Rig {
           ? buddyHolder.position.x + (target - buddyHolder.position.x) * Math.min(1, dt * 16)
           : target
         buddy.root.visible = p.buddyTime > 2 || Math.floor(now * 8) % 2 === 0
-        buddy.animate(onTwos(now + 0.25, CONFIG.style.animationFps), 0, 0, buddyKick)
+        // He runs beside Sarge, so he keeps the same pace, a little out of step.
+        buddy.animate(pose + 0.25, 0, 0, buddyKick)
       }
       buddyHolder.visible = hasBuddy
 
@@ -742,7 +745,7 @@ export function createRig(host: HTMLElement): Rig {
           scene.add(view)
           holes.set(hole.id, view)
         }
-        view.position.set(laneX(hole.lane), 0, -(hole.z - CONFIG.scrollSpeed * CONFIG.step * alpha))
+        view.position.set(laneX(hole.lane), 0, -(hole.z - state.scroll * CONFIG.step * alpha))
       }
       for (const [id, view] of holes) {
         if (holesSeen.has(id)) continue
@@ -761,7 +764,7 @@ export function createRig(host: HTMLElement): Rig {
           scene.add(view.root)
           crates.set(crate.id, view)
         }
-        view.root.position.set(laneX(crate.lane), 0, -(crate.z - CONFIG.scrollSpeed * CONFIG.step * alpha))
+        view.root.position.set(laneX(crate.lane), 0, -(crate.z - state.scroll * CONFIG.step * alpha))
         // The number shown is darts still needed: halved, rounded up, with the magnet.
         view.setHits(Math.ceil(crate.hits / crateHitScale(p) - 1e-6))
         view.setFlash(crate.flash)
@@ -987,7 +990,7 @@ export function createRig(host: HTMLElement): Rig {
         piece.mesh.scale.setScalar(1 - (piece.age / DEBRIS_LIFE) ** 2)
       }
 
-      effects.update(dt, CONFIG.scrollSpeed * dt)
+      effects.update(dt, state.scroll * dt)
 
       camera.position.set(
         cameraHome.x + Math.sin(now * 95) * 0.16 * shake,

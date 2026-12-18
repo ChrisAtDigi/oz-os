@@ -68,8 +68,15 @@ export const CONFIG = {
 
   /** Seconds of play in each stage. */
   stageLength: 75,
-  /** What each lap of five stages adds to appliances' health, speed, numbers and rate of fire (0.25 = +25%). */
-  lap: { hp: 0.25, speed: 0.08, spawn: 0.12, fire: 0.15 },
+  /** What each lap of five stages adds to appliances' health, numbers and rate of fire (0.25 = +25%). Speed is `speedRamp`'s. */
+  lap: { hp: 0.25, spawn: 0.12, fire: 0.15 },
+  /**
+   * Every stage after the first runs faster: the road (Sarge's pace, and so crates
+   * and holes) by `road` a stage up to `roadMax` times its base speed, appliances
+   * by `enemies` a stage with no ceiling. Each change is eased in over `ease`
+   * seconds from the stage's start.
+   */
+  speedRamp: { road: 0.06, roadMax: 1.6, enemies: 0.08, ease: 2 },
   /** A stage's new appliance first turns up alone this many times. */
   newcomerSolo: 2,
 
@@ -89,9 +96,8 @@ export const CONFIG = {
   flashTime: 0.12,
 
   /**
-   * Speed the road and scenery slide past, giving the feeling of running.
-   * Crates ride the road at this speed. It must stay below every enemy's
-   * speed, so enemies walk forwards over the ground and overtake crates.
+   * Speed the road and scenery slide past in stage 1, giving the feeling of
+   * running; later stages multiply it (`speedRamp`). Crates and holes ride the road.
    */
   scrollSpeed: 3.2,
 

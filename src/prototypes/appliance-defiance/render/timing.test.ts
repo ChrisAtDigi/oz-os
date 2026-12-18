@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { effectFrame, footfalls, onTwos } from './timing'
+import { effectFrame, footfalls, onTwos, strideClock } from './timing'
 
 describe('onTwos', () => {
   it('holds each pose for a whole drawing at the given rate', () => {
@@ -20,6 +20,25 @@ describe('effectFrame', () => {
   it('is finished once every frame has shown', () => {
     expect(effectFrame(6 / 12, 12, 6)).toBe(null)
     expect(effectFrame(10, 12, 6)).toBe(null)
+  })
+})
+
+describe('strideClock', () => {
+  const base = 3.2
+  it('matches onTwos while the road runs at its base speed', () => {
+    for (const now of [0, 0.05, 0.4, 2.71]) {
+      expect(strideClock(now * base, base, base, now, 12)).toBeCloseTo(onTwos(now, 12))
+    }
+  })
+
+  it('runs faster with a faster road, still changing only once a drawing', () => {
+    const scroll = base * 1.5
+    const at = (now: number) => strideClock(now * scroll, scroll, base, now, 12)
+    expect(at(2)).toBeCloseTo(3)
+    // Held through a drawing...
+    expect(at(2 + 0.02)).toBeCloseTo(at(2))
+    // ...and a drawing later it has moved on half as much again as the plain clock.
+    expect(at(2 + 1 / 12) - at(2)).toBeCloseTo(1.5 / 12)
   })
 })
 

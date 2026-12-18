@@ -41,15 +41,45 @@ export function stageSpec(stage: number): StageSpec {
   return { theme: base.theme, newcomer: null, mix: LAP_MIX }
 }
 
-/** How much tougher, faster, more numerous and quicker to shoot appliances are. 1 throughout the first lap. */
-export function lapScale(stage: number): { hp: number; speed: number; spawn: number; fire: number } {
+/** How much tougher, more numerous and quicker to shoot appliances are. 1 throughout the first lap. */
+export function lapScale(stage: number): { hp: number; spawn: number; fire: number } {
   const lap = Math.floor((stage - 1) / STAGES.length)
   return {
     hp: 1 + lap * CONFIG.lap.hp,
-    speed: 1 + lap * CONFIG.lap.speed,
     spawn: 1 + lap * CONFIG.lap.spawn,
     fire: 1 + lap * CONFIG.lap.fire,
   }
+}
+
+/** How much faster than stage 1 the road and the appliances run in `stage`, once its ease is over. */
+export function stageSpeed(stage: number): { road: number; enemies: number } {
+  const { road, roadMax, enemies } = CONFIG.speedRamp
+  return {
+    road: Math.min(roadMax, 1 + road * (stage - 1)),
+    enemies: 1 + enemies * (stage - 1),
+  }
+}
+
+/**
+ * The speed multipliers right now: the last stage's eased into this one's over
+ * the first `speedRamp.ease` seconds of a stage, so nothing jumps at the change.
+ */
+export function pace(state: GameState): { road: number; enemies: number } {
+  const to = stageSpeed(state.stage)
+  if (state.stage <= 1) return to
+  const from = stageSpeed(state.stage - 1)
+  const t = Math.min(1, state.stageTime / CONFIG.speedRamp.ease)
+  const eased = t * t * (3 - 2 * t)
+  return {
+    road: from.road + (to.road - from.road) * eased,
+    enemies: from.enemies + (to.enemies - from.enemies) * eased,
+  }
+}
+
+/** Set the road's speed for this step and roll it on. Crates, holes and scenery all ride it. */
+export function rollRoad(state: GameState): void {
+  state.scroll = CONFIG.scrollSpeed * pace(state).road
+  state.road += state.scroll * CONFIG.step
 }
 
 /**
@@ -101,7 +131,7 @@ export function random(state: GameState): number {
 export function moveCrates(state: GameState): void {
   const kept = []
   for (const crate of state.crates) {
-    crate.z -= CONFIG.scrollSpeed * CONFIG.step
+    crate.z -= state.scroll * CONFIG.step
     crate.flash = Math.max(0, crate.flash - CONFIG.step / CONFIG.flashTime)
     if (crate.z > 0 && crate.hits > 0) kept.push(crate)
   }

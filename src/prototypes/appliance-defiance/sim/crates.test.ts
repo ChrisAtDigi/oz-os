@@ -246,7 +246,8 @@ describe('crates arriving', () => {
   })
 
   it('do not offer health when health is full', () => {
-    const g = createGame(3)
+    // A seed whose 34 crates happen to include every rare kind (dash and magnet weigh 1 in about 14).
+    const g = createGame(4)
     g.player.fireCooldown = 1e9
     g.player.safe = 1e9
     const kinds = new Set<UpgradeKind>()

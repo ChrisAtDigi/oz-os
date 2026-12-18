@@ -16,7 +16,7 @@ export function moveHoles(state: GameState, events: GameEvent[]): void {
   const p = state.player
   const kept: Hole[] = []
   for (const hole of state.holes) {
-    hole.z -= CONFIG.scrollSpeed * CONFIG.step
+    hole.z -= state.scroll * CONFIG.step
     const under = hole.z + CONFIG.holes.lip <= 0 && hole.z + hole.length - CONFIG.holes.lip > 0
     if (under && !hole.sprung && hole.lane === p.lane && p.move !== 'jump') {
       hole.sprung = true

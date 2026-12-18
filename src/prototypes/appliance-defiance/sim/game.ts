@@ -3,7 +3,7 @@ import { moveEnemies } from './enemies'
 import { dash, fire, moveDarts, moveSarge, steerPlayer } from './player'
 import { moveHoles, spawnHole } from './holes'
 import { moveProjectiles } from './projectiles'
-import { advanceStage, moveCrates, spawnCrate, spawnEnemy } from './stages'
+import { advanceStage, moveCrates, rollRoad, spawnCrate, spawnEnemy } from './stages'
 import type { GameEvent, GameState, Input } from './types'
 
 export { buddyLane, fireInterval } from './player'
@@ -44,6 +44,8 @@ export function createGame(seed: number): GameState {
     projectiles: [],
     holes: [],
     holeTimer: CONFIG.holes.every[0],
+    scroll: CONFIG.scrollSpeed,
+    road: 0,
   }
 }
 
@@ -57,6 +59,7 @@ export function step(state: GameState, input: Input, events: GameEvent[]): void 
   const p = state.player
   // The safe period is counted down first, so a hit taken this step keeps its full length.
   p.safe = Math.max(0, p.safe - CONFIG.step)
+  rollRoad(state)
   // A dash, when one is asked for and can happen, takes the place of this step's steer.
   if (!dash(state, input.dash ?? 0, events)) steerPlayer(state, input.steer)
   moveSarge(state, input, events)

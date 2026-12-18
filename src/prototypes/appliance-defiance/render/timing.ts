@@ -16,6 +16,15 @@ export function effectFrame(age: number, fps: number, frames: number): number | 
 }
 
 /**
+ * Sarge's stride clock: the `road` run so far, counted in seconds at the road's
+ * `base` speed, so his legs quicken as the road does. Like `onTwos`, it is held
+ * at the start of the current drawing (`now`, at `fps`); `scroll` is the road's speed now.
+ */
+export function strideClock(road: number, scroll: number, base: number, now: number, fps: number): number {
+  return Math.max(0, road - (now - onTwos(now, fps)) * scroll) / base
+}
+
+/**
  * How many feet came down between `from` and `to` seconds, for a walk cycle
  * of `sin(t * rate)`: one foot lands each time the stride crosses zero.
  */
