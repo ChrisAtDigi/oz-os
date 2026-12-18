@@ -14,7 +14,7 @@ export interface ModeConfig {
   height: number
   /** Blocked cells inside the board. Classic has none: its border is outside the board. */
   walls: Cell[]
-  /** Whether hitting a wall ends the game (Classic) or only bumps (Wild, later). */
+  /** Whether hitting a wall ends the game (Classic) or only bumps (Wild). */
   wallsDeadly: boolean
   startLength: number
   startDir: Dir
@@ -25,6 +25,53 @@ export interface ModeConfig {
   pointsPerDot: number
   /** A bonus after every `every` dots, staying `life` ticks, worth up to `points`. Null for none. */
   bonus: { every: number; life: number; points: number } | null
+  /** Wild's extra rules (hearts, glow, bugs, the crack). Classic leaves it out. */
+  wild?: WildConfig
+}
+
+/** One Wild cave's numbers. Radii are in cells, times in seconds. */
+export interface WildConfig {
+  /** 1-based depth. */
+  cave: number
+  /** Most hearts the snake can hold. */
+  hearts: number
+  /** The head's glow radius: where it starts, its cap, its floor, and how much it fades per second. */
+  glow: { start: number; max: number; min: number; fade: number }
+  /** Radius lit around each body segment. */
+  bodyLight: number
+  /** Radius lit around the crack once it is open. */
+  crackLight: number
+  bugs: { small: number; big: number; smallGlow: number; bigGlow: number; smallPoints: number; bigPoints: number }
+  /** Bugs to eat in this cave before the crack opens. */
+  seal: number
+  /** Points for reaching this cave. */
+  caveBonus: number
+  puddles: number
+  crystals: number
+  crystalLight: number
+}
+
+export type BugKind = 'small' | 'big' | 'heart'
+
+/** Wild's part of the game state. */
+export interface WildState {
+  hearts: number
+  /** True after a bump, until a turn into an open cell. */
+  stopped: boolean
+  /** The head's glow radius now, in cells. */
+  glow: number
+  bugs: { cell: Cell; kind: BugKind }[]
+  /** width * height; 1 once a cell has been lit. */
+  seen: Uint8Array
+  crack: { cell: Cell; open: boolean }
+  /** Bugs eaten in this cave (heart-bugs count). */
+  eatenHere: number
+  /** Points banked from length lost on the way down. */
+  banked: number
+  puddles: Cell[]
+  crystals: { cell: Cell; lit: boolean }[]
+  /** In a puddle: skip every other move. */
+  slowTick: boolean
 }
 
 export interface GameState {
@@ -45,7 +92,9 @@ export interface GameState {
   dotsEaten: number
   score: number
   ticks: number
-  over: null | 'wall' | 'self' | 'won'
+  over: null | 'wall' | 'self' | 'won' | 'hearts'
+  /** Wild only. */
+  wild?: WildState
 }
 
 /** What happened during a tick, for the renderer's effects. */
@@ -57,3 +106,9 @@ export type GameEvent =
   | { type: 'bonusGone' }
   | { type: 'died'; cause: 'wall' | 'self'; cell: Cell }
   | { type: 'won' }
+  | { type: 'bumped'; cell: Cell }
+  | { type: 'bit'; cell: Cell; lost: number }
+  | { type: 'bug'; cell: Cell; kind: BugKind }
+  | { type: 'crackOpened'; cell: Cell }
+  | { type: 'squeezed'; cave: number; banked: number }
+  | { type: 'crystalLit'; cell: Cell }

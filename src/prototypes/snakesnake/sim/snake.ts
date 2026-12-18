@@ -1,4 +1,5 @@
 import { nextRandom } from '../../../game/random'
+import { markSeen } from './light'
 import type { Cell, Dir, GameEvent, GameState, ModeConfig } from './types'
 
 /**
@@ -74,7 +75,8 @@ export function createGame(config: ModeConfig, seed: number): GameState {
     ticks: 0,
     over: null,
   }
-  state.food = randomFreeCell(state)
+  // Wild has bugs (placed by wild.ts) instead of a dot.
+  state.food = config.wild ? null : randomFreeCell(state)
   return state
 }
 
@@ -94,19 +96,72 @@ function inside(config: ModeConfig, c: Cell): boolean {
   return c.x >= 0 && c.y >= 0 && c.x < config.width && c.y < config.height
 }
 
+function blocked(config: ModeConfig, c: Cell): boolean {
+  return !inside(config, c) || config.walls.some((w) => same(w, c))
+}
+
+/** Wild: lose a heart; true when that was the last one and the run is over. */
+function loseHeart(state: GameState): boolean {
+  const wild = state.wild!
+  wild.hearts = Math.max(0, wild.hearts - 1)
+  if (wild.hearts > 0) return false
+  state.over = 'hearts'
+  return true
+}
+
+/** Wild: eat the bug at `index` (its growth is already counted); open the crack once enough are eaten. */
+function eatBug(state: GameState, index: number, events: GameEvent[]): void {
+  const wild = state.wild!
+  const wc = state.config.wild!
+  const { cell, kind } = wild.bugs[index]
+  wild.bugs.splice(index, 1)
+  const big = kind === 'big'
+  wild.glow = Math.min(wc.glow.max, wild.glow + (big ? wc.bugs.bigGlow : wc.bugs.smallGlow))
+  state.score += big ? wc.bugs.bigPoints : wc.bugs.smallPoints
+  if (kind === 'heart') wild.hearts = Math.min(wc.hearts, wild.hearts + 1)
+  wild.eatenHere += 1
+  events.push({ type: 'bug', cell: { ...cell }, kind })
+  if (!wild.crack.open && wild.eatenHere >= wc.seal) {
+    wild.crack.open = true
+    events.push({ type: 'crackOpened', cell: { ...wild.crack.cell } })
+  }
+}
+
 /** Advance one tick: take a waiting turn, move one cell, eat, grow, and check for the end. */
 export function tick(state: GameState, events: GameEvent[]): void {
   if (state.over) return
   const { config } = state
+  const wild = state.wild
+  const head = state.snake[0]
+
   const turn = state.queue.shift()
+  if (wild?.stopped) {
+    // Stopped after a bump: only a turn into open ground moves on. A turn
+    // into rock is dropped, free; with no turn waiting, nothing happens.
+    if (!turn || blocked(config, { x: head.x + STEP[turn].x, y: head.y + STEP[turn].y })) {
+      state.ticks++
+      return
+    }
+    wild.stopped = false
+  }
+
+  const moved = state.dir
   if (turn) state.dir = turn
   const step = STEP[state.dir]
-  const head = state.snake[0]
   const next = { x: head.x + step.x, y: head.y + step.y }
   state.ticks++
 
-  if (!inside(config, next) || config.walls.some((w) => same(w, next))) {
-    // Wild will bump instead (`wallsDeadly` false); until then every wall is deadly.
+  if (blocked(config, next)) {
+    if (!config.wallsDeadly && wild) {
+      // A bump: stop, lose a heart, forget waiting turns. `dir` stays the way
+      // the snake last moved, so turning back the way it came is still a reversal.
+      state.dir = moved
+      state.queue.length = 0
+      wild.stopped = true
+      events.push({ type: 'bumped', cell: next })
+      loseHeart(state)
+      return
+    }
     state.over = 'wall'
     events.push({ type: 'died', cause: 'wall', cell: next })
     return
@@ -114,12 +169,34 @@ export function tick(state: GameState, events: GameEvent[]): void {
 
   const eating = state.food !== null && same(state.food, next)
   if (eating) state.grow += 1
+  const bugAt = wild ? wild.bugs.findIndex((b) => same(b.cell, next)) : -1
+  if (bugAt >= 0) state.grow += 1
   // The tail moves out of its cell this tick unless the snake is growing,
   // so the head may follow straight into it.
   const tailMoves = state.grow === 0
   const body = tailMoves ? state.snake.length - 1 : state.snake.length
   for (let i = 0; i < body; i++) {
     if (same(state.snake[i], next)) {
+      if (wild) {
+        // A bite: lose a heart and the tail from the bitten segment on, keeping
+        // at least 3 segments; then move on into the freed cell.
+        if (loseHeart(state)) {
+          events.push({ type: 'bit', cell: next, lost: 0 })
+          return
+        }
+        const keep = Math.max(i, 3)
+        const lost = state.snake.length - keep
+        state.snake.length = keep
+        events.push({ type: 'bit', cell: next, lost })
+        if (keep > i) {
+          // Too short to drop the bitten segment (cannot happen on a grid): stay put.
+          state.dir = moved
+          state.queue.length = 0
+          wild.stopped = true
+          return
+        }
+        break
+      }
       state.over = 'self'
       events.push({ type: 'died', cause: 'self', cell: next })
       return
@@ -130,6 +207,12 @@ export function tick(state: GameState, events: GameEvent[]): void {
   if (tailMoves) state.snake.pop()
   else state.grow -= 1
   events.push({ type: 'moved' })
+
+  if (wild) {
+    if (bugAt >= 0) eatBug(state, bugAt, events)
+    markSeen(state)
+    return
+  }
 
   // The bonus: eaten, or one tick closer to leaving.
   if (state.bonus) {
