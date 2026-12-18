@@ -1,0 +1,22 @@
+.frame {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(60% 70% at 16% 92%, rgba(96, 226, 212, 0.26), transparent 70%),
+    linear-gradient(#06171f, #0b3540 55%, #11545a);
+}
+
+.art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.word {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 92px;
+  font-style: italic;
+  fill: #f6f1e7;
+}

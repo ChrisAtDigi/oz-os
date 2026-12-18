@@ -1,0 +1,21 @@
+.frame {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  container-type: inline-size;
+  background:
+    radial-gradient(120% 80% at 50% 0%, rgba(255, 255, 255, 0.28), transparent 60%),
+    #c8f31d;
+}
+
+.letter {
+  position: absolute;
+  font-family: 'Arial Black', 'Segoe UI Black', 'Helvetica Neue', Impact, Arial, sans-serif;
+  font-size: clamp(44px, 17cqw, 92px);
+  font-weight: 900;
+  /* Trim the line box to roughly the capital's height so letters sit on the floor. */
+  line-height: 0.72;
+  color: #0a0a0a;
+  transform-origin: 50% 50%;
+  user-select: none;
+}

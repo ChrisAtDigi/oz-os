@@ -1,0 +1,61 @@
+.field {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  /* The same water as the canvas scene, so the fallback and the first frame match it. */
+  background:
+    radial-gradient(60% 70% at 16% 92%, rgba(96, 226, 212, 0.26), transparent 70%),
+    linear-gradient(#06171f, #0b3540 55%, #11545a);
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+/* Plain-HTML version, shown when WebGL is unavailable or its context is lost. */
+.fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  background: radial-gradient(
+    circle at 66% 40%,
+    rgba(255, 164, 112, 0.96) 0,
+    rgba(255, 164, 112, 0.94) 22%,
+    rgba(255, 104, 92, 0.32) 23.5%,
+    transparent 46%
+  );
+}
+
+.fallback h1 {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(72px, 30cqw, 340px);
+  font-style: italic;
+  font-weight: 400;
+  line-height: 0.9;
+  letter-spacing: -0.02em;
+}
+
+.fallback p {
+  margin-top: 18px;
+  font-family: 'Helvetica Neue', 'Segoe UI', Arial, sans-serif;
+  font-size: 15px;
+  color: rgba(246, 241, 231, 0.74);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

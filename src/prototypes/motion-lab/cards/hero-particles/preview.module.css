@@ -1,0 +1,50 @@
+.root {
+  width: 100%;
+  height: 180px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: radial-gradient(90% 85% at 72% 42%, #151b30 0%, #0a0c14 55%, #050507 100%);
+}
+
+.art {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.headline {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 30px;
+  letter-spacing: -0.03em;
+  fill: #f4f2ee;
+}
+
+.accent {
+  font-style: italic;
+  fill: #ff6d94;
+}
+
+/* Each dot is a zero-length line with round caps. */
+.dim,
+.mid,
+.bright {
+  fill: none;
+  stroke-linecap: round;
+}
+
+.dim {
+  stroke: #5f78c4;
+  stroke-width: 1;
+  opacity: 0.55;
+}
+
+.mid {
+  stroke: #cfc8d6;
+  stroke-width: 1.2;
+  opacity: 0.75;
+}
+
+.bright {
+  stroke: #ffe6c4;
+  stroke-width: 1.4;
+}

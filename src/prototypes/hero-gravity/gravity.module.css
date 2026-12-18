@@ -1,0 +1,125 @@
+.field {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  color: #0a0a0a;
+  user-select: none;
+  -webkit-user-select: none;
+  /* A soft pool of light so the lime is not one flat sheet. */
+  background: radial-gradient(120% 80% at 50% 0%, rgba(255, 255, 255, 0.28), transparent 60%);
+}
+
+.grabbing,
+.grabbing .letter {
+  cursor: grabbing;
+}
+
+.copy {
+  position: absolute;
+  top: 28px;
+  left: 28px;
+  max-width: 260px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  pointer-events: none;
+}
+
+.copy span {
+  display: block;
+  margin-top: 4px;
+  font-weight: 400;
+  opacity: 0.62;
+}
+
+.letters {
+  position: absolute;
+  inset: 0;
+}
+
+.letter {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 50% 50%;
+  /* Parked above the hero until the first frame places it. */
+  transform: translate3d(0, -200vh, 0);
+  will-change: transform;
+  cursor: grab;
+  /* A finger on a letter moves the letter; elsewhere it scrolls the page. */
+  touch-action: none;
+}
+
+.letter svg {
+  display: block;
+  overflow: visible;
+  fill: #0a0a0a;
+  pointer-events: none;
+}
+
+.ring {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border: 1.5px solid rgba(10, 10, 10, 0.5);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+
+.drop {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #c8f31d;
+  background: #0a0a0a;
+  border-radius: 999px;
+  cursor: pointer;
+  transition:
+    transform var(--dur-fast) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out);
+}
+
+.drop:hover {
+  transform: translateY(-1px);
+}
+
+.drop:active {
+  transform: translateY(1px) scale(0.97);
+}
+
+.drop:focus-visible {
+  outline: 2px solid #0a0a0a;
+  outline-offset: 3px;
+}
+
+.drop:disabled {
+  opacity: 0.35;
+  cursor: default;
+  transform: none;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@container oz-window (max-width: 640px) {
+  .copy {
+    top: 64px;
+    left: 20px;
+  }
+}
