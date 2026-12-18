@@ -1,6 +1,10 @@
 import { nextRandom } from '../../../game/random'
 import { CONFIG } from '../config'
-import type { GameState, UpgradeKind } from './types'
+import { canUse } from './upgrades'
+import type { GameState } from './types'
+
+/** What a crate may hold at the moment. */
+type CrateKind = keyof typeof CONFIG.crateWeights
 
 /** Seconds between toasters at `time`: starts slow, speeds up, then holds. */
 function spawnInterval(time: number): number {
@@ -53,17 +57,17 @@ export function spawnEnemy(state: GameState): void {
   })
 }
 
-/** What the next crate holds: weighted, and never something Sarge cannot use. */
-function pickUpgrade(state: GameState): UpgradeKind {
+/** What the next crate holds: weighted, never something Sarge cannot use, and health more often as health falls. */
+function pickUpgrade(state: GameState): CrateKind {
   const p = state.player
-  const useful: UpgradeKind[] = ['buddy']
-  if (p.fireLevel < CONFIG.rapidFireMax) useful.push('rapid')
-  if (p.dartCount < CONFIG.dartCountMax) useful.push('double')
-  if (p.hearts < CONFIG.hearts) useful.push('heart')
-  const total = useful.reduce((sum, kind) => sum + CONFIG.crateWeights[kind], 0)
+  const missing = 1 - p.health / CONFIG.health.max
+  const weight = (kind: CrateKind) =>
+    CONFIG.crateWeights[kind] * (kind === 'health' ? 1 + CONFIG.healthCrateBias * missing : 1)
+  const useful = (Object.keys(CONFIG.crateWeights) as CrateKind[]).filter((kind) => canUse(p, kind))
+  const total = useful.reduce((sum, kind) => sum + weight(kind), 0)
   let roll = random(state) * total
   for (const kind of useful) {
-    roll -= CONFIG.crateWeights[kind]
+    roll -= weight(kind)
     if (roll < 0) return kind
   }
   return useful[useful.length - 1]

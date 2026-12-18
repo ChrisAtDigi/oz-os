@@ -2,12 +2,17 @@ import * as THREE from 'three'
 import type { UpgradeKind } from '../sim/types'
 import { addOutlines, block, shadedMaterials } from './parts'
 
-/** A crate's colour says what is inside before it is opened. */
-export const CRATE_COLOURS: Record<UpgradeKind, number> = {
+/** A crate's colour says what is inside before it is opened. Kinds not yet on the road fall back to `PLAIN_CRATE`. */
+export const CRATE_COLOURS: Partial<Record<UpgradeKind, number>> = {
   rapid: 0xff9f1c,
   double: 0x3b82f6,
   buddy: 0x5bb450,
-  heart: 0xff4d6d,
+  health: 0xff4d6d,
+}
+export const PLAIN_CRATE = 0xb08a5a
+
+export function crateColour(kind: UpgradeKind): number {
+  return CRATE_COLOURS[kind] ?? PLAIN_CRATE
 }
 
 const TRIM = 0x3a2c22
@@ -47,10 +52,13 @@ function icon(kind: UpgradeKind): THREE.Group {
     bar(0.5, 0.22, 0, 0.14)
     bar(0.66, 0.08, 0, 0.02)
     bar(0.38, 0.2, 0, -0.14, SKIN)
-  } else {
-    // A plus: one heart back.
+  } else if (kind === 'health') {
+    // A white plus: health back.
     bar(0.56, 0.18, 0, 0)
     bar(0.18, 0.56, 0, 0)
+  } else {
+    // Not drawn yet: a plain square.
+    bar(0.3, 0.3, 0, 0)
   }
   return group
 }
@@ -102,7 +110,7 @@ export function buildCrate(upgrade: UpgradeKind): CrateView {
   const box = new THREE.Group()
   root.add(box)
 
-  const body = block(1.15, 1.0, 1.15, CRATE_COLOURS[upgrade])
+  const body = block(1.15, 1.0, 1.15, crateColour(upgrade))
   body.position.y = 0.52
   box.add(body)
   for (const x of [-1, 1]) {

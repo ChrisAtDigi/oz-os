@@ -21,8 +21,9 @@ export const CONFIG = {
   /** How close along the road a dart must pass to hit. */
   dartReach: 0.6,
 
-  hearts: 3,
-  /** Seconds Sarge cannot be hurt after losing a heart. */
+  /** Sarge's health and what each source of damage costs. `crate` is what a health crate gives back. */
+  health: { max: 100, line: 20, projectile: 12, blast: 15, crate: 30 },
+  /** Seconds Sarge cannot be hurt after a hit. */
   safeTime: 1.5,
 
   toaster: { hp: 3, speed: 4.2, points: 10 },
@@ -62,9 +63,13 @@ export const CONFIG = {
   /** A crate and a new enemy never appear in the same lane within this distance of the far end. */
   crateClearance: 5,
   /** Darts needed to open a crate, by what is inside. */
-  crateHits: { rapid: 6, double: 8, buddy: 7, heart: 5 },
-  /** How often each kind turns up, relative to the others. */
-  crateWeights: { rapid: 3, double: 2, buddy: 2, heart: 2 },
+  crateHits: { rapid: 6, double: 8, buddy: 7, health: 5 },
+  /**
+   * How often each kind turns up, relative to the others. Health is weighted up as
+   * health falls: × (1 + `healthCrateBias` × the fraction of health missing).
+   */
+  crateWeights: { rapid: 3, double: 2, buddy: 2, health: 2 },
+  healthCrateBias: 2,
 
   maxEnemies: 40,
   maxDarts: 60,

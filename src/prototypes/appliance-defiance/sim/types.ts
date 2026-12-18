@@ -17,20 +17,25 @@ export interface Player {
   queued: Steer
   /** Seconds until the next dart. */
   fireCooldown: number
-  hearts: number
-  /** Seconds of safety left after losing a heart. */
+  /** 0 to `CONFIG.health.max`. The run ends at 0. */
+  health: number
+  /** Upgrades held, oldest first. A hit takes the last one. Never holds 'buddy' or 'health'. */
+  upgrades: UpgradeKind[]
+  /** Seconds of safety left after a hit. */
   safe: number
-  /** Rapid-fire steps held, 0 to `CONFIG.rapidFireMax`. */
-  fireLevel: number
-  /** Darts per volley, 1 to `CONFIG.dartCountMax`. */
-  dartCount: number
   /** Seconds the buddy has left. 0 means no buddy. */
   buddyTime: number
   /** Seconds until the buddy's next dart. */
   buddyCooldown: number
 }
 
-export type UpgradeKind = 'rapid' | 'double' | 'buddy' | 'heart'
+export type BoostKind = 'rapid' | 'double'
+export type WeaponKind = 'dart' | 'spread' | 'water' | 'bomb'
+export type AbilityKind = 'shield' | 'magnet' | 'dash'
+/** What a crate can hold. Only the first three groups go on the list. */
+export type UpgradeKind = BoostKind | Exclude<WeaponKind, 'dart'> | AbilityKind | 'buddy' | 'health'
+
+export type DamageSource = 'line' | 'projectile' | 'blast'
 
 export interface Crate {
   id: number
@@ -89,5 +94,7 @@ export type GameEvent =
   | { type: 'crateHit'; id: number }
   | { type: 'crateOpened'; id: number; lane: number; z: number; upgrade: UpgradeKind }
   | { type: 'upgradeGained'; upgrade: UpgradeKind }
-  | { type: 'heartLost'; hearts: number }
+  | { type: 'damaged'; amount: number; source: DamageSource; health: number; lost: UpgradeKind | null }
+  | { type: 'shieldPopped' }
+  | { type: 'upgradeLost'; upgrade: UpgradeKind }
   | { type: 'gameOver' }

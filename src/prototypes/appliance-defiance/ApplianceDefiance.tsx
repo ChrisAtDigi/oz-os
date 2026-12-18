@@ -4,11 +4,13 @@ import { useFrameLoop } from '../../hero/useFrameLoop'
 import { useReducedMotion } from '../../motion'
 import { useWindowFrame } from '../../os/WindowManager/WindowContext'
 import type { PrototypeProps } from '../manifest'
+import { loadBest, saveBest } from './best'
 import { CONFIG } from './config'
+import { Hud } from './Hud'
 import { steerFromKey, steerFromPoint } from './input'
 import { createRig, type Rig } from './render/scene'
 import { createGame, step } from './sim/game'
-import type { GameEvent, Steer } from './sim/types'
+import type { GameEvent, Steer, UpgradeKind } from './sim/types'
 import styles from './appliance.module.css'
 
 type Screen = 'title' | 'playing' | 'paused' | 'over'
@@ -17,18 +19,19 @@ const CONFIRM_KEYS = ['Enter', ' ']
 const PAUSE_KEYS = ['p', 'P', 'Escape']
 
 /** What the HUD shows. It changes a few times a minute, not every frame. */
-interface Hud {
-  hearts: number
+interface HudState {
+  health: number
   score: number
-  /** Rapid-fire steps held. */
-  fire: number
-  /** Darts per volley. */
-  darts: number
+  upgrades: UpgradeKind[]
   /** Whole seconds the buddy has left; 0 for no buddy. */
   buddy: number
 }
 
-const FRESH_HUD: Hud = { hearts: CONFIG.hearts, score: 0, fire: 0, darts: 1, buddy: 0 }
+const FRESH_HUD: HudState = { health: CONFIG.health.max, score: 0, upgrades: [], buddy: 0 }
+
+function sameList(a: UpgradeKind[], b: UpgradeKind[]): boolean {
+  return a.length === b.length && a.every((u, i) => u === b[i])
+}
 
 /** Appliance Defiance: hold the garden path against the toasters. */
 export function ApplianceDefiance(_props: PrototypeProps) {
@@ -49,7 +52,11 @@ export function ApplianceDefiance(_props: PrototypeProps) {
 
   const [screen, setScreen] = useState<Screen>('title')
   const [failed, setFailed] = useState(false)
-  const [hud, setHud] = useState<Hud>(FRESH_HUD)
+  const [hud, setHud] = useState<HudState>(FRESH_HUD)
+  const [best, setBest] = useState(() => loadBest())
+  const [newBest, setNewBest] = useState(false)
+  /** Whether this run's score has been saved. The loop can run once more before the over screen shows. */
+  const saved = useRef(false)
 
   const draw = () => {
     rig.current?.render(game.current, events.current, alpha.current, reduced)
@@ -101,16 +108,18 @@ export function ApplianceDefiance(_props: PrototypeProps) {
     draw()
     const p = g.player
     const buddy = Math.ceil(p.buddyTime)
-    if (
-      p.hearts !== hud.hearts ||
-      g.score !== hud.score ||
-      p.fireLevel !== hud.fire ||
-      p.dartCount !== hud.darts ||
-      buddy !== hud.buddy
-    ) {
-      setHud({ hearts: p.hearts, score: g.score, fire: p.fireLevel, darts: p.dartCount, buddy })
+    if (p.health !== hud.health || g.score !== hud.score || buddy !== hud.buddy || !sameList(p.upgrades, hud.upgrades)) {
+      setHud({ health: p.health, score: g.score, upgrades: [...p.upgrades], buddy })
     }
-    if (g.over) setScreen('over')
+    if (g.over) {
+      // Saved once, as the run ends. Blocked storage just means it is not kept.
+      if (!saved.current) {
+        saved.current = true
+        setBest(saveBest(g.score))
+        setNewBest(g.score > best)
+      }
+      setScreen('over')
+    }
   }, frame.visible && frame.focused && screen === 'playing' && !failed)
 
   const start = () => {
@@ -120,6 +129,8 @@ export function ApplianceDefiance(_props: PrototypeProps) {
     events.current.length = 0
     alpha.current = 0
     setHud(FRESH_HUD)
+    setNewBest(false)
+    saved.current = false
     setScreen('playing')
     root.current?.focus()
   }
@@ -176,33 +187,14 @@ export function ApplianceDefiance(_props: PrototypeProps) {
       ) : (
         <>
           {screen !== 'title' && (
-            <div className={styles.hud}>
-              <span className={styles.hearts} aria-label={`${hud.hearts} of ${CONFIG.hearts} hearts`}>
-                {Array.from({ length: CONFIG.hearts }, (_, i) => (
-                  <span key={i} data-full={i < hud.hearts ? 'true' : 'false'}>
-                    ♥
-                  </span>
-                ))}
-              </span>
-              <span className={styles.score}>{hud.score}</span>
-              <span className={styles.upgrades}>
-                {hud.fire > 0 && (
-                  <span className={styles.chip} data-kind="rapid">
-                    Rapid fire {hud.fire}/{CONFIG.rapidFireMax}
-                  </span>
-                )}
-                {hud.darts > 1 && (
-                  <span className={styles.chip} data-kind="double">
-                    Darts ×{hud.darts}
-                  </span>
-                )}
-                {hud.buddy > 0 && (
-                  <span className={styles.chip} data-kind="buddy">
-                    Buddy {hud.buddy}s
-                  </span>
-                )}
-              </span>
-            </div>
+            <Hud
+              health={hud.health}
+              max={CONFIG.health.max}
+              upgrades={hud.upgrades}
+              buddyTime={hud.buddy}
+              score={hud.score}
+              stage={1}
+            />
           )}
 
           {screen === 'title' && (
@@ -214,6 +206,7 @@ export function ApplianceDefiance(_props: PrototypeProps) {
                   Defiance
                 </h1>
                 <p className={styles.lede}>The appliances have had enough.</p>
+                {best > 0 && <p className={styles.best}>Best {best}</p>}
                 <button className={styles.button} onClick={start}>
                   Play
                 </button>
@@ -240,6 +233,9 @@ export function ApplianceDefiance(_props: PrototypeProps) {
               <div className={styles.panel}>
                 <h2 className={styles.heading}>Toasted.</h2>
                 <p className={styles.lede}>Score {hud.score}</p>
+                <p className={styles.best} data-new={newBest ? 'true' : 'false'}>
+                  {newBest ? 'New best!' : `Best ${best}`}
+                </p>
                 <button className={styles.button} onClick={start}>
                   Play again
                 </button>

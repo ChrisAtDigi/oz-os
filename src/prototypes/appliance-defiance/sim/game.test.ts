@@ -24,10 +24,11 @@ function quietGame(seed = 1): GameState {
 }
 
 describe('createGame', () => {
-  it('starts in the middle lane with full hearts', () => {
+  it('starts in the middle lane with full health and no upgrades', () => {
     const g = createGame(1)
     expect(g.player.lane).toBe(1)
-    expect(g.player.hearts).toBe(3)
+    expect(g.player.health).toBe(CONFIG.health.max)
+    expect(g.player.upgrades).toEqual([])
     expect(g.over).toBe(false)
   })
 })
@@ -97,26 +98,26 @@ describe('darts', () => {
   })
 })
 
-describe('hearts', () => {
-  it('an enemy reaching the line costs one heart, in any lane', () => {
+describe('health', () => {
+  it('an enemy reaching the line costs line damage, in any lane', () => {
     const g = quietGame()
     g.enemies.push(toaster(90, 0, 0.01))
     step(g, { steer: 0 }, [])
-    expect(g.player.hearts).toBe(2)
+    expect(g.player.health).toBe(CONFIG.health.max - CONFIG.health.line)
     expect(g.enemies.length).toBe(0)
   })
 
-  it('several enemies arriving together cost one heart', () => {
+  it('several enemies arriving together cost one hit', () => {
     const g = quietGame()
     g.enemies.push(toaster(90, 0, 0.01), toaster(92, 2, 0.01))
     step(g, { steer: 0 }, [])
-    expect(g.player.hearts).toBe(2)
+    expect(g.player.health).toBe(CONFIG.health.max - CONFIG.health.line)
     expect(g.enemies.length).toBe(0)
   })
 
-  it('ends at zero hearts and then stands still', () => {
+  it('ends at zero health and then stands still', () => {
     const g = quietGame()
-    g.player.hearts = 1
+    g.player.health = CONFIG.health.line
     g.enemies.push(toaster(90, 0, 0.01))
     const events: GameEvent[] = []
     step(g, { steer: 0 }, events)

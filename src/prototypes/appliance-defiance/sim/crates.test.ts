@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { CONFIG } from '../config'
 import { buddyLane, createGame, step } from './game'
+import { dartCount, fireLevel } from './upgrades'
 import type { Crate, Enemy, GameEvent, GameState, Input, UpgradeKind } from './types'
 
 function run(state: GameState, seconds: number, first: Input = { steer: 0 }): GameEvent[] {
@@ -47,8 +48,8 @@ describe('crates on the road', () => {
     g.crates.push(crate(50, 1, 0.01, 'rapid', 5))
     step(g, { steer: 0 }, [])
     expect(g.crates.length).toBe(0)
-    expect(g.player.hearts).toBe(CONFIG.hearts)
-    expect(g.player.fireLevel).toBe(0)
+    expect(g.player.health).toBe(CONFIG.health.max)
+    expect(g.player.upgrades).toEqual([])
   })
 
   it('take a hit from a dart in their lane', () => {
@@ -90,7 +91,7 @@ describe('crates on the road', () => {
     const g = quietGame()
     const events = open(g, 'rapid')
     expect(g.crates.length).toBe(0)
-    expect(g.player.fireLevel).toBe(1)
+    expect(fireLevel(g.player)).toBe(1)
     expect(events.find((e) => e.type === 'crateOpened')).toMatchObject({ upgrade: 'rapid', lane: 1 })
     expect(events.some((e) => e.type === 'upgradeGained' && e.upgrade === 'rapid')).toBe(true)
   })
@@ -100,7 +101,7 @@ describe('rapid fire', () => {
   it('fires faster with each step', () => {
     const slow = quietGame()
     const fast = quietGame()
-    fast.player.fireLevel = CONFIG.rapidFireMax
+    fast.player.upgrades = Array(CONFIG.rapidFireMax).fill('rapid')
     const count = (g: GameState) => run(g, 2).filter((e) => e.type === 'dartFired').length
     expect(count(fast)).toBeGreaterThan(count(slow))
   })
@@ -109,7 +110,8 @@ describe('rapid fire', () => {
     const g = quietGame()
     for (let i = 0; i < 6; i++) open(g, 'rapid')
     expect(CONFIG.rapidFireMax).toBe(4)
-    expect(g.player.fireLevel).toBe(4)
+    expect(fireLevel(g.player)).toBe(4)
+    expect(g.player.upgrades.length).toBe(4)
   })
 })
 
@@ -117,14 +119,15 @@ describe('double dart', () => {
   it('adds a dart per volley, up to three', () => {
     const g = quietGame()
     open(g, 'double')
-    expect(g.player.dartCount).toBe(2)
+    expect(dartCount(g.player)).toBe(2)
     for (let i = 0; i < 4; i++) open(g, 'double')
-    expect(g.player.dartCount).toBe(3)
+    expect(dartCount(g.player)).toBe(3)
+    expect(g.player.upgrades.length).toBe(2)
   })
 
   it('fires the darts side by side in the same lane', () => {
     const g = quietGame()
-    g.player.dartCount = 3
+    g.player.upgrades = ['double', 'double']
     step(g, { steer: 0 }, [])
     expect(g.darts.length).toBe(3)
     expect(g.darts.every((d) => d.lane === 1)).toBe(true)
@@ -134,7 +137,7 @@ describe('double dart', () => {
 
   it('lets every dart in the volley hit', () => {
     const g = quietGame()
-    g.player.dartCount = 2
+    g.player.upgrades = ['double']
     g.enemies.push(toaster(90, 1, 4))
     run(g, 0.15)
     expect(g.enemies[0].hp).toBe(1)
@@ -142,7 +145,7 @@ describe('double dart', () => {
 
   it('passes spare darts on to the next enemy', () => {
     const g = quietGame()
-    g.player.dartCount = 3
+    g.player.upgrades = ['double', 'double']
     g.enemies.push(toaster(90, 1, 3, 1), toaster(91, 1, 3.4, 3))
     run(g, 0.15)
     expect(g.enemies.length).toBe(1)
@@ -194,18 +197,20 @@ describe('buddy', () => {
   })
 })
 
-describe('heart', () => {
-  it('restores one heart', () => {
+describe('health crate', () => {
+  it('restores health and goes on no list', () => {
     const g = quietGame()
-    g.player.hearts = 1
-    open(g, 'heart')
-    expect(g.player.hearts).toBe(2)
+    g.player.health = 40
+    open(g, 'health')
+    expect(g.player.health).toBe(40 + CONFIG.health.crate)
+    expect(g.player.upgrades).toEqual([])
   })
 
-  it('never goes above three', () => {
+  it('never goes above the most', () => {
     const g = quietGame()
-    open(g, 'heart')
-    expect(g.player.hearts).toBe(3)
+    g.player.health = CONFIG.health.max - 10
+    open(g, 'health')
+    expect(g.player.health).toBe(CONFIG.health.max)
   })
 })
 
@@ -240,7 +245,7 @@ describe('crates arriving', () => {
     expect(kinds.size).toBeGreaterThan(1)
   })
 
-  it('do not offer a heart when hearts are full', () => {
+  it('do not offer health when health is full', () => {
     const g = createGame(3)
     g.player.fireCooldown = 1e9
     g.player.safe = 1e9
@@ -249,7 +254,28 @@ describe('crates arriving', () => {
       step(g, { steer: 0 }, [])
       for (const c of g.crates) kinds.add(c.upgrade)
     }
-    expect(kinds.has('heart')).toBe(false)
+    expect(kinds.has('health')).toBe(false)
     expect(kinds.size).toBe(3)
+  })
+
+  it('offer health more often when health is low', () => {
+    const share = (health: number) => {
+      const g = createGame(9)
+      g.player.fireCooldown = 1e9
+      g.player.safe = 1e9
+      g.player.health = health
+      const known = new Map<number, UpgradeKind>()
+      for (let i = 0; i < 1200 / CONFIG.step; i++) {
+        g.player.safe = 1e9
+        step(g, { steer: 0 }, [])
+        for (const c of g.crates) known.set(c.id, c.upgrade)
+      }
+      const kinds = [...known.values()]
+      return kinds.filter((k) => k === 'health').length / kinds.length
+    }
+    const low = share(10)
+    const high = share(CONFIG.health.max - 10)
+    expect(high).toBeGreaterThan(0)
+    expect(low).toBeGreaterThan(high * 1.4)
   })
 })

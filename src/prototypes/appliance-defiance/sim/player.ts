@@ -1,5 +1,5 @@
 import { CONFIG } from '../config'
-import { grant } from './upgrades'
+import { dartCount, fireLevel, grant } from './upgrades'
 import type { Crate, Enemy, GameEvent, GameState, Player, Steer } from './types'
 
 /** The lane the buddy stands in: beside Sarge, on his right unless Sarge is at the right edge. */
@@ -9,7 +9,7 @@ export function buddyLane(player: Player): number {
 
 /** Seconds between Sarge's volleys at his current rapid-fire level. */
 export function fireInterval(player: Player): number {
-  return CONFIG.fireInterval * CONFIG.rapidFireFactor ** player.fireLevel
+  return CONFIG.fireInterval * CONFIG.rapidFireFactor ** fireLevel(player)
 }
 
 function startMove(state: GameState, steer: Steer): void {
@@ -50,7 +50,7 @@ function volley(state: GameState, lane: number, count: number): boolean {
 export function fire(state: GameState, events: GameEvent[]): void {
   const p = state.player
   if (p.fireCooldown <= 0) {
-    if (volley(state, p.lane, p.dartCount)) events.push({ type: 'dartFired', lane: p.lane, by: 'sarge' })
+    if (volley(state, p.lane, dartCount(p))) events.push({ type: 'dartFired', lane: p.lane, by: 'sarge' })
     p.fireCooldown += fireInterval(p)
   }
   p.fireCooldown -= CONFIG.step

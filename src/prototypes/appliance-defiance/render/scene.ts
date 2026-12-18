@@ -1,11 +1,11 @@
 import * as THREE from 'three'
 import { CONFIG } from '../config'
 import { buddyLane } from '../sim/game'
-import type { GameEvent, GameState } from '../sim/types'
+import type { GameEvent, GameState, UpgradeKind } from '../sim/types'
 import { buildSarge, buildToaster, SARGE_STRIDE_RATE, type Character } from './characters'
 import { createEffects } from './effects'
 import { footfalls, onTwos } from './timing'
-import { buildCrate, CRATE_COLOURS, disposeCrateLabels, type CrateView } from './crate'
+import { buildCrate, crateColour, disposeCrateLabels, type CrateView } from './crate'
 import { laneX, playerX } from './layout'
 import {
   addOutlines,
@@ -205,11 +205,15 @@ export function createRig(host: HTMLElement): Rig {
   }
 
   const debrisMaterials = COLOURS.debris.map(flatMaterial)
-  const crateDebris = {
-    rapid: [flatMaterial(CRATE_COLOURS.rapid), debrisMaterials[1]],
-    double: [flatMaterial(CRATE_COLOURS.double), debrisMaterials[1]],
-    buddy: [flatMaterial(CRATE_COLOURS.buddy), debrisMaterials[1]],
-    heart: [flatMaterial(CRATE_COLOURS.heart), debrisMaterials[1]],
+  /** Splinters for an opened crate, in its own colour. Made once per kind. */
+  const crateDebrisByKind = new Map<UpgradeKind, THREE.Material[]>()
+  const crateDebris = (kind: UpgradeKind) => {
+    let materials = crateDebrisByKind.get(kind)
+    if (!materials) {
+      materials = [flatMaterial(crateColour(kind)), debrisMaterials[1]]
+      crateDebrisByKind.set(kind, materials)
+    }
+    return materials
   }
   const debris: Debris[] = []
   const effects = createEffects(scene)
@@ -275,11 +279,13 @@ export function createRig(host: HTMLElement): Rig {
           if (event.by === 'sarge') kick = 1
           else buddyKick = 1
         } else if (event.type === 'crateOpened') {
-          if (!reduced) burst(laneX(event.lane), -event.z, crateDebris[event.upgrade])
+          if (!reduced) burst(laneX(event.lane), -event.z, crateDebris(event.upgrade))
         }
-        if (event.type === 'heartLost') {
+        if (event.type === 'damaged') {
           squash = 1
           if (!reduced) shake = 1
+        } else if (event.type === 'shieldPopped') {
+          squash = 0.6
         } else if (event.type === 'enemyDefeated') {
           // Fire and smoke, drawn by hand, in place of the toaster.
           effects.spawn('boom', laneX(event.lane), 1.2, -event.z + 0.4, reduced ? 0.6 : 1)

@@ -6,7 +6,7 @@ import type { GameEvent, GameState, Input } from './types'
 
 export { buddyLane, fireInterval } from './player'
 
-/** A fresh game: Sarge in the middle lane, full hearts, an empty road. */
+/** A fresh game: Sarge in the middle lane, full health, no upgrades, an empty road. */
 export function createGame(seed: number): GameState {
   const middle = Math.floor(CONFIG.lanes / 2)
   return {
@@ -23,10 +23,9 @@ export function createGame(seed: number): GameState {
       slide: 1,
       queued: 0,
       fireCooldown: 0,
-      hearts: CONFIG.hearts,
+      health: CONFIG.health.max,
+      upgrades: [],
       safe: 0,
-      fireLevel: 0,
-      dartCount: 1,
       buddyTime: 0,
       buddyCooldown: 0,
     },
@@ -44,7 +43,7 @@ export function createGame(seed: number): GameState {
 export function step(state: GameState, input: Input, events: GameEvent[]): void {
   if (state.over) return
   const p = state.player
-  // The safe period is counted down first, so a heart lost this step keeps its full length.
+  // The safe period is counted down first, so a hit taken this step keeps its full length.
   p.safe = Math.max(0, p.safe - CONFIG.step)
   steerPlayer(state, input.steer)
   fire(state, events)

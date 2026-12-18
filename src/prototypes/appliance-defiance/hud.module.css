@@ -1,0 +1,213 @@
+.hud {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  pointer-events: none;
+  font-weight: 800;
+  color: #fff;
+}
+
+.left {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.health {
+  display: flex;
+  align-items: center;
+  max-width: 260px;
+}
+
+.heart {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  font-size: 22px;
+  line-height: 1;
+  color: #fff;
+  background: #ff4d6d;
+  border: 3px solid #2c2a26;
+  border-radius: 50%;
+  box-shadow: 0 3px 0 #2c2a26;
+}
+
+.bar {
+  position: relative;
+  flex: 1 1 auto;
+  height: 20px;
+  margin-left: -8px;
+  overflow: hidden;
+  background: #5a4e44;
+  border: 3px solid #2c2a26;
+  border-left: none;
+  border-radius: 0 8px 8px 0;
+  box-shadow: 0 3px 0 #2c2a26;
+}
+
+/* The part just lost shows white, then drains away behind the fill. */
+.trail {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: #fff;
+  transition: width 420ms ease-in 260ms;
+}
+
+.trail[data-reduced='true'] {
+  transition: none;
+}
+
+.fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(#ff8aa0 0 35%, #ff4d6d 35% 100%);
+}
+
+.fill[data-low='true'] {
+  background: linear-gradient(#ffb07a 0 35%, #e2562d 35% 100%);
+}
+
+/* Ink ticks splitting the bar into chunky segments. */
+.segments {
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(to right, transparent calc(100% - 3px), #2c2a26 calc(100% - 3px));
+  background-repeat: repeat-x;
+}
+
+.upgrades {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 28px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.upgrade {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px 2px 2px;
+  color: #2c2a26;
+  background: #fff8e8;
+  border: 2px solid #2c2a26;
+  border-radius: 9999px;
+  font-size: 13px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The next upgrade a hit will take: a notch above it. */
+.upgrade[data-next='true']::after {
+  content: '';
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  translate: -50% 0;
+  border: 6px solid transparent;
+  border-top-color: #e2562d;
+  filter: drop-shadow(0 -2px 0 #2c2a26);
+}
+
+.upgrade[data-next='true'] {
+  border-color: #e2562d;
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  font-size: 14px;
+  color: #fff;
+  background: #8a7d6e;
+  border: 2px solid #2c2a26;
+  border-radius: 50%;
+}
+
+.upgrade[data-kind='rapid'] .icon {
+  background: #ff9f1c;
+  color: #2c2a26;
+}
+
+.upgrade[data-kind='double'] .icon {
+  background: #3b82f6;
+}
+
+.upgrade[data-kind='buddy'] .icon {
+  background: #5bb450;
+}
+
+.pips {
+  display: flex;
+  gap: 2px;
+}
+
+.pips span {
+  width: 6px;
+  height: 12px;
+  background: #d8cfc0;
+  border: 1.5px solid #2c2a26;
+  border-radius: 2px;
+}
+
+.pips span[data-on='true'] {
+  background: #2c2a26;
+}
+
+.upgrade[data-kind='rapid'] .pips span[data-on='true'] {
+  background: #ff9f1c;
+}
+
+.upgrade[data-kind='double'] .pips span[data-on='true'] {
+  background: #3b82f6;
+}
+
+.timer {
+  padding-left: 2px;
+}
+
+/* Read out, not shown. */
+.label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  flex: none;
+  text-shadow: 0 2px 0 rgba(30, 50, 40, 0.45);
+}
+
+.score {
+  font-size: 26px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.stage {
+  font-size: 13px;
+  letter-spacing: 0.08em;
+}

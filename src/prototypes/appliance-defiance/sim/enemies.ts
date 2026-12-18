@@ -1,5 +1,5 @@
 import { CONFIG } from '../config'
-import { loseHeart } from './damage'
+import { hurt } from './damage'
 import type { GameEvent, GameState } from './types'
 
 export function moveEnemies(state: GameState, events: GameEvent[]): void {
@@ -12,7 +12,7 @@ export function moveEnemies(state: GameState, events: GameEvent[]): void {
       continue
     }
     // Reached Sarge's line. It is gone either way; it only hurts outside the safe period.
-    loseHeart(state, events)
+    hurt(state, CONFIG.health.line, 'line', events)
   }
   state.enemies = kept
 }
