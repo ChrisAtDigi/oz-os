@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { CONFIG } from '../config'
 import { createGame, step } from './game'
+import { holeUnderCrate } from './holes'
 import type { GameEvent, GameState, Hole, Input } from './types'
 
 function quietGame(): GameState {
@@ -107,6 +108,41 @@ describe('holes', () => {
       }
     }
     expect(spawned).toBeGreaterThan(40)
+  })
+
+  it('a hole never spawns under a crate in its lane', () => {
+    const g = quietGame()
+    g.stageTime = CONFIG.stageLength * CONFIG.holes.stage1From
+    // Crates at the far end of lanes 0 and 1: the next hole must go in lane 2.
+    g.crates.push(
+      { id: 80, lane: 0, z: CONFIG.roadLength, hits: 99, upgrade: 'rapid', flash: 0 },
+      { id: 81, lane: 1, z: CONFIG.roadLength - 0.4, hits: 99, upgrade: 'rapid', flash: 0 }
+    )
+    g.holeTimer = 0
+    run(g, CONFIG.step)
+    expect(g.holes.map((h) => h.lane)).toEqual([2])
+  })
+
+  it('a seeded long run never hides a hole under a crate', () => {
+    for (const seed of [3, 9, 21]) {
+      const g = createGame(seed)
+      g.player.safe = 1e9
+      g.player.fireCooldown = 1e9
+      g.spawnTimer = 1e9
+      g.crateTimer = 0.5
+      let both = 0
+      for (let i = 0; i < Math.round(400 / CONFIG.step); i++) {
+        step(g, { steer: 0 }, [])
+        for (const h of g.holes) {
+          for (const c of g.crates) {
+            if (c.lane !== h.lane) continue
+            both++
+            expect(holeUnderCrate(h, c)).toBe(false)
+          }
+        }
+      }
+      expect(both).toBeGreaterThan(0)
+    }
   })
 
   it('no holes in the first half of stage 1', () => {

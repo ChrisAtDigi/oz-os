@@ -1,11 +1,24 @@
 import { CONFIG } from '../config'
 import { hurt } from './damage'
 import { random } from './stages'
-import type { GameEvent, GameState, Hole } from './types'
+import type { Crate, GameEvent, GameState, Hole } from './types'
 
 /** Whether `hole` covers the stretch of road from `z` to `z + length` in its lane. */
 function overlaps(hole: Hole, z: number, length: number): boolean {
   return hole.z < z + length && z < hole.z + hole.length
+}
+
+/** Metres a crate reaches up and down the road from its centre: half its drawn depth (1.15) and a little spare. */
+const CRATE_REACH = 0.7
+
+/** Whether `crate` sits over any of the stretch from `z` to `z + length` in `lane`. */
+function crateOver(crate: Pick<Crate, 'lane' | 'z'>, lane: number, z: number, length: number): boolean {
+  return crate.lane === lane && crate.z - CRATE_REACH < z + length && z < crate.z + CRATE_REACH
+}
+
+/** Whether `crate` covers any of `hole`. Both scroll at one speed, so one that does so once does so all the way down. */
+export function holeUnderCrate(hole: Hole, crate: Pick<Crate, 'lane' | 'z'>): boolean {
+  return crateOver(crate, hole.lane, hole.z, hole.length)
 }
 
 /**
@@ -36,8 +49,8 @@ function nextGap(state: GameState): number {
 }
 
 /**
- * A new hole at the far end, in a lane where it overlaps no other hole and does
- * not close the last open lane. Holes all scroll at one speed, so a layout that
+ * A new hole at the far end, in a lane where it overlaps no other hole or crate
+ * and does not close the last open lane. Holes all scroll at one speed, so a layout that
  * leaves a lane open at the far end leaves it open all the way down.
  */
 export function spawnHole(state: GameState): void {
@@ -50,6 +63,8 @@ export function spawnHole(state: GameState): void {
   const lanes: number[] = []
   for (let lane = 0; lane < CONFIG.lanes; lane++) {
     if (state.holes.some((h) => h.lane === lane && overlaps(h, z, length))) continue
+    // A crate scrolls with the hole, so one over it would hide it all the way down.
+    if (state.crates.some((c) => crateOver(c, lane, z, length))) continue
     const others = new Set(state.holes.filter((h) => h.lane !== lane && overlaps(h, z, length)).map((h) => h.lane))
     if (others.size + 1 >= CONFIG.lanes) continue
     lanes.push(lane)

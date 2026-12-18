@@ -7,7 +7,16 @@ import type { PrototypeProps } from '../manifest'
 import { loadBest, saveBest } from './best'
 import { CONFIG } from './config'
 import { Hud, StageBurst } from './Hud'
-import { dashFromKey, dashFromSteer, moveFromKey, moveFromSwipe, steerFromKey, steerFromPoint, SWIPE_MIN } from './input'
+import {
+  confirmReady,
+  dashFromKey,
+  dashFromSteer,
+  moveFromKey,
+  moveFromSwipe,
+  steerFromKey,
+  steerFromPoint,
+  SWIPE_MIN,
+} from './input'
 import { createRig, type Rig } from './render/scene'
 import { createGame, step } from './sim/game'
 import type { GameEvent, Steer, UpgradeKind } from './sim/types'
@@ -28,10 +37,11 @@ interface Touch {
   used: boolean
 }
 
-/** A lane move waiting for the game: which way, and whether it asks to dash. */
+/** A lane move waiting for the game: which way, whether it asks to dash, and whether that dash is a double tap's second press. */
 interface SteerPress {
   steer: Steer
   dash: Steer
+  double: boolean
 }
 
 /** Seconds on a steady clock, for spotting double taps. */
@@ -92,6 +102,8 @@ export function ApplianceDefiance(_props: PrototypeProps) {
   const [newBest, setNewBest] = useState(false)
   /** Whether this run's score has been saved. The loop can run once more before the over screen shows. */
   const saved = useRef(false)
+  /** When the run ended (clock seconds), so the over screen ignores a jump pressed as Sarge fell; null before then. */
+  const overAt = useRef<number | null>(null)
 
   const draw = () => {
     rig.current?.render(game.current, events.current, alpha.current, reduced)
@@ -140,7 +152,11 @@ export function ApplianceDefiance(_props: PrototypeProps) {
     alpha.current = stepper.current.advance(dt, () => {
       const move = moves.current.shift()
       const press = steers.current.shift()
-      step(g, { steer: press?.steer ?? 0, dash: press?.dash ?? 0, jump: move === 'jump', duck: move === 'duck' }, events.current)
+      step(
+        g,
+        { steer: press?.steer ?? 0, dash: press?.dash ?? 0, double: press?.double, jump: move === 'jump', duck: move === 'duck' },
+        events.current
+      )
     })
     draw()
     const p = g.player
@@ -162,6 +178,7 @@ export function ApplianceDefiance(_props: PrototypeProps) {
       // Saved once, as the run ends. Blocked storage just means it is not kept.
       if (!saved.current) {
         saved.current = true
+        overAt.current = clock()
         setBest(saveBest(g.score))
         setNewBest(g.score > best)
       }
@@ -180,6 +197,7 @@ export function ApplianceDefiance(_props: PrototypeProps) {
     setHud(FRESH_HUD)
     setNewBest(false)
     saved.current = false
+    overAt.current = null
     setScreen('playing')
     root.current?.focus()
   }
@@ -212,7 +230,8 @@ export function ApplianceDefiance(_props: PrototypeProps) {
           const dash = dashFromKey(event, lastKey.current, now)
           lastKey.current = dash ? null : { key: event.key, at: now }
           // Two moves are the most the game can use: one now, one remembered.
-          if (steers.current.length < 2) steers.current.push({ steer, dash })
+          // Shift dashes on from the lane he is heading for; a double tap turns its first press into the dash.
+          if (steers.current.length < 2) steers.current.push({ steer, dash, double: dash !== 0 && !event.shiftKey })
         }
         // Space jumps while playing; on the other screens it still presses Play or Resume.
         const move = moveFromKey(event)
@@ -220,7 +239,8 @@ export function ApplianceDefiance(_props: PrototypeProps) {
       }
     } else if (screen === 'paused') {
       if (confirm || pause) resume()
-    } else if (confirm) {
+    } else if (confirm && confirmReady(overAt.current, clock())) {
+      // Not in the first moments of the over screen: Space also jumps, and a late jump must not skip the score.
       start()
     }
   }
@@ -230,7 +250,8 @@ export function ApplianceDefiance(_props: PrototypeProps) {
     const now = clock()
     const dash = dashFromSteer(steer, lastTap.current, now)
     lastTap.current = dash ? null : { steer, at: now }
-    if (steers.current.length < 2) steers.current.push({ steer, dash })
+    // A double tap's dash turns the first tap's move into the roll, so it crosses one lane.
+    if (steers.current.length < 2) steers.current.push({ steer, dash, double: dash !== 0 })
   }
 
   /** A click steers at once. A finger waits to see whether it is a tap (steer) or a swipe (jump, duck, steer). */
@@ -358,7 +379,7 @@ export function ApplianceDefiance(_props: PrototypeProps) {
                 <p className={styles.best} data-new={newBest ? 'true' : 'false'}>
                   {newBest ? 'New best!' : `Best ${best}`}
                 </p>
-                <button className={styles.button} onClick={start}>
+                <button className={styles.button} onClick={() => confirmReady(overAt.current, clock()) && start()}>
                   Play again
                 </button>
               </div>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { effectFrame, footfalls, onTwos, strideClock } from './timing'
+import { blinkOn, effectFrame, footfalls, hurtLook, onTwos, strideClock } from './timing'
 
 describe('onTwos', () => {
   it('holds each pose for a whole drawing at the given rate', () => {
@@ -54,5 +54,44 @@ describe('footfalls', () => {
   it('counts nothing when time stands still or runs backwards', () => {
     expect(footfalls(1, 1, 13)).toBe(0)
     expect(footfalls(2, 1, 13)).toBe(0)
+  })
+})
+
+/** How many times `look` changes between 0 and 1 seconds, sampled every millisecond. */
+function changes<T>(look: (now: number) => T): number {
+  let count = 0
+  let last = JSON.stringify(look(0))
+  for (let ms = 1; ms <= 1000; ms++) {
+    const next = JSON.stringify(look(ms / 1000))
+    if (next !== last) count++
+    last = next
+  }
+  return count
+}
+
+describe('hurtLook', () => {
+  it('blinks Sarge while he is safe after a hit', () => {
+    expect(changes((now) => hurtLook(1, 0, false, now, false))).toBeGreaterThan(6)
+  })
+
+  it('shows him plainly through a dash, once the run is over, and when not safe', () => {
+    expect(hurtLook(0.3, 0.3, false, 0.15, false)).toEqual({ visible: true, tint: 0 })
+    expect(hurtLook(1, 0, true, 0.15, false)).toEqual({ visible: true, tint: 0 })
+    expect(hurtLook(0, 0, false, 0.15, true)).toEqual({ visible: true, tint: 0 })
+  })
+
+  it('under reduced motion holds a steady tint instead of blinking', () => {
+    const look = (now: number) => hurtLook(1, 0, false, now, true)
+    expect(changes(look)).toBe(0)
+    expect(look(0.15).visible).toBe(true)
+    expect(look(0.15).tint).toBeGreaterThan(0)
+  })
+})
+
+describe('blinkOn', () => {
+  it('flickers at its rate, and is held steady under reduced motion', () => {
+    expect(changes((now) => blinkOn(now, 8, false))).toBeGreaterThan(6)
+    expect(changes((now) => blinkOn(now, 8, true))).toBe(0)
+    expect(blinkOn(0.2, 8, true)).toBe(true)
   })
 })

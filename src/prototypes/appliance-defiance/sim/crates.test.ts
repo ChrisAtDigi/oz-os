@@ -215,6 +215,20 @@ describe('health crate', () => {
 })
 
 describe('crates arriving', () => {
+  it('never land on a hole in their lane', () => {
+    const g = quietGame()
+    g.holeTimer = 1e9
+    g.player.fireCooldown = 1e9
+    // Holes just arrived in lanes 0 and 2: the crate must go in lane 1.
+    g.holes.push(
+      { id: 90, lane: 0, z: CONFIG.roadLength - 0.3, length: CONFIG.holes.length, sprung: false },
+      { id: 91, lane: 2, z: CONFIG.roadLength - 1, length: CONFIG.holes.length, sprung: false }
+    )
+    g.crateTimer = 0
+    run(g, CONFIG.step)
+    expect(g.crates.map((c) => c.lane)).toEqual([1])
+  })
+
   it('appear at the far end, and no new enemy is ever hidden behind one', () => {
     const g = createGame(11)
     g.player.fireCooldown = 1e9

@@ -10,7 +10,7 @@ import type { Enemy, EnemyKind, GameEvent, GameState, ProjectileKind, ThemeId, U
 import { buildBlender, buildFridge, buildKettle, buildMicrowave, buildVacuum } from './appliances'
 import { buildSarge, buildToaster, SARGE_STRIDE_RATE, type Character } from './characters'
 import { bubbleTexture, createEffects, laneStripTexture, trailTexture } from './effects'
-import { footfalls, onTwos, strideClock } from './timing'
+import { blinkOn, footfalls, hurtLook, onTwos, strideClock } from './timing'
 import { buildCrate, crateColour, disposeCrateLabels, type CrateView } from './crate'
 import { laneX, playerX } from './layout'
 import {
@@ -699,8 +699,9 @@ export function createRig(host: HTMLElement): Rig {
       sargeHolder.position.x = x
       // Lean into a lane change.
       sarge.root.rotation.z = p.slide < 1 ? Math.sign(laneX(p.lane) - laneX(p.fromLane)) * -0.25 * (1 - p.slide) : 0
-      // He blinks while safe after a hit, but not through the short safety of a dash.
-      sarge.root.visible = p.safe <= p.dashTime || state.over || Math.floor(now * 10) % 2 === 0
+      // He blinks while safe after a hit (a steady pale tint under reduced motion), but not through a dash.
+      const hurtShow = hurtLook(p.safe, p.dashTime, state.over, now, reduced)
+      sarge.root.visible = hurtShow.visible
       const fps = CONFIG.style.animationFps
       // His stride keeps time with the road, so his feet match the ground as it speeds up.
       const pose = strideClock(travelled, state.scroll, CONFIG.scrollSpeed, now, fps)
@@ -732,7 +733,7 @@ export function createRig(host: HTMLElement): Rig {
       const height = Math.max(0, lift) / CONFIG.moves.jumpHeight
       sargeShadow.scale.setScalar(0.72 * (1 - 0.45 * height))
       ;(sargeShadow.material as THREE.MeshBasicMaterial).opacity = 0.2 * (1 - 0.5 * height)
-      sarge.animate(p.move === 'jump' ? airPose : pose, 0, squash, kick)
+      sarge.animate(p.move === 'jump' ? airPose : pose, hurtShow.tint, squash, kick)
       if (!reduced && !state.over && p.move !== 'jump') {
         // A puff of dust each time a foot comes down, and a sweep of it on a lane change.
         const steps = footfalls(lastPose, pose, SARGE_STRIDE_RATE)
@@ -755,14 +756,14 @@ export function createRig(host: HTMLElement): Rig {
         bubble.scale.set(wide, Math.max(0.75, stretch), wide)
       }
 
-      // The buddy keeps to the lane beside Sarge, and flickers when about to leave.
+      // The buddy keeps to the lane beside Sarge, and flickers when about to leave (steady under reduced motion).
       const hasBuddy = p.buddyTime > 0
       if (hasBuddy) {
         const target = laneX(buddyLane(p))
         buddyHolder.position.x = buddyHolder.visible
           ? buddyHolder.position.x + (target - buddyHolder.position.x) * Math.min(1, dt * 16)
           : target
-        buddy.root.visible = p.buddyTime > 2 || Math.floor(now * 8) % 2 === 0
+        buddy.root.visible = p.buddyTime > 2 || blinkOn(now, 8, reduced)
         // He runs beside Sarge, so he keeps the same pace, a little out of step.
         buddy.animate(pose + 0.25, 0, 0, buddyKick)
       }
@@ -990,7 +991,7 @@ export function createRig(host: HTMLElement): Rig {
           y = 0.3 + BOMB_HOP.height * Math.abs(Math.sin((z / BOMB_HOP.length) * Math.PI))
           view.rotation.x = -spin * 6
           const spark = view.getObjectByName('spark')
-          if (spark) spark.scale.setScalar(Math.floor(spin * 12) % 2 ? 1.5 : 0.8)
+          if (spark) spark.scale.setScalar(blinkOn(spin, 12, reduced) ? 0.8 : 1.5)
         } else if (dart.weapon === 'spread') {
           view.rotation.z = spin * 8 + dart.id
         } else if (dart.weapon === 'water') {

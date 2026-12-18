@@ -92,3 +92,14 @@ export function dashFromSteer(steer: Steer, last: { steer: Steer; at: number } |
   if (steer === 0 || !last || last.steer !== steer) return 0
   return now - last.at <= CONFIG.dash.doubleTap ? steer : 0
 }
+
+/**
+ * Seconds the game-over screen ignores Enter, Space and its button after it
+ * appears, so a jump pressed just as Sarge falls does not skip past the score.
+ */
+export const OVER_GUARD = 0.75
+
+/** Whether a confirm press counts: not until `OVER_GUARD` seconds after `shownAt` (same clock as `now`; null for no guard). */
+export function confirmReady(shownAt: number | null, now: number): boolean {
+  return shownAt === null || now - shownAt >= OVER_GUARD
+}

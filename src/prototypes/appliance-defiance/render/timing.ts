@@ -33,3 +33,31 @@ export function footfalls(from: number, to: number, rate: number): number {
   const beat = Math.PI / rate
   return Math.floor(to / beat) - Math.floor(from / beat)
 }
+
+/** How white Sarge is held while safe after a hit under reduced motion, in place of the blink. */
+export const HURT_TINT = 0.4
+
+/**
+ * Whether something that flickers `rate` times a second shows at `now`. Held
+ * on under reduced motion, so nothing flashes.
+ */
+export function blinkOn(now: number, rate: number, reduced: boolean): boolean {
+  return reduced || Math.floor(now * rate) % 2 === 0
+}
+
+/**
+ * How Sarge looks while safe after a hit: blinking ten times a second, or under
+ * reduced motion shown steadily with a pale `tint` (0 to 1, for the white hit
+ * flash). Not through the short safety of a dash, nor once the run is over.
+ */
+export function hurtLook(
+  safe: number,
+  dashTime: number,
+  over: boolean,
+  now: number,
+  reduced: boolean
+): { visible: boolean; tint: number } {
+  if (safe <= dashTime || over) return { visible: true, tint: 0 }
+  if (reduced) return { visible: true, tint: HURT_TINT }
+  return { visible: blinkOn(now, 10, false), tint: 0 }
+}

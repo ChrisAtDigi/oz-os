@@ -246,4 +246,46 @@ describe('abilities', () => {
     expect(g.player.lane).toBe(2)
     expect(g.player.slide).toBe(1)
   })
+
+  it('a double tap from the middle lane rolls one lane, turning the first tap into the dash', () => {
+    for (const gap of [CONFIG.step, CONFIG.slideTime + 0.05, CONFIG.dash.doubleTap]) {
+      const g = quietGame(['dash'])
+      g.player.fireCooldown = 1e9
+      step(g, { steer: 1 }, [])
+      for (let t = CONFIG.step; t < gap - 1e-9; t += CONFIG.step) step(g, { steer: 0 }, [])
+      const events: GameEvent[] = []
+      step(g, { steer: 1, dash: 1, double: true }, events)
+      run(g, 0.3)
+      expect(g.player.lane).toBe(2)
+      expect(events).toContainEqual({ type: 'dashed', lane: 2 })
+      expect(g.player.dashCooldown).toBeGreaterThan(CONFIG.dash.cooldown - 0.5)
+      expect(g.player.safe).toBeGreaterThan(0)
+    }
+  })
+
+  it('a double tap from an edge lane crosses one lane, not two', () => {
+    const g = quietGame(['dash'])
+    g.player.lane = g.player.fromLane = 0
+    step(g, { steer: 1 }, [])
+    step(g, { steer: 0 }, [])
+    const events: GameEvent[] = []
+    step(g, { steer: 1, dash: 1, double: true }, events)
+    run(g, 0.3)
+    expect(g.player.lane).toBe(1)
+    expect(events).toContainEqual({ type: 'dashed', lane: 1 })
+  })
+
+  it('a double tap whose first tap was remembered during a slide dashes that remembered lane', () => {
+    const g = quietGame(['dash'])
+    g.player.lane = g.player.fromLane = 0
+    step(g, { steer: 1 }, [])
+    // Another tap the same way while sliding is remembered, then the double tap's second press.
+    step(g, { steer: 1 }, [])
+    expect(g.player.queued).toBe(1)
+    const events: GameEvent[] = []
+    step(g, { steer: 1, dash: 1, double: true }, events)
+    run(g, 0.3)
+    expect(g.player.lane).toBe(2)
+    expect(events).toContainEqual({ type: 'dashed', lane: 2 })
+  })
 })

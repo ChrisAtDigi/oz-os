@@ -31,6 +31,7 @@ function startMove(state: GameState, steer: Steer): void {
   p.fromLane = p.lane
   p.lane = target
   p.slide = 0
+  p.moveAge = 0
 }
 
 export function steerPlayer(state: GameState, steer: Steer): void {
@@ -79,17 +80,23 @@ export function moveSarge(state: GameState, input: Input, events: GameEvent[]): 
  * The dash: Sarge rolls one lane in `dir` at once and is safe for its length.
  * Only with the dash held and recharged, and only onto the road. Returns
  * whether it happened; if not, the step's ordinary steer is used instead.
- * The recharge and the dash itself are counted down here too.
+ * The recharge and the dash itself are counted down here too. With `double`,
+ * the second press of a double tap, it turns the first press's move into the roll.
  */
-export function dash(state: GameState, dir: Steer, events: GameEvent[]): boolean {
+export function dash(state: GameState, dir: Steer, events: GameEvent[], double = false): boolean {
   const p = state.player
   p.dashCooldown = Math.max(0, p.dashCooldown - CONFIG.step)
   p.dashTime = Math.max(0, p.dashTime - CONFIG.step)
+  p.moveAge += CONFIG.step
   if (dir === 0 || p.dashCooldown > 0 || !hasAbility(p, 'dash')) return false
-  // From where he is heading, so a dash during a slide carries on past it.
-  const target = p.lane + dir
+  // A double tap's first press already moved him that way: the dash becomes that
+  // move, so the double tap crosses one lane. The taps were timed by the shell;
+  // the age only rules out an older move, with room for a burst of catch-up steps.
+  const converts = double && p.queued !== dir && p.lane - p.fromLane === dir && p.moveAge <= CONFIG.dash.doubleTap * 2
+  // Otherwise from where he is heading, so a Shift dash during a slide carries on past it.
+  const target = converts ? p.lane : p.lane + dir
   if (target < 0 || target >= CONFIG.lanes) return false
-  p.fromLane = p.lane
+  if (!converts) p.fromLane = p.lane
   p.lane = target
   p.slide = 1
   p.queued = 0

@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { CONFIG } from './config'
-import { dashFromKey, dashFromSteer, moveFromKey, moveFromSwipe, steerFromKey, steerFromPoint } from './input'
+import {
+  confirmReady,
+  dashFromKey,
+  dashFromSteer,
+  moveFromKey,
+  moveFromSwipe,
+  OVER_GUARD,
+  steerFromKey,
+  steerFromPoint,
+} from './input'
 
 describe('steerFromKey', () => {
   it('maps arrows and A/D to a lane move', () => {
@@ -100,5 +109,19 @@ describe('dashFromSteer (touch)', () => {
     expect(dashFromSteer(1, { steer: 1, at: 5 }, 5 + gap * 1.5)).toBe(0)
     expect(dashFromSteer(1, { steer: -1, at: 5 }, 5.05)).toBe(0)
     expect(dashFromSteer(1, null, 5)).toBe(0)
+  })
+})
+
+describe('confirmReady', () => {
+  it('ignores confirm presses for a moment after the game-over screen appears', () => {
+    expect(OVER_GUARD).toBe(0.75)
+    expect(confirmReady(10, 10)).toBe(false)
+    expect(confirmReady(10, 10 + OVER_GUARD - 0.01)).toBe(false)
+    expect(confirmReady(10, 10 + OVER_GUARD)).toBe(true)
+    expect(confirmReady(10, 12)).toBe(true)
+  })
+
+  it('takes presses at once when no guard is running', () => {
+    expect(confirmReady(null, 3)).toBe(true)
   })
 })

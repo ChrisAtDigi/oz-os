@@ -37,6 +37,7 @@ export function createGame(seed: number): GameState {
       moveTime: 0,
       dashCooldown: 0,
       dashTime: 0,
+      moveAge: Infinity,
     },
     enemies: [],
     crates: [],
@@ -61,7 +62,7 @@ export function step(state: GameState, input: Input, events: GameEvent[]): void 
   p.safe = Math.max(0, p.safe - CONFIG.step)
   rollRoad(state)
   // A dash, when one is asked for and can happen, takes the place of this step's steer.
-  if (!dash(state, input.dash ?? 0, events)) steerPlayer(state, input.steer)
+  if (!dash(state, input.dash ?? 0, events, input.double)) steerPlayer(state, input.steer)
   moveSarge(state, input, events)
   fire(state, events)
   moveDarts(state, events)

@@ -13,6 +13,12 @@ export interface Input {
    * the dash and it has recharged; otherwise `steer` is used as usual. Left out, no dash.
    */
   dash?: Steer
+  /**
+   * Whether the dash is the second press of a double tap. Its first press has
+   * already started a lane move that way, so the dash turns that move into the
+   * roll instead of adding another lane. Shift+direction leaves this out.
+   */
+  double?: boolean
 }
 
 /** Running along, in the air for a jump, or ducked low. Jumps and ducks are short timed moves. */
@@ -46,6 +52,8 @@ export interface Player {
   dashCooldown: number
   /** Seconds left of the current dash, for drawing it; 0 when not dashing. */
   dashTime: number
+  /** Seconds since the last lane move began, so a double tap's second press can find its first. */
+  moveAge: number
 }
 
 export type BoostKind = 'rapid' | 'double'

@@ -1,6 +1,7 @@
 import { nextRandom } from '../../../game/random'
 import { CONFIG } from '../config'
 import { newEnemy } from './enemies'
+import { holeUnderCrate } from './holes'
 import { canUse } from './upgrades'
 import type { EnemyKind, GameEvent, GameState, ThemeId } from './types'
 
@@ -190,15 +191,16 @@ function pickUpgrade(state: GameState): CrateKind {
 export function spawnCrate(state: GameState): void {
   state.crateTimer -= CONFIG.step
   if (state.crateTimer > 0) return
-  // Wait for a lane with nothing at the far end, so the crate does not land on an enemy.
-  const lanes = clearLanes(state.enemies)
+  // Wait for a lane with nothing at the far end, so the crate does not land on an enemy, nor on a hole it would hide.
+  const z = CONFIG.roadLength
+  const lanes = clearLanes(state.enemies).filter((lane) => !state.holes.some((h) => holeUnderCrate(h, { lane, z })))
   if (lanes.length === 0) return
   state.crateTimer += CONFIG.crateInterval
   const upgrade = pickUpgrade(state)
   state.crates.push({
     id: state.nextId++,
     lane: lanes[Math.floor(random(state) * lanes.length)],
-    z: CONFIG.roadLength,
+    z,
     hits: CONFIG.crateHits[upgrade],
     upgrade,
     flash: 0,
