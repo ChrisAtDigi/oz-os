@@ -1,0 +1,226 @@
+.root {
+  position: relative;
+  display: flex;
+  height: 100%;
+  overflow: hidden;
+  color: var(--color-text);
+}
+
+.sidebar {
+  width: 196px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 8px;
+  border-right: 1px solid var(--color-border);
+}
+
+.brand {
+  padding: 0 10px 12px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.navItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  text-align: left;
+  font-size: 12px;
+  color: var(--color-muted);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.navItem:hover {
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.navItem.active {
+  background: var(--color-accent-soft);
+  color: var(--color-text);
+}
+
+.navItem:focus-visible,
+.tuneButton:focus-visible,
+.textButton:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.navNumber {
+  width: 14px;
+  font-weight: 600;
+  color: var(--color-accent);
+}
+
+.navLabel {
+  flex: 1;
+}
+
+.navCount {
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.7;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.tuneButton {
+  padding: 8px 10px;
+  font-size: 12px;
+  text-align: left;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.main {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  padding: 18px 20px 28px;
+}
+
+.header {
+  margin-bottom: 16px;
+}
+
+.heading {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.blurb {
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.cell {
+  min-width: 0;
+}
+
+.empty {
+  padding: 60px 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--color-muted);
+}
+
+/* Focus view: the card expands and everything behind it steps back. */
+.backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  overflow: auto;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: saturate(0.4) blur(2px);
+}
+
+.focus {
+  width: min(760px, 100%);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-strong);
+}
+
+.tune {
+  margin-top: 10px;
+  padding: 12px 14px;
+  background: var(--color-panel-solid);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.tuneHead {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.tuneTitle {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.tuneHint,
+.tuneNone {
+  font-size: 11px;
+  color: var(--color-muted);
+}
+
+.slider {
+  display: grid;
+  grid-template-columns: 130px 1fr 70px;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0;
+  font-size: 12px;
+}
+
+.slider input {
+  width: 100%;
+  accent-color: var(--color-accent);
+}
+
+.sliderLabel {
+  color: var(--color-muted);
+}
+
+.sliderValue {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.tuneActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.textButton {
+  padding: 5px 10px;
+  font-size: 12px;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+/* Narrow windows: sidebar collapses to numbers only. */
+@container oz-window (max-width: 640px) {
+  .sidebar {
+    width: 48px;
+  }
+  .brand,
+  .navLabel,
+  .navCount,
+  .tuneButton {
+    display: none;
+  }
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}
