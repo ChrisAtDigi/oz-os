@@ -1,0 +1,199 @@
+import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
+import { PU, PU_KINDS } from './config'
+import type { Card } from './engine'
+import styles from './chomp.module.css'
+
+const CATS = ['Gear', 'Skills', 'Magic'] as const
+
+interface Props {
+  card: Card
+  /** Whether this window has focus, so the main button may take the keyboard. */
+  focused: boolean
+  onStart(): void
+  onProceed(): void
+  onResume(): void
+  onBuy(index: number): void
+}
+
+const legend = PU_KINDS.filter((k) => PU[k].w > 0)
+
+/** The menu, level-clear, shop, game-over and paused cards. */
+export function Cards({ card, focused, onStart, onProceed, onResume, onBuy }: Props) {
+  const go = useRef<HTMLButtonElement>(null)
+  const box = useRef<HTMLDivElement>(null)
+  const shownKind = useRef<Card['kind'] | null>(null)
+
+  // The main button takes the keyboard when a card opens, as the original did,
+  // and again if a shop purchase disabled the button that had it.
+  useEffect(() => {
+    if (!focused) return
+    const fresh = shownKind.current !== card.kind
+    shownKind.current = card.kind
+    const active = document.activeElement
+    const lost = !box.current?.contains(active) || (active instanceof HTMLButtonElement && active.disabled)
+    if (fresh || lost) go.current?.focus({ preventScroll: true })
+  }, [card, focused])
+
+  let body: ReactNode
+  let label: string
+  let action: () => void
+
+  switch (card.kind) {
+    case 'menu':
+      label = 'Enter the maze'
+      action = onStart
+      body = (
+        <>
+          <div className={styles.eyebrow}>Working prototype</div>
+          <h1>Chomp Run</h1>
+          <p>
+            Roll through the maze collecting coins. Find the green stairwell before the timer runs out and the corridors cave in. After every
+            second level, spend your coins at the Stairwell Shop.
+          </p>
+          <div className={styles.controls}>
+            <div>
+              <kbd>Swipe ← →</kbd>
+              <span>Turn at the next junction</span>
+            </div>
+            <div>
+              <kbd>Swipe ↓</kbd>
+              <span>Turn around</span>
+            </div>
+            <div>
+              <kbd>Tap</kbd>
+              <span>Go, if you're stopped at a wall</span>
+            </div>
+          </div>
+          <div className={styles.eyebrow}>Power-ups and gear</div>
+          <div className={styles.legend}>
+            {legend.map((k) => (
+              <div key={k} style={{ '--c': PU[k].color } as CSSProperties}>
+                <span />
+                <b>{PU[k].name}</b>
+                <em>{PU[k].desc}</em>
+              </div>
+            ))}
+          </div>
+        </>
+      )
+      break
+    case 'clear':
+      label = card.shopNext ? 'Visit the shop' : 'Take the stairs'
+      action = onProceed
+      body = (
+        <>
+          <div className={styles.eyebrow}>Stairwell found</div>
+          <h2>Level {card.level} cleared</h2>
+          <div className={styles.rows}>
+            <div>
+              <span>Coins collected</span>
+              <b>{card.coins}</b>
+            </div>
+            <div>
+              <span>Mobs munched</span>
+              <b>{card.kills}</b>
+            </div>
+            <div>
+              <span>Time bonus</span>
+              <b>+{card.bonus}</b>
+            </div>
+            <div>
+              <span>Coins to spend</span>
+              <b>{card.wallet}</b>
+            </div>
+          </div>
+          <p>
+            {card.shopNext
+              ? 'The Stairwell Shop is open on the landing below.'
+              : `Level ${card.level + 1} is bigger, with more mobs. The shop opens after level ${card.level + 1}.`}
+          </p>
+        </>
+      )
+      break
+    case 'shop':
+      label = `Descend to level ${card.level + 1}`
+      action = onProceed
+      body = (
+        <>
+          <div className={styles.eyebrow}>Between floors</div>
+          <h2>Stairwell Shop</h2>
+          <div className={styles.wallet}>
+            <span className={styles.coinIco} />
+            {card.wallet}
+          </div>
+          <div className={styles.shop}>
+            {CATS.map((c) => (
+              <div key={c}>
+                <h3>{c}</h3>
+                {card.rows
+                  .filter((r) => r.cat === c)
+                  .map((r) => (
+                    <div className={styles.item} key={r.index}>
+                      <b>{r.name}</b>
+                      <em>{r.desc}</em>
+                      {r.owned ? (
+                        <button type="button" data-owned="" disabled>
+                          {r.owned}
+                        </button>
+                      ) : (
+                        <button type="button" disabled={!r.affordable} onClick={() => onBuy(r.index)}>
+                          {r.price} coins
+                        </button>
+                      )}
+                    </div>
+                  ))}
+              </div>
+            ))}
+          </div>
+        </>
+      )
+      break
+    case 'over':
+      label = 'Play again'
+      action = onStart
+      body = (
+        <>
+          <div className={styles.eyebrow}>{card.why === 'buried' ? 'Out of time' : 'Out of lives'}</div>
+          <h2>{card.why === 'buried' ? 'The corridors caved in' : 'Caught by a mob'}</h2>
+          <div className={styles.big}>{card.earned}</div>
+          <div className={styles.rows}>
+            <div>
+              <span>Reached</span>
+              <b>Level {card.level}</b>
+            </div>
+            <div>
+              <span>Best run</span>
+              <b>
+                {card.best}
+                {card.isBest && card.earned > 0 ? ' · new' : ''}
+              </b>
+            </div>
+          </div>
+        </>
+      )
+      break
+    case 'paused':
+      label = 'Resume'
+      action = onResume
+      body = (
+        <>
+          <h2>Paused</h2>
+          <p>
+            Level {card.level} · {card.secs} seconds left
+          </p>
+        </>
+      )
+      break
+  }
+
+  return (
+    <div className={styles.overlay}>
+      <div ref={box} className={styles.card} role="dialog" aria-label={label}>
+        {body}
+        <button ref={go} className={styles.btn} type="button" onClick={action}>
+          {label}
+        </button>
+      </div>
+    </div>
+  )
+}

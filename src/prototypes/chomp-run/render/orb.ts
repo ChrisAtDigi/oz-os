@@ -1,0 +1,222 @@
+import * as THREE from 'three'
+import { TAU } from '../config'
+import { ADD, glowMat } from './assets'
+
+/*
+ * Light levels. three now lights physically (r155+) and manages colour, where
+ * the original ran on r128's legacy lights (1.7 and 2.1 with a soft linear
+ * fade). These use inverse-square falloff, tuned by eye so the warm glow
+ * covers the same few cells and the maze stays dark violet.
+ */
+export const LIGHT = {
+  orb: { intensity: 16, distance: 15 },
+  orbHat: { intensity: 24, distance: 22 },
+}
+
+/** What the orb needs to know each frame to dress itself. */
+export interface OrbLook {
+  moving: boolean
+  shield: boolean
+  chomp: boolean
+  turbo: boolean
+  magnet: boolean
+  /** Seconds of shell left; 0 for none. */
+  shell: number
+  cape: boolean
+  hat: boolean
+  charm: boolean
+  reduced: boolean
+}
+
+/** The player's orb, its lamp, and everything power-ups and gear add to it. */
+export function createOrb(orbTex: THREE.Texture) {
+  const pivot = new THREE.Group()
+  const orbMat = new THREE.MeshStandardMaterial({ map: orbTex, emissive: 0xffb400, emissiveIntensity: 0.45, roughness: 0.4 })
+  const orb = new THREE.Mesh(new THREE.SphereGeometry(0.55, 32, 20), orbMat)
+  pivot.add(orb)
+  const light = new THREE.PointLight(0xffc94a, LIGHT.orb.intensity, LIGHT.orb.distance, 2)
+  light.position.set(0, 1.3, 0)
+  pivot.add(light)
+
+  // shield: glowing barrier
+  const shield = new THREE.Group()
+  shield.add(new THREE.Mesh(new THREE.SphereGeometry(0.86, 28, 18), glowMat(0x8fb2ff, 0.16)))
+  shield.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.9, 1), glowMat(0xb8ccff, 0.5, { wireframe: true })))
+  shield.visible = false
+  pivot.add(shield)
+
+  // chomp: spikes that grow out of the rolling ball
+  const spikes = new THREE.Group()
+  const spikeG = new THREE.ConeGeometry(0.09, 0.38, 6)
+  spikeG.translate(0, 0.19, 0)
+  const spikeM = new THREE.MeshStandardMaterial({ color: 0xf2eeff, emissive: 0xff3d6e, emissiveIntensity: 0.55, metalness: 0.6, roughness: 0.3 })
+  const UP = new THREE.Vector3(0, 1, 0)
+  for (let i = 0; i < 18; i++) {
+    const y = 1 - (2 * (i + 0.5)) / 18
+    const r = Math.sqrt(1 - y * y)
+    const ph = i * 2.39996
+    const v = new THREE.Vector3(Math.cos(ph) * r, y, Math.sin(ph) * r)
+    const c = new THREE.Mesh(spikeG, spikeM)
+    c.position.copy(v).multiplyScalar(0.5)
+    c.quaternion.setFromUnitVectors(UP, v)
+    spikes.add(c)
+  }
+  spikes.scale.setScalar(0.001)
+  spikes.visible = false
+  orb.add(spikes)
+
+  // turbo: yellow speed streaks and crackling bolts trailing behind
+  const speed = new THREE.Group()
+  speed.visible = false
+  pivot.add(speed)
+  const streakM = glowMat(0xffe14d, 0.85)
+  const streakG = new THREE.BoxGeometry(0.035, 0.035, 1)
+  const resetStreak = (s: THREE.Object3D, z?: number) => {
+    s.position.set((Math.random() - 0.5) * 1.3, (Math.random() - 0.5) * 1.1, z !== undefined ? z : 0.3 + Math.random() * 2.6)
+    s.scale.z = 0.6 + Math.random() * 1.3
+  }
+  const streaks: THREE.Mesh[] = []
+  for (let i = 0; i < 16; i++) {
+    const s = new THREE.Mesh(streakG, streakM)
+    resetStreak(s)
+    speed.add(s)
+    streaks.push(s)
+  }
+  const boltM = new THREE.LineBasicMaterial({ color: 0xfff6a0, transparent: true, opacity: 0.95, blending: ADD, depthWrite: false })
+  const bolts = [0, 1, 2].map(() => {
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(8 * 3), 3))
+    const l = new THREE.Line(g, boltM)
+    speed.add(l)
+    return l
+  })
+  const zap = (l: THREE.Line) => {
+    const a = l.geometry.attributes.position as THREE.BufferAttribute
+    let x = (Math.random() - 0.5) * 0.9
+    let y = (Math.random() - 0.5) * 0.9
+    let z = 0.35
+    for (let i = 0; i < 8; i++) {
+      a.setXYZ(i, x, y, z)
+      x += (Math.random() - 0.5) * 0.5
+      y += (Math.random() - 0.5) * 0.5
+      z += 0.25 + Math.random() * 0.2
+    }
+    a.needsUpdate = true
+  }
+  let zapT = 0
+
+  // magnet: spinning ring
+  const magnet = new THREE.Mesh(new THREE.TorusGeometry(0.82, 0.025, 8, 40), glowMat(0xc77dff, 0.85))
+  magnet.visible = false
+  pivot.add(magnet)
+
+  // protective shell: big bubble
+  const shellFill = glowMat(0x7ff0ff, 0.1)
+  const shellWire = glowMat(0x7ff0ff, 0.45, { wireframe: true })
+  const shell = new THREE.Group()
+  shell.add(new THREE.Mesh(new THREE.SphereGeometry(1.7, 28, 18), shellFill))
+  shell.add(new THREE.Mesh(new THREE.IcosahedronGeometry(1.75, 1), shellWire))
+  shell.visible = false
+  pivot.add(shell)
+
+  // gear: cape
+  const capeG = new THREE.PlaneGeometry(0.8, 1.1, 4, 8)
+  capeG.translate(0, -0.55, 0)
+  const capeBase = (capeG.attributes.position.array as Float32Array).slice()
+  const cape = new THREE.Mesh(capeG, new THREE.MeshStandardMaterial({ color: 0xb3263a, emissive: 0x3a0610, side: THREE.DoubleSide, roughness: 0.8 }))
+  cape.position.set(0, 0.42, 0.3)
+  cape.visible = false
+  pivot.add(cape)
+
+  // gear: miner's hat with lamp
+  const hat = new THREE.Group()
+  const hatM = new THREE.MeshStandardMaterial({ color: 0xd9d2c3, roughness: 0.5 })
+  hat.add(new THREE.Mesh(new THREE.SphereGeometry(0.36, 20, 10, 0, TAU, 0, Math.PI / 2), hatM))
+  hat.add(new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.035, 24), hatM))
+  const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.1, 12), new THREE.MeshBasicMaterial({ color: 0xfff3c0 }))
+  lamp.rotation.x = Math.PI / 2
+  lamp.position.set(0, 0.18, -0.34)
+  hat.add(lamp)
+  hat.position.y = 0.44
+  hat.visible = false
+  pivot.add(hat)
+
+  // gear: coin charm orbiting the ball
+  const charm = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.2, 0.2, 0.05, 16).rotateX(Math.PI / 2),
+    new THREE.MeshStandardMaterial({ color: 0xffc83d, metalness: 0.6, roughness: 0.3, emissive: 0x7a4a00, emissiveIntensity: 0.9 }),
+  )
+  charm.visible = false
+  pivot.add(charm)
+
+  /** Animate the power-up and gear dressing for this frame. */
+  const update = (dt: number, look: OrbLook) => {
+    const time = performance.now() / 1000
+    shield.visible = look.shield
+    if (look.shield) {
+      shield.scale.setScalar(1 + Math.sin(time * 4) * 0.035)
+      shield.rotation.y = time * 0.6
+      shield.rotation.x = time * 0.3
+    }
+    const want = look.chomp ? 1 : 0
+    const cur = spikes.scale.x
+    const nx = cur + (want - cur) * Math.min(1, dt * 12)
+    spikes.scale.setScalar(Math.max(0.001, nx))
+    spikes.visible = nx > 0.02
+
+    const fast = look.turbo && look.moving
+    speed.visible = fast
+    if (fast) {
+      for (const s of streaks) {
+        s.position.z += dt * (look.reduced ? 3 : 10)
+        if (s.position.z > 3.2) resetStreak(s, 0.3)
+      }
+      zapT -= dt
+      if (zapT <= 0) {
+        zapT = look.reduced ? 0.3 : 0.06
+        bolts.forEach(zap)
+      }
+    }
+    orbMat.emissiveIntensity = fast ? 0.85 : 0.45
+
+    magnet.visible = look.magnet
+    if (look.magnet) {
+      magnet.rotation.set(Math.PI / 2 + Math.sin(time * 2) * 0.4, time * 2, 0)
+      magnet.scale.setScalar(1 + Math.sin(time * 6) * 0.06)
+    }
+
+    shell.visible = look.shell > 0
+    if (shell.visible) {
+      shell.rotation.y = -time * 0.8
+      const fade = Math.min(1, look.shell * 2)
+      shellWire.opacity = 0.45 * fade
+      shellFill.opacity = 0.1 * fade
+    }
+
+    cape.visible = look.cape
+    if (look.cape) {
+      const a = capeG.attributes.position as THREE.BufferAttribute
+      const b = capeBase
+      const amp = look.moving ? 0.09 : 0.03
+      const sp = look.moving ? 12 : 3
+      for (let i = 0; i < a.count; i++) {
+        const y = b[i * 3 + 1]
+        a.setZ(i, b[i * 3 + 2] + Math.sin(time * sp + y * 5 + b[i * 3] * 2) * amp * -y)
+      }
+      a.needsUpdate = true
+      const targetTilt = look.moving ? -(look.turbo ? 1.35 : 1.05) : -0.3
+      cape.rotation.x += (targetTilt - cape.rotation.x) * Math.min(1, dt * 5)
+    }
+    hat.visible = look.hat
+    charm.visible = look.charm
+    if (look.charm) {
+      charm.position.set(Math.cos(time * 2.2) * 0.95, 0.35 + Math.sin(time * 3) * 0.1, Math.sin(time * 2.2) * 0.95)
+      charm.rotation.y = time * 4
+    }
+    const l = look.hat ? LIGHT.orbHat : LIGHT.orb
+    light.distance = l.distance
+    light.intensity = l.intensity
+  }
+
+  return { pivot, orb, update }
+}

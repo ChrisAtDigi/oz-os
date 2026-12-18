@@ -1,0 +1,14 @@
+import type { PrototypeManifest } from '../manifest'
+
+const manifest: PrototypeManifest = {
+  id: 'chomp-run',
+  title: 'Chomp Run',
+  icon: '🪙',
+  category: 'Games',
+  description: 'Roll through a maze for coins and find the stairwell before it caves in',
+  defaultWidth: 420,
+  defaultHeight: 760,
+  load: () => import('./ChompRun').then((m) => ({ default: m.ChompRun })),
+}
+
+export default manifest
