@@ -202,6 +202,37 @@ Rules (spec 5.3 as amended in section 10): a shooter walks to its stop point; if
 
 ---
 
+### Task 5b: Jump, duck and holes (spec section 11)
+
+**Files:** Modify `sim/types.ts`, `sim/player.ts`, `sim/damage.ts`, `sim/projectiles.ts`, `sim/stages.ts`, `sim/game.ts`, `config.ts`, `input.ts`, `ApplianceDefiance.tsx`, `render/*`; create `sim/moves.test.ts`, `sim/holes.ts`, `sim/holes.test.ts`; extend `input.test.ts`, `sim/projectiles.test.ts`.
+
+**Interfaces (produces):**
+
+```ts
+export type Move = 'run' | 'jump' | 'duck'
+// Player gains: move: Move; moveTime: number   (seconds left in the current jump or duck; 0 when running)
+// Input gains: jump: boolean; duck: boolean     (one-shot presses, like steering)
+export interface Hole { id: number; lane: number; z: number; length: number; sprung: boolean }
+// GameState gains holes: Hole[]
+// DamageSource gains 'hole'
+// GameEvent gains: | { type: 'jumped' } | { type: 'landed' } | { type: 'ducked' } | { type: 'fellIn'; lane: number }
+export const PROJECTILE_HEIGHT: Record<ProjectileKind, 'high' | 'low' | 'lane'>   // popcorn high, ice low, spray lane
+export function moveHoles(state: GameState, events: GameEvent[]): void
+export function moveFromKey(e: { key: string; repeat: boolean; ctrlKey: boolean; metaKey: boolean; altKey: boolean }): 'jump' | 'duck' | null   // input.ts
+export function moveFromSwipe(dx: number, dy: number): 'jump' | 'duck' | null   // input.ts: vertical-dominant swipe of at least 30px; otherwise null
+```
+
+`config.ts`: `moves: { jump: 0.6, duck: 0.6, jumpHeight: 1.4 }`, `damage.hole: 20`, `holes: { length: 1.6, every: [5, 9], stage1From: 0.5 }` (`stage1From` = fraction of stage 1 before holes start).
+
+Rules (spec 11): a jump or duck starts only from `'run'`; a press during a move is ignored. Steering and firing work in every move. Holes scroll at `scrollSpeed` and spawn seeded, never overlapping another hole in the same lane and never leaving all three lanes covered at one z. When a hole spans Sarge's line in his lane and he is not jumping, he falls in once per hole (`sprung`), via `hurt(state, 'hole', events)` (the safe period applies as for any hit). A projectile reaching Sarge's line misses if it is `high` and he is ducking, or `low` and he is jumping. Kettle blasts and appliance contact ignore moves. If Space or the arrows already do something in `input.ts` or the shell, rule on it in the ledger (pause should stay reachable by its existing key).
+
+- [ ] **Step 1: Failing tests.** `moves.test.ts`: "a jump lasts moves.jump and then lands"; "a jump pressed mid-duck is ignored"; "Sarge can steer while airborne"; "touching an appliance hurts while jumping". `holes.test.ts`: "a hole hurts a grounded Sarge in its lane once"; "jumping clears a hole"; "a hole in another lane does nothing"; "holes never cover all three lanes at once" (seeded long run); "no holes in the first half of stage 1". `projectiles.test.ts`: "ducking avoids popcorn"; "jumping does not avoid popcorn". `input.test.ts`: Up, W and Space jump; Down and S duck; repeats and modified keys are ignored; a short or sideways swipe is not a move.
+- [ ] **Step 2–3:** Run — FAIL; implement.
+- [ ] **Step 4:** Render: Sarge's jump arc (`jumpHeight * 4t(1−t)`), stretch on take-off, squash and a `dust` effect on landing, the shadow shrinking while airborne; duck squashes him (about 0.55 height, helmet leading). All posed with `onTwos`. Holes per theme: garden molehill or puddle, street pothole, junkyard crater, showroom open trapdoor, factory conveyor gap, each a dark recess with an ink rim, built in code. A drawn "fall" effect when Sarge falls in. Title screen lists the new controls.
+- [ ] **Step 5:** `npm test`, `npm run build`; play-check jumping a hole, ducking popcorn, a fall. Commit `feat(appliance-defiance): jump, duck and holes`.
+
+---
+
 ### Task 6: Weapons and abilities (spec step 5)
 
 **Files:** Modify `sim/types.ts`, `sim/player.ts`, `sim/upgrades.ts`, `sim/game.ts`, `config.ts`, `input.ts`, `render/*`, `Hud.tsx`; create `sim/player.test.ts`.
@@ -235,7 +266,7 @@ Rules (spec 5.2): rapid fire scales every weapon's interval by `rapidFireFactor 
 
 Rules: the fridge shoots `ice` like the microwave shoots popcorn, with its door opening as the tell. The blender's tell paints a warning stripe down its lane all the way to Sarge's line; its shot is a `spray` that covers the whole lane from the blender to the line for `spray.life` seconds and hurts Sarge if he is in that lane at any moment of it. From stage 6 the five themes repeat and `lapScale` applies.
 
-- [ ] **Step 1: Failing tests:** "the fridge opens before it fires ice"; "the blender's spray covers the lane for its life"; "the spray misses a Sarge who left the lane during the tell"; "stage 6 uses the garden again with every kind and higher hp".
+- [ ] **Step 1: Failing tests:** "the fridge opens before it fires ice"; "jumping avoids ice, ducking does not"; "neither jumping nor ducking avoids the spray"; "the blender's spray covers the lane for its life"; "the spray misses a Sarge who left the lane during the tell"; "stage 6 uses the garden again with every kind and higher hp".
 - [ ] **Step 2–3:** Run — FAIL; implement.
 - [ ] **Step 4:** Render: `showroom` theme (pale tiled floor, display plinths with price-tag blocks, bright walls) and `factory` theme (conveyor-edge kerbs, yellow-and-black warning stripes, pipes, dark floor). `buildFridge` (tall, two doors, top door swings open for the tell, magnets as eyebrows) and `buildBlender` (jug on a motor base, blades that spin up, lid that rattles). Ice cube (faceted pale-blue block sliding). Spray (drawn smoothie splash effect along the lane) and the warning stripe on the road.
 - [ ] **Step 5:** `npm test`, `npm run build`; play a long run past stage 5 (temporarily short stages), confirm the loop. Commit `feat(appliance-defiance): fridge, blender, showroom, factory and the endless loop`.

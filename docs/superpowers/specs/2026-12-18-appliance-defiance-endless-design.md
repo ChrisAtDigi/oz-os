@@ -191,3 +191,11 @@ Difficulty rises without a ceiling: every run eventually ends, which suits a hig
 - Projectiles travel down the shooter's own lane; shooters sidestep into Sarge's lane before their tell; killing a shooter mid-tell cancels its shot (5.3).
 - A kettle reaching the line costs the usual 20, not 20 plus its blast (5.3).
 - Difficulty has no ceiling; target a good run reaching stage 4 or 5; balance is judged by playing (8).
+
+## 11. Jump, duck and holes (owner's addition, 18 December 2026, approved)
+
+- **Controls.** Jump: Up arrow, W or Space, or a swipe up. Duck: Down arrow or S, or a swipe down. Both are short timed moves of about 0.6s (not held), so touch works the same. Sarge keeps firing while jumping or ducking and can still change lane during either.
+- **Holes.** A hole sits in one lane and scrolls down with the road. Sarge falls in if he is in that lane on the ground when it reaches his line: a normal hit (20 health and the newest upgrade). Appliances ignore holes. Each stage dresses them its own way: garden molehills and puddles (only in the second half of stage 1), street potholes, junkyard craters, showroom trapdoors, factory conveyor gaps. Holes never block all three lanes at once.
+- **High and low fire.** Microwave popcorn flies high: ducking avoids it. Fridge ice slides low: jumping avoids it. Blender spray fills the lane: only leaving the lane avoids it. Kettle blasts cannot be jumped or ducked. Sarge can never jump over an appliance; touching one still hurts.
+- **Look.** Jump: stretch on take-off, the shadow shrinks under him, squash and a dust puff on landing. Duck: squashed flat, helmet first. Both posed on twos.
+- **Build order.** Comes right after step 4 (projectiles), so popcorn arrives with ducking; the fridge's ice in step 6 uses jumping.
