@@ -1,8 +1,8 @@
 # OZ Workbench Rebuild — Design
 
 Date: 18 December 2026
-Status: awaiting approval
-Companion document: `UI-motion-prototypes-spec.md` (project root). That file is the source of truth for what each of the 40 demo cards shows and for every value marked "shown" or "suggested". This document does not repeat it.
+Status: approved and built; updated 18 December 2026 with section 12 (what changed during the build, and the spec's new section 6)
+Companion document: `UI-motion-prototypes-spec.md` (project root). That file is the source of truth for what each of the demo cards shows (40 when this was written, 53 since the spec gained its section 6; see section 12 below) and for every value marked "shown" or "suggested". This document does not repeat it.
 
 ---
 
@@ -146,7 +146,7 @@ A single prototype, opened in a large window, laid out as:
 └────────────┴──────────────────────────────────────────────┘
 ```
 
-- Left: the five sections of the motion spec. Right: a scrolling grid of cards for the selected section.
+- Left: the sections of the motion spec (five originally, six since section 12). Right: a scrolling grid of cards for the selected section.
 - **Card frame** (one reusable component): Before pane and After pane side by side at identical size, a label strip beneath with the spec number, name and one-line principle, and a replay button that resets both panes to their starting state.
 - Cards that play on their own (stagger, toast, skeleton handoff, split-flap) start when scrolled into view and replay on the button. Cards driven by the user (toggle, slider, magnetic button) simply wait for input.
 - Each card is its own small folder under the Motion Lab, self-registering into the gallery the same way prototypes register into OZ, so cards can be added one at a time. A card's manifest carries its spec number(s), title, principle line, section(s), and its declared parameters and fixed Before constants (see 6.2).
@@ -241,3 +241,44 @@ The owner reviews after each step, and after each batch in steps 5 to 7.
 
 - Item 10 in two of the source lists was never shown in the reels (noted in the motion spec). It is not built.
 - The motion spec describes several effects in a sentence. Where the look is open to interpretation (liquid distortion, dither explosion, particle portrait), the first build is a best reading and the owner's review of that batch settles it.
+
+## 12. After the build
+
+This section records where the finished workbench differs from the design above. Sections 1 to 11 are left as approved.
+
+### 12.1 The spec's section 6: extra prototypes
+
+The motion spec gained a section 6 after the first 40 cards were built: thirteen ideas that did not come from the reels, so every value in them is a suggestion to test. They are built as a sixth Motion Lab section, "Extra prototypes", using the same card frame and the same rules as sections 2 to 4 (Before and After side by side, every tunable number declared in the card's manifest, a reduced-motion fallback).
+
+| # | Card | Folder under `motion-lab/cards/` | Before → After |
+|---|---|---|---|
+| 6.1 | Morphing button label | `morph-label` | Whole label swaps → only changed letters move |
+| 6.2 | Number roll counter | `number-roll` | Number snaps → digits roll |
+| 6.3 | Delete with undo | `delete-undo` | "Are you sure?" dialog → instant delete with an Undo toast |
+| 6.4 | Copy-to-clipboard morph | `copy-morph` | Separate "Copied" note → the icon becomes a tick |
+| 6.5 | Swipe-to-action rows | `swipe-actions` | No sign it will commit → icon snaps at the threshold |
+| 6.6 | Drag to reorder | `drag-reorder` | Jumps slot to slot → lifts, neighbours slide |
+| 6.7 | Bottom sheet with snap points | `bottom-sheet` | Nearest snap point → flick speed picks the snap point |
+| 6.8 | Shrinking header | `shrinking-header` | Title jumps at a threshold → title follows the scroll |
+| 6.9 | Page-to-page morph | `page-morph` | Hard page swap → thumbnail grows into the hero |
+| 6.10 | Gliding focus ring | `focus-glide` | Outline jumps → one ring glides |
+| 6.11 | Warm tooltips | `warm-tooltips` | Every tooltip waits → waits once, then instant |
+| 6.12 | Menu safe triangle | `safe-triangle` | Submenu switches on the way → diagonal path is safe |
+| 6.13 | Blur-up images | `blur-up` | Grey box then a hard swap → blurred preview sharpens |
+
+Choices made while building them:
+
+- Each demo treats its own pane as the viewport: the bottom sheet's snap points are fractions of the pane's height, and the shrinking header scrolls inside its own small scroller.
+- 6.8 uses a scroll listener, not `animation-timeline`, so it behaves the same in every browser.
+- 6.9 uses the real View Transitions API, with a plain crossfade where it is unsupported or reduced motion is on. Its morph paints above the whole document, so it can briefly draw over another OZ window that overlaps the lab.
+- 6.12's timeout restarts on every pointer move inside the triangle; it is not a hard cap from the moment of entering it.
+- 6.13 draws its picture on a canvas. No network request and no photograph is involved.
+- Where the spec gives no value (the 6.9 duration, slide distances, the 6.12 slack), the default is the builder's pick and is a slider like any other.
+
+### 12.2 Differences from sections 6 to 8
+
+- **Per-card sliders** (6.8) live in each card's focus view, not in the tuning panel. The tuning panel holds the global tokens, slow motion and the reduced-motion switch.
+- **Files** (6.1) was removed along with Dashboard.
+- **Spotlight reveal** (5.7): a click locks the beam in place and opens it wide; a second click, Enter or Escape releases it.
+- **Liquid heart** (2.10) drains when unliked, over its own tunable time. **Velocity tilt** (2.9) trails behind the direction of travel.
+- Pre-existing type errors in three data services were fixed so the build passes.
