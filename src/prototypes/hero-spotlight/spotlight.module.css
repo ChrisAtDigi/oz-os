@@ -1,0 +1,166 @@
+.root {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  cursor: crosshair;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.root:focus-visible {
+  outline: 2px solid #ffb84a;
+  outline-offset: -4px;
+}
+
+/* ---------- one scene, two treatments ---------- */
+
+.scene {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  align-items: center;
+  gap: var(--pad);
+  padding: 0 var(--pad);
+}
+
+.surface {
+  color: #f1e9d8;
+  background:
+    radial-gradient(60% 70% at 72% 55%, #2a211c 0%, transparent 70%),
+    #0c0b0b;
+}
+
+.blueprint {
+  color: #fff;
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.1) 1px, transparent 1px) 0 0 / 100% 32px,
+    linear-gradient(90deg, rgba(255, 255, 255, 0.1) 1px, transparent 1px) 0 0 / 32px 100%,
+    linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px) 0 0 / 100% 8px,
+    linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px) 0 0 / 8px 100%,
+    #1637c4;
+}
+
+.copy {
+  min-width: 0;
+}
+
+.eyebrow {
+  /* Fixed height and one line, so both treatments keep the headline level. */
+  height: 16px;
+  overflow: hidden;
+  line-height: 16px;
+  white-space: nowrap;
+  margin-bottom: calc(var(--fs) * 0.3);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+.blueprint .eyebrow {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  opacity: 0.85;
+}
+
+.headline {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: var(--fs);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.025em;
+}
+
+.surface .headline span {
+  font-style: italic;
+  color: #f07a4d;
+}
+
+/* Same words in outline, so the beam appears to X-ray the type as well. */
+.blueprint .headline {
+  color: transparent;
+  -webkit-text-stroke: 1.25px #fff;
+}
+
+.blueprint .headline span {
+  font-style: italic;
+  color: #fff;
+  -webkit-text-stroke: 0;
+}
+
+.body {
+  /* Fixed height so the two treatments cannot drift apart when one wraps. */
+  height: 3.2em;
+  max-width: 30em;
+  margin-top: calc(var(--fs) * 0.34);
+  font-size: 14px;
+  line-height: 1.6;
+  opacity: 0.7;
+}
+
+.blueprint .body {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.85;
+  opacity: 0.9;
+}
+
+.stand {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+}
+
+.product {
+  width: var(--prod);
+  height: auto;
+  overflow: visible;
+}
+
+.compact .scene {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  align-content: center;
+}
+
+/* ---------- the torch ---------- */
+
+.reveal {
+  --x: 50%;
+  --y: 50%;
+  --r: 120px;
+  position: absolute;
+  inset: 0;
+  -webkit-mask-image: radial-gradient(circle var(--r) at var(--x) var(--y), #000 var(--solid), transparent 100%);
+  mask-image: radial-gradient(circle var(--r) at var(--x) var(--y), #000 var(--solid), transparent 100%);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+
+.ring {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--ring);
+  height: var(--ring);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.12),
+    0 0 40px 6px rgba(120, 150, 255, 0.22);
+  pointer-events: none;
+}
+
+.hint {
+  position: absolute;
+  top: 16px;
+  right: 18px;
+  z-index: 3;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #fff;
+  opacity: 0.6;
+  pointer-events: none;
+  mix-blend-mode: difference;
+}

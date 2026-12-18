@@ -1,0 +1,55 @@
+.root {
+  --x: 72%;
+  --y: 50%;
+  position: relative;
+  width: 100%;
+  height: 150px;
+  overflow: hidden;
+  border-radius: 10px;
+  cursor: crosshair;
+}
+
+.layer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 22px;
+}
+
+.layer b {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 26px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.surface {
+  color: #f1e9d8;
+  background: #0c0b0b;
+}
+
+.blueprint {
+  color: #fff;
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.1) 1px, transparent 1px) 0 0 / 100% 16px,
+    linear-gradient(90deg, rgba(255, 255, 255, 0.1) 1px, transparent 1px) 0 0 / 16px 100%,
+    #1637c4;
+}
+
+.product {
+  flex: none;
+  width: 128px;
+  height: 96px;
+}
+
+.reveal {
+  position: absolute;
+  inset: 0;
+  -webkit-mask-image: radial-gradient(circle 54px at var(--x) var(--y), #000 76%, transparent 100%);
+  mask-image: radial-gradient(circle 54px at var(--x) var(--y), #000 76%, transparent 100%);
+}

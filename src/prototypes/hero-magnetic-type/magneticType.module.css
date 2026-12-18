@@ -1,0 +1,79 @@
+.root {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  color: #17150f;
+  background:
+    radial-gradient(90% 70% at 50% 0%, #fbf7ee 0%, transparent 70%),
+    #efe8d9;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.eyebrow {
+  margin-bottom: calc(var(--fs) * 0.2);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(23, 21, 15, 0.55);
+}
+
+.headline {
+  font-size: var(--fs);
+  font-weight: 800;
+  line-height: 0.92;
+  letter-spacing: -0.045em;
+  text-align: center;
+}
+
+.line {
+  display: block;
+  white-space: nowrap;
+}
+
+.word {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.word + .word {
+  margin-left: 0.24em;
+}
+
+.letter {
+  display: inline-block;
+  will-change: transform;
+}
+
+.stop {
+  color: #f0431c;
+}
+
+.note {
+  margin-top: calc(var(--fs) * 0.28);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 15px;
+  font-style: italic;
+  color: rgba(23, 21, 15, 0.6);
+}
+
+/* Shows how far the cursor's push reaches. */
+.ring {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border: 1px dashed rgba(23, 21, 15, 0.22);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-base) var(--ease-out);
+}
+
+.reduced .ring {
+  display: none;
+}

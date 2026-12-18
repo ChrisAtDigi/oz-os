@@ -1,0 +1,103 @@
+.root {
+  position: relative;
+  width: 100%;
+  height: 150px;
+  overflow: hidden;
+  border-radius: 10px;
+}
+
+.side {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 22px;
+}
+
+.side b {
+  position: relative;
+  z-index: 1;
+  font-size: 30px;
+  line-height: 1;
+}
+
+.light {
+  color: #1c1a14;
+  background: #f1eadb;
+}
+
+.light b {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+}
+
+.light em {
+  color: #b8482a;
+}
+
+.dark {
+  color: #f5f3ff;
+  background: #07070c;
+  clip-path: inset(0 0 0 50%);
+}
+
+.dark b {
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+
+.dark em {
+  font-style: normal;
+  color: #ff4d8d;
+}
+
+.arch {
+  position: absolute;
+  right: 26px;
+  bottom: 18px;
+  width: 70px;
+  height: 100px;
+  background: linear-gradient(#e7b79a, #c9603d);
+  border-radius: 999px 999px 4px 4px;
+}
+
+.orb {
+  position: absolute;
+  right: 18px;
+  top: 50%;
+  width: 104px;
+  height: 104px;
+  margin-top: -52px;
+  background: radial-gradient(circle at 32% 26%, #ffe2b0 0%, #ff9a5c 20%, #ff3d81 44%, #7a35ff 70%, #1a0f48 100%);
+  border-radius: 50%;
+  box-shadow: 0 0 40px rgba(255, 61, 129, 0.35);
+}
+
+.line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(50% - 1px);
+  width: 2px;
+  background: #fff;
+  mix-blend-mode: difference;
+}
+
+.handle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: -14px 0 0 -14px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: #15140f;
+  background: #fff;
+  border-radius: 50%;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}

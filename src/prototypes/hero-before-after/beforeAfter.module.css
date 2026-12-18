@@ -1,0 +1,303 @@
+.root {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  cursor: ew-resize;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* ---------- the two designs ---------- */
+
+.layer {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+  align-items: center;
+  gap: var(--pad);
+  padding: 0 var(--pad);
+}
+
+.light {
+  color: #1c1a14;
+  background:
+    radial-gradient(120% 90% at 85% 10%, #fbf6ea 0%, transparent 60%),
+    #f1eadb;
+}
+
+.dark {
+  color: #f5f3ff;
+  background:
+    radial-gradient(80% 90% at 78% 50%, #1b1340 0%, transparent 65%),
+    #07070c;
+  /* Everything left of the divider is cut away, showing the light design. */
+  clip-path: inset(0 0 0 calc(var(--pos) * 100%));
+}
+
+.root:not(.dragging):not(.reduced) .dark {
+  transition: clip-path var(--dur-fast) var(--ease-out);
+}
+
+.copy {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+}
+
+.eyebrow {
+  margin-bottom: calc(var(--fs) * 0.32);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+.headline {
+  font-size: var(--fs);
+  line-height: 1;
+  text-wrap: balance;
+}
+
+.light .headline {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 400;
+  letter-spacing: -0.025em;
+}
+
+.light .headline em {
+  font-style: italic;
+  color: #b8482a;
+}
+
+.dark .headline {
+  font-weight: 800;
+  letter-spacing: -0.045em;
+}
+
+.dark .headline em {
+  font-style: normal;
+  background: linear-gradient(100deg, #ffb46b, #ff4d8d 55%, #8a5bff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.body {
+  max-width: 34em;
+  margin-top: calc(var(--fs) * 0.36);
+  font-size: 14px;
+  line-height: 1.6;
+  opacity: 0.7;
+}
+
+.light .body {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 15px;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin-top: calc(var(--fs) * 0.4);
+  font-size: 13px;
+}
+
+.light .primary {
+  padding-bottom: 3px;
+  border-bottom: 1px solid currentColor;
+}
+
+.light .primary::after {
+  content: ' →';
+}
+
+.light .secondary {
+  opacity: 0.55;
+}
+
+.dark .primary {
+  padding: 10px 18px;
+  font-weight: 600;
+  color: #0b0714;
+  background: linear-gradient(100deg, #ffb46b, #ff4d8d);
+  border-radius: 999px;
+}
+
+.dark .secondary {
+  padding: 9px 16px;
+  border: 1px solid rgba(245, 243, 255, 0.22);
+  border-radius: 999px;
+}
+
+.tag {
+  position: absolute;
+  top: 18px;
+  z-index: 2;
+  padding: 4px 10px;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  opacity: 0.55;
+}
+
+.tagLeft {
+  left: var(--pad);
+}
+
+.tagRight {
+  right: var(--pad);
+}
+
+.meta {
+  position: absolute;
+  right: var(--pad);
+  bottom: 14px;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.5;
+}
+
+.art {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+}
+
+/* Light artwork: an arch with a low sun. */
+.arch {
+  position: relative;
+  width: calc(var(--art) * 0.74);
+  height: var(--art);
+  overflow: hidden;
+  background: linear-gradient(#e7b79a, #c9603d 70%);
+  border-radius: 999px 999px 6px 6px;
+  box-shadow: 0 30px 60px -30px rgba(120, 50, 20, 0.45);
+}
+
+.sun {
+  position: absolute;
+  left: 50%;
+  bottom: 30%;
+  width: 46%;
+  aspect-ratio: 1;
+  background: #f6e7c8;
+  border-radius: 50%;
+  transform: translateX(-50%);
+}
+
+.horizon {
+  position: absolute;
+  inset: auto 0 0;
+  height: 36%;
+  background: linear-gradient(#8c3a22, #6d2a18);
+}
+
+/* Dark artwork: the orb. */
+.orbWrap {
+  position: relative;
+  width: var(--art);
+  aspect-ratio: 1;
+}
+
+.orbGlow {
+  position: absolute;
+  inset: -22%;
+  background: radial-gradient(circle, rgba(255, 77, 141, 0.42) 0%, rgba(122, 53, 255, 0.24) 40%, transparent 68%);
+  border-radius: 50%;
+}
+
+.orb {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 32% 26%, #ffe2b0 0%, #ff9a5c 20%, #ff3d81 44%, #7a35ff 70%, #1a0f48 100%);
+  border-radius: 50%;
+  box-shadow:
+    inset calc(var(--art) * -0.08) calc(var(--art) * -0.1) calc(var(--art) * 0.22) rgba(8, 0, 40, 0.65),
+    0 0 calc(var(--art) * 0.3) rgba(255, 61, 129, 0.28);
+}
+
+.orbRing {
+  position: absolute;
+  inset: -9%;
+  border: 1px solid rgba(245, 243, 255, 0.16);
+  border-radius: 50%;
+  transform: rotate(-18deg) scaleY(0.34);
+}
+
+/* Narrow windows: artwork sits behind the copy. */
+.compact .layer {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.compact .art {
+  position: absolute;
+  right: calc(var(--pad) * -1);
+  bottom: 8%;
+  opacity: 0.4;
+}
+
+/* ---------- divider ---------- */
+
+.divider {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 4;
+  width: 0;
+  transform: translateX(calc(var(--pos) * var(--w)));
+}
+
+.root:not(.dragging):not(.reduced) .divider {
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -1px;
+  width: 2px;
+  background: #fff;
+  /* Reads dark on the paper side and white on the dark side. */
+  mix-blend-mode: difference;
+}
+
+.handle {
+  position: absolute;
+  top: 50%;
+  left: -22px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-top: -22px;
+  color: #15140f;
+  background: #fff;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.12),
+    0 8px 24px rgba(0, 0, 0, 0.35);
+  cursor: ew-resize;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.dragging .handle {
+  transform: scale(0.92);
+}
+
+.reduced .handle {
+  transition: none;
+  transform: none;
+}
+
+.handle:focus-visible {
+  outline: 3px solid #ff5a36;
+  outline-offset: 3px;
+}
