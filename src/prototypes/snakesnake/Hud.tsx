@@ -1,3 +1,4 @@
+import { useReducedMotion } from '../../motion'
 import { holdFocus } from './input'
 import styles from './snakesnake.module.css'
 
@@ -83,6 +84,36 @@ export function Hud({ score, level, wild, onPause }: HudProps) {
           L{level}
         </span>
       </span>
+    </div>
+  )
+}
+
+/** Points of the comic burst behind the cave word: a ring of uneven spikes, the same every time. */
+function burstPoints(spikes: number): string {
+  const points: string[] = []
+  let seed = 11
+  for (let i = 0; i < spikes * 2; i++) {
+    seed = (seed * 16807) % 2147483647
+    const jitter = seed / 2147483647
+    const r = i % 2 === 0 ? 46 + jitter * 4 : 31 + jitter * 4
+    const angle = (i / (spikes * 2)) * Math.PI * 2 + (jitter - 0.5) * 0.12
+    points.push(`${(50 + Math.cos(angle) * r * 1.5).toFixed(1)},${(50 + Math.sin(angle) * r).toFixed(1)}`)
+  }
+  return points.join(' ')
+}
+
+const BURST = burstPoints(14)
+
+/** "CAVE n": a comic burst in the middle of the screen as the snake arrives in a deeper cave. */
+export function CaveBurst({ cave }: { cave: number }) {
+  const reduced = useReducedMotion()
+  return (
+    <div className={styles.burst} data-reduced={reduced ? 'true' : 'false'} role="status">
+      <svg className={styles.burstShape} viewBox="-25 0 150 100" aria-hidden="true">
+        <polygon points={BURST} className={styles.burstInk} transform="translate(2 4)" />
+        <polygon points={BURST} className={styles.burstFill} />
+      </svg>
+      <span className={styles.burstWord}>CAVE {cave}</span>
     </div>
   )
 }

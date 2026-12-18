@@ -88,7 +88,14 @@ export function createGame(config: ModeConfig, seed: number): GameState {
 export function queueTurn(state: GameState, dir: Dir): void {
   if (state.over || state.queue.length >= QUEUE_MAX) return
   const last = state.queue.length > 0 ? state.queue[state.queue.length - 1] : state.dir
-  if (dir === last || dir === OPPOSITE[last]) return
+  if (dir === OPPOSITE[last]) return
+  if (dir === last) {
+    // Stopped in Wild (arriving in a new cave), straight on sets the snake off if the way is open.
+    const head = state.snake[0]
+    const ahead = { x: head.x + STEP[dir].x, y: head.y + STEP[dir].y }
+    const waiting = state.wild?.stopped === true && state.queue.length === 0
+    if (!waiting || blocked(state.config, ahead)) return
+  }
   state.queue.push(dir)
 }
 
@@ -133,6 +140,12 @@ export function tick(state: GameState, events: GameEvent[]): void {
   const { config } = state
   const wild = state.wild
   const head = state.snake[0]
+
+  // In the crack: held there, turns and all, until the squeeze takes it down (`descend`).
+  if (wild?.squeezing) {
+    state.queue.length = 0
+    return
+  }
 
   const turn = state.queue.shift()
   if (wild?.stopped) {
@@ -211,6 +224,12 @@ export function tick(state: GameState, events: GameEvent[]): void {
   if (wild) {
     if (bugAt >= 0) eatBug(state, bugAt, events)
     markSeen(state)
+    // Into the open crack: the squeeze begins. A sealed crack is just floor.
+    if (wild.crack.open && same(wild.crack.cell, next)) {
+      wild.squeezing = true
+      state.queue.length = 0
+      events.push({ type: 'squeezing', cell: { ...next } })
+    }
     return
   }
 

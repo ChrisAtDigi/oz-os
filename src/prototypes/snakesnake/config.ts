@@ -49,6 +49,8 @@ export const CONFIG = {
     puddles: (cave: number) => (cave >= 3 ? 3 + cave : 0),
     crystals: (cave: number) => (cave >= 5 ? 2 + Math.floor(cave / 2) : 0),
     crystalLight: 2.5,
+    /** The squeeze down the crack, in seconds: the snake goes in and the screen fades; then the fade back in the new cave. */
+    squeeze: { time: 0.9, timeReduced: 0.6, fadeOut: 0.4 },
   },
   /** Most ticks run in one frame after a stall; the rest are dropped. */
   maxStepsPerFrame: 3,

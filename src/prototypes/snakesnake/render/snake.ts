@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { addOutlines, flatMaterial } from '../../appliance-defiance/render/parts'
 import { onTwos } from '../../appliance-defiance/render/timing'
+import { squeezePull } from './pointer'
 import type { Cell, Dir, GameState } from '../sim/types'
 
 /**
@@ -60,8 +61,10 @@ export interface SnakeModel {
   /**
    * Pose the snake. `gulpAge` is seconds since it last ate (Infinity if not lately);
    * `alpha` is how far into the next tick we are (0 to 1), for gliding.
+   * `squeeze` (Wild): the crack the snake is going down, `k` of the way (0 to 1);
+   * the segments are pulled into it head first, stretching thin.
    */
-  update(state: GameState, now: number, reduced: boolean, gulpAge: number, alpha?: number): void
+  update(state: GameState, now: number, reduced: boolean, gulpAge: number, alpha?: number, squeeze?: { x: number; y: number; k: number }): void
   /** Where the head is drawn now, in cells (between cells while it glides). */
   head: { x: number; y: number }
   dispose(): void
@@ -177,6 +180,8 @@ export function createSnake(look: SnakeLook = CLASSIC_LOOK): SnakeModel {
   let curY = new Float32Array(0)
   let posX = new Float32Array(0)
   let posY = new Float32Array(0)
+  /** How thin each segment is drawn (1 = full), for the squeeze. */
+  let thin = new Float32Array(0)
   let prevN = 0
   let curN = 0
   let seenState: GameState | null = null
@@ -243,6 +248,7 @@ export function createSnake(look: SnakeLook = CLASSIC_LOOK): SnakeModel {
       curY = new Float32Array(capacity)
       posX = new Float32Array(capacity)
       posY = new Float32Array(capacity)
+      thin = new Float32Array(capacity).fill(1)
       seenState = null
       body = new THREE.InstancedMesh(segmentGeometry, bodyMaterial, capacity)
       hull = new THREE.InstancedMesh(hullGeometry, hullMaterial, capacity)
@@ -264,7 +270,7 @@ export function createSnake(look: SnakeLook = CLASSIC_LOOK): SnakeModel {
 
     head: drawnHead,
 
-    update(state, now, reduced, gulpAge, alpha = 1) {
+    update(state, now, reduced, gulpAge, alpha = 1, squeeze) {
       if (!body || !hull || !links) return
       const cells = state.snake
       const n = Math.min(cells.length, posX.length)
@@ -286,6 +292,15 @@ export function createSnake(look: SnakeLook = CLASSIC_LOOK): SnakeModel {
           posY[i] = cells[i].y
         }
       }
+      // The squeeze: each segment slides into the crack, head first, narrowing as it goes.
+      for (let i = 0; i < n; i++) {
+        const t = squeeze ? squeezePull(i, n, squeeze.k) : 0
+        if (squeeze) {
+          posX[i] += (squeeze.x - posX[i]) * t
+          posY[i] += (squeeze.y - posY[i]) * t
+        }
+        thin[i] = 1 - 0.85 * t
+      }
       const ox = (boardW - 1) / 2
       const oy = (boardH - 1) / 2
 
@@ -294,7 +309,7 @@ export function createSnake(look: SnakeLook = CLASSIC_LOOK): SnakeModel {
       for (let i = 1; i < n; i++) {
         const s = segmentScale(i, n)
         spot.set(posX[i] - ox, 0, posY[i] - oy)
-        matrix.compose(spot, quat, scale.set(s, s, s))
+        matrix.compose(spot, quat, scale.set(s * thin[i], s * (0.4 + 0.6 * thin[i]), s * thin[i]))
         body.setMatrixAt(i - 1, matrix)
       }
       body.instanceMatrix.needsUpdate = true
@@ -302,7 +317,7 @@ export function createSnake(look: SnakeLook = CLASSIC_LOOK): SnakeModel {
       // A short link between each pair of neighbouring cells, so the blocks read as one snake.
       links.count = Math.max(0, n - 1)
       for (let i = 1; i < n; i++) {
-        const s = segmentScale(i, n)
+        const s = segmentScale(i, n) * thin[i]
         spot.set((posX[i - 1] + posX[i]) / 2 - ox, 0, (posY[i - 1] + posY[i]) / 2 - oy)
         matrix.compose(spot, quat, scale.set(s, s, s))
         links.setMatrixAt(i - 1, matrix)
@@ -321,7 +336,7 @@ export function createSnake(look: SnakeLook = CLASSIC_LOOK): SnakeModel {
         const w = state.wild
         const headSize = GLOW.headBase + GLOW.headPerCell * (w ? w.glow : 3)
         for (let i = 0; i < n; i++) {
-          const size = i === 0 ? headSize : GLOW.bodySize * segmentScale(i, n)
+          const size = (i === 0 ? headSize : GLOW.bodySize * segmentScale(i, n)) * thin[i]
           spot.set(posX[i] - ox, 0.04, posY[i] - oy)
           matrix.compose(spot, quat, scale.set(size, 1, size))
           glows.setMatrixAt(i, matrix)
@@ -335,7 +350,8 @@ export function createSnake(look: SnakeLook = CLASSIC_LOOK): SnakeModel {
       const dead = state.over === 'wall' || state.over === 'self' || state.over === 'hearts'
       // A gulp swells the head for a moment, in two drawings.
       const swell = gulpAge < GULP ? (gulpAge < GULP / 2 ? 1.18 : 1.08) : 1
-      head.scale.set(swell, swell * (reduced ? 1 : 1.05), swell)
+      const hk = n > 0 ? thin[0] : 1
+      head.scale.set(swell * hk, swell * (reduced ? 1 : 1.05) * (0.4 + 0.6 * hk), swell * hk)
 
       const blinking = !dead && t % BLINK.every < BLINK.length
       for (let i = 0; i < 2; i++) {

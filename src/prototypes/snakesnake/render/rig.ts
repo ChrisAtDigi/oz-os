@@ -1,4 +1,6 @@
 import * as THREE from 'three'
+import { onTwos } from '../../appliance-defiance/render/timing'
+import { CONFIG } from '../config'
 import { litCells } from '../sim/light'
 import type { GameEvent, GameState } from '../sim/types'
 import { createBoard, FRAME } from './board'
@@ -8,6 +10,7 @@ import { createEffects } from './effects'
 import { cameraFit, followFit } from './fit'
 import { createFood } from './food'
 import { easeToward, shadeCells } from './light'
+import { edgePointer } from './pointer'
 import { drawingKey, shouldDraw, type Drawn } from './redraw'
 import { createSnake } from './snake'
 
@@ -59,6 +62,58 @@ const WILD_LIGHTS = { sky: 0xffe2b0, ground: 0x2a2250, hemi: 1.1, sun: 0xffd9a0,
 const MAX_DT = 0.1
 /** Below these, the light's easing (0 to 1 per cell) and the camera or glide (cells) count as settled. */
 const SETTLED = { light: 0.004, cells: 0.002 }
+/** How far the camera dips towards the head as the snake goes down the crack (share of the way). */
+const DIP = 0.5
+/** The edge arrow to an open crack off screen: its size in CSS pixels, and its nudge (pixels, nudges a second). */
+const ARROW = { size: 44, nudge: 3, rate: 1.5 }
+
+/** A chunky hand-drawn arrow pointing right, gold with an ink edge, on a small canvas of its own. */
+function arrowCanvas(): HTMLCanvasElement {
+  const px = ARROW.size * 2
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = px
+  const ctx = canvas.getContext('2d')
+  if (ctx) {
+    const u = px / 88
+    // Slightly uneven, as if drawn by hand.
+    const points = [
+      [12, 37],
+      [47, 35],
+      [45, 20],
+      [78, 45],
+      [44, 68],
+      [47, 54],
+      [13, 53],
+    ]
+    ctx.beginPath()
+    points.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x * u, y * u) : ctx.lineTo(x * u, y * u)))
+    ctx.closePath()
+    ctx.lineJoin = 'round'
+    ctx.lineWidth = 7 * u
+    ctx.strokeStyle = '#1f1a24'
+    ctx.stroke()
+    ctx.fillStyle = '#ffc861'
+    ctx.fill()
+    // A pale highlight stroke along the shaft.
+    ctx.beginPath()
+    ctx.moveTo(18 * u, 41 * u)
+    ctx.lineTo(42 * u, 40 * u)
+    ctx.lineWidth = 3 * u
+    ctx.lineCap = 'round'
+    ctx.strokeStyle = '#fff3d6'
+    ctx.stroke()
+  }
+  Object.assign(canvas.style, {
+    position: 'absolute',
+    left: '0',
+    top: '0',
+    width: `${ARROW.size}px`,
+    height: `${ARROW.size}px`,
+    pointerEvents: 'none',
+    display: 'none',
+  })
+  return canvas
+}
 /**
  * Build the scene inside `host`. Throws if WebGL is unavailable; the caller
  * shows a message instead.
@@ -69,6 +124,19 @@ export function createRig(host: HTMLElement): Rig {
   renderer.setClearColor(BACKDROP)
   renderer.domElement.style.display = 'block'
   host.appendChild(renderer.domElement)
+  // Wild: points to the open crack while it is off screen. A page element, so moving it costs no redraw.
+  const arrow = arrowCanvas()
+  host.appendChild(arrow)
+  let arrowStyle = ''
+  const showArrow = (style: string) => {
+    if (style === arrowStyle) return
+    arrowStyle = style
+    if (style === '') arrow.style.display = 'none'
+    else {
+      arrow.style.display = 'block'
+      arrow.style.transform = style
+    }
+  }
 
   const scene = new THREE.Scene()
   const hemi = new THREE.HemisphereLight(0xffffff, 0x8a9a40, 1.3)
@@ -110,6 +178,11 @@ export function createRig(host: HTMLElement): Rig {
   let litKey = ''
   let frameAt = -Infinity
   const follow = new THREE.Vector3()
+  /** The cave the Wild scene was built for: a new cave (the same game) rebuilds it. */
+  let builtFor: GameState['config'] | null = null
+  /** When the squeeze down the crack began (rig seconds). */
+  let squeezeAt = -Infinity
+  const crackSpot = new THREE.Vector3()
 
   let boardW = 0
   let boardH = 0
@@ -151,6 +224,7 @@ export function createRig(host: HTMLElement): Rig {
   function setMode(wild: boolean) {
     if (wild === wildMode) return
     wildMode = wild
+    if (!wild) showArrow('')
     classicGroup.visible = !wild
     wildGroup.visible = wild
     if (wild) {
@@ -177,7 +251,10 @@ export function createRig(host: HTMLElement): Rig {
     const dt = snap ? 10 : Math.min(MAX_DT, Math.max(0, now - frameAt))
     frameAt = now
     const was = { x: wildSnake.head.x, y: wildSnake.head.y, fx: follow.x, fz: follow.z }
-    wildSnake.update(state, now, reduced, now - gulpAt, alpha)
+    // Going down the crack: the snake is pulled in head first (a plain fade under reduced motion).
+    const squeezeK = w.squeezing ? Math.min(1, Math.max(0, (now - squeezeAt) / CONFIG.wild.squeeze.time)) : 0
+    const pull = w.squeezing && !reduced ? { x: w.crack.cell.x, y: w.crack.cell.y, k: squeezeK } : undefined
+    wildSnake.update(state, now, reduced, now - gulpAt, w.squeezing ? 1 : alpha, pull)
     const head = wildSnake.head
 
     const key = `${state.ticks}:${state.snake.length}:${Math.round(w.glow * 20)}:${w.crack.open ? 1 : 0}`
@@ -209,12 +286,41 @@ export function createRig(host: HTMLElement): Rig {
     camera.aspect = view.width / view.height
     camera.position.set(...fit.position)
     camera.lookAt(...fit.target)
+    // The camera dips after the snake as it goes down.
+    if (pull) {
+      spot.set(...fit.target)
+      camera.position.lerp(spot, DIP * squeezeK * squeezeK)
+    }
     camera.updateProjectionMatrix()
+    camera.updateMatrixWorld()
+    pointToCrack(state, reduced, now)
 
     // Still moving: the glide, the light's easing or the camera has further to go.
     const glided = Math.max(Math.abs(head.x - was.x), Math.abs(head.y - was.y))
     const panned = Math.max(Math.abs(follow.x - was.fx), Math.abs(follow.z - was.fz))
-    return shaded > SETTLED.light || glided > SETTLED.cells || panned > SETTLED.cells
+    return w.squeezing || shaded > SETTLED.light || glided > SETTLED.cells || panned > SETTLED.cells
+  }
+
+  /** The edge arrow: shown while the crack is open, the snake not in it, and the crack off screen. */
+  function pointToCrack(state: GameState, reduced: boolean, now: number) {
+    const w = state.wild!
+    if (!w.crack.open || w.squeezing || state.over) return showArrow('')
+    centre(w.crack.cell.x, w.crack.cell.y, 0.1)
+    crackSpot.copy(spot).applyMatrix4(camera.matrixWorldInverse)
+    const behind = crackSpot.z > 0
+    spot.project(camera)
+    const at = edgePointer(
+      { x: ((spot.x + 1) / 2) * view.width, y: ((1 - spot.y) / 2) * view.height, behind },
+      view,
+      { top: WILD_VIEW.top, bottom: view.pad ? MARGIN.bottomPad : MARGIN.bottom, side: MARGIN.side },
+      ARROW.size / 2
+    )
+    if (!at) return showArrow('')
+    // A little nudge towards the crack, in drawings; still under reduced motion.
+    const nudge = reduced ? 0 : ARROW.nudge * Math.sin(onTwos(now, 12) * ARROW.rate * Math.PI * 2)
+    const x = Math.round(at.x - ARROW.size / 2 + Math.cos(at.angle) * nudge)
+    const y = Math.round(at.y - ARROW.size / 2 + Math.sin(at.angle) * nudge)
+    showArrow(`translate(${x}px, ${y}px) rotate(${at.angle.toFixed(2)}rad)`)
   }
 
   let lastAlpha = 1
@@ -278,9 +384,12 @@ export function createRig(host: HTMLElement): Rig {
       const wild = state.config.wild !== undefined
       setMode(wild)
       const { width, height } = state.config
+      let rebuilt = false
       if (wild) {
         // A new game or a new cave: lay it out and snap the light and camera to it.
-        if (fresh || width !== boardW || height !== boardH) {
+        if (fresh || state.config !== builtFor) {
+          builtFor = state.config
+          rebuilt = true
           boardW = width
           boardH = height
           cave.build(state)
@@ -318,10 +427,16 @@ export function createRig(host: HTMLElement): Rig {
           effects.spawn('snip', centre(event.cell.x, event.cell.y, EFFECT_LIFT.bonk), now, reduced)
         } else if (event.type === 'crackOpened') {
           effects.spawn('sparkle', centre(event.cell.x, event.cell.y, EFFECT_LIFT.gulp), now, reduced)
+        } else if (event.type === 'squeezing') {
+          squeezeAt = now
+        } else if (event.type === 'squeezed') {
+          // Out in the new cave with a "pop!".
+          const head = state.snake[0]
+          effects.spawn('pop', centre(head.x, head.y, EFFECT_LIFT.gulp), now, reduced)
         }
       }
 
-      const moving = pose(state, reduced, now, lastAlpha, wild && fresh)
+      const moving = pose(state, reduced, now, lastAlpha, rebuilt)
       const next: Drawn = { state, ticks: state.ticks, drawing: drawingOf(now), reduced }
       if (shouldDraw(shown, next, { events: events.length, resized, moving, effects: effects.playing(now) }))
         present(state, reduced, now)
@@ -341,6 +456,7 @@ export function createRig(host: HTMLElement): Rig {
       wildSnake.dispose()
       bugs.dispose()
       glow.dispose()
+      arrow.remove()
       // The light bands and ink inside the cel-shaded parts are shared with other games: they are not disposed here.
       renderer.dispose()
       // Hand the WebGL context back now; browsers allow only a handful at once.

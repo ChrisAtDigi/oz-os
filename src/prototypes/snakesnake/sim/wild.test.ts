@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { classicConfig } from './classic'
 import { createGame, queueTurn, tick } from './snake'
-import { startWild, wildConfig } from './wild'
+import { CONFIG } from '../config'
+import { layoutSnake, solidGrid } from './cave'
+import { createWildGame, descend, startWild, wildConfig } from './wild'
 import type { Cell, GameEvent, GameState, ModeConfig } from './types'
 
 /** A small open Wild board, the head at (5, 5) moving right, the crack tucked in a corner. */
@@ -199,5 +201,198 @@ describe('Wild rules', () => {
     expect(s.over).toBe('wall')
     expect(events.some((e) => e.type === 'died')).toBe(true)
     expect(events.some((e) => e.type === 'bumped')).toBe(false)
+  })
+})
+
+/** A Wild run in a generated cave with the snake grown to `length` (extra segments stacked on the tail cell). */
+function grown(seed: number, length: number, cave = 1): GameState {
+  const s = createWildGame(cave, seed)
+  while (s.snake.length < length) s.snake.push({ ...s.snake[s.snake.length - 1] })
+  return s
+}
+
+/** The snake is a valid chain: in bounds, on open ground, no cell twice, each next to the one before. */
+function expectValidSnake(s: GameState) {
+  const { width, height, walls } = s.config
+  const solid = solidGrid(width, height, walls)
+  const seen = new Set<number>()
+  s.snake.forEach((c, i) => {
+    expect(c.x >= 0 && c.y >= 0 && c.x < width && c.y < height).toBe(true)
+    expect(solid[c.y * width + c.x]).toBe(0)
+    expect(seen.has(c.y * width + c.x)).toBe(false)
+    seen.add(c.y * width + c.x)
+    if (i > 0) expect(Math.abs(c.x - s.snake[i - 1].x) + Math.abs(c.y - s.snake[i - 1].y)).toBe(1)
+  })
+}
+
+describe('Going deeper', () => {
+  it('entering the open crack starts the squeeze and holds the snake in it', () => {
+    const s = game({}, 3)
+    s.wild!.crack = { cell: { x: 7, y: 5 }, open: true }
+    run(s)
+    expect(s.wild!.squeezing).toBe(false)
+    const events = run(s)
+    expect(s.snake[0]).toEqual({ x: 7, y: 5 })
+    expect(s.wild!.squeezing).toBe(true)
+    expect(events).toContainEqual({ type: 'squeezing', cell: { x: 7, y: 5 } })
+    // Held in the crack until the squeeze is done: ticks and turns do nothing.
+    queueTurn(s, 'up')
+    run(s, 4)
+    expect(s.snake[0]).toEqual({ x: 7, y: 5 })
+    expect(s.wild!.hearts).toBe(3)
+  })
+
+  it('a closed crack is ordinary floor', () => {
+    const s = game()
+    s.wild!.crack = { cell: { x: 6, y: 5 }, open: false }
+    const events = run(s, 2)
+    expect(s.snake[0]).toEqual({ x: 7, y: 5 })
+    expect(s.wild!.squeezing).toBe(false)
+    expect(events.some((e) => e.type === 'squeezing' || e.type === 'squeezed')).toBe(false)
+    expect(s.config.wild!.cave).toBe(1)
+  })
+
+  it('the squeeze halves the length, rounded up, never below 3', () => {
+    for (const [from, to] of [
+      [4, 3],
+      [5, 3],
+      [7, 4],
+      [9, 5],
+      [20, 10],
+    ]) {
+      const s = grown(11, from)
+      descend(s, [])
+      expect(s.snake.length).toBe(to)
+    }
+  })
+
+  it('lost length is banked as points, with the cave bonus added', () => {
+    const s = grown(12, 9)
+    s.score = 40
+    const events: GameEvent[] = []
+    descend(s, events)
+    const lost = 9 - 5
+    const banked = lost * s.config.wild!.bugs.smallPoints
+    expect(s.wild!.banked).toBe(banked)
+    expect(s.score).toBe(40 + banked + wildConfig(2).caveBonus)
+    expect(events).toContainEqual({ type: 'squeezed', cave: 2, banked })
+  })
+
+  it('hearts carry over', () => {
+    const s = grown(13, 6)
+    s.wild!.hearts = 2
+    descend(s, [])
+    expect(s.wild!.hearts).toBe(2)
+  })
+
+  it('the glow is at least its starting radius after the squeeze, and kept if brighter', () => {
+    const dim = grown(14, 6)
+    dim.wild!.glow = 1.2
+    descend(dim, [])
+    expect(dim.wild!.glow).toBe(CONFIG.wild.glow.start)
+    const bright = grown(14, 6)
+    bright.wild!.glow = 5.6
+    descend(bright, [])
+    expect(bright.wild!.glow).toBe(5.6)
+  })
+
+  it('the new cave is bigger, its seal higher, its tick faster', () => {
+    const s = grown(15, 6)
+    const before = s.config
+    descend(s, [])
+    expect(s.config.wild!.cave).toBe(2)
+    expect(s.config.width).toBeGreaterThan(before.width)
+    expect(s.config.wild!.seal).toBeGreaterThan(before.wild!.seal)
+    expect(s.config.tick).toBeLessThan(before.tick)
+  })
+
+  it('starts the new cave fresh: crack sealed, nothing eaten, new bugs, seen round the snake', () => {
+    const s = grown(16, 6)
+    s.wild!.crack.open = true
+    s.wild!.eatenHere = 9
+    s.wild!.squeezing = true
+    s.wild!.stopped = true
+    s.queue.push('up')
+    descend(s, [])
+    const w = s.wild!
+    expect(w.crack.open).toBe(false)
+    expect(w.eatenHere).toBe(0)
+    expect(w.squeezing).toBe(false)
+    expect(s.queue).toEqual([])
+    expect(w.bugs.length).toBeGreaterThanOrEqual(s.config.wild!.seal + 3)
+    expect(w.seen.length).toBe(s.config.width * s.config.height)
+    expect(w.seen[s.snake[0].y * s.config.width + s.snake[0].x]).toBe(1)
+    expect(s.over).toBeNull()
+    // Not on a bug, and free to move ahead.
+    for (const b of w.bugs) expect(s.snake.some((c) => c.x === b.cell.x && c.y === b.cell.y)).toBe(false)
+  })
+
+  it('a long snake is laid out without overlapping walls or itself, the way ahead open', () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      for (const length of [12, 40, 90]) {
+        const s = grown(seed, length, 1 + (seed % 4))
+        descend(s, [])
+        expect(s.snake.length).toBe(Math.max(3, Math.ceil(length / 2)))
+        expectValidSnake(s)
+        // The cell ahead of the head is open floor and not the body, so the first move is safe.
+        const head = s.snake[0]
+        const step = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[s.dir]
+        const ahead = { x: head.x + step[0], y: head.y + step[1] }
+        const solid = solidGrid(s.config.width, s.config.height, s.config.walls)
+        expect(solid[ahead.y * s.config.width + ahead.x]).toBe(0)
+        expect(s.snake.some((c) => c.x === ahead.x && c.y === ahead.y)).toBe(false)
+      }
+    }
+  })
+})
+
+describe('Arriving in a new cave', () => {
+  it('the snake waits for a direction, costing nothing, and straight on sets it off', () => {
+    const s = grown(17, 6)
+    descend(s, [])
+    const head = { ...s.snake[0] }
+    expect(s.wild!.stopped).toBe(true)
+    run(s, 20)
+    expect(s.snake[0]).toEqual(head)
+    expect(s.wild!.hearts).toBe(3)
+    queueTurn(s, s.dir)
+    run(s)
+    expect(s.wild!.stopped).toBe(false)
+    expect(s.snake[0]).not.toEqual(head)
+  })
+
+  it('straight on does nothing while moving', () => {
+    const s = game()
+    queueTurn(s, 'right')
+    expect(s.queue).toEqual([])
+  })
+})
+
+describe('layoutSnake', () => {
+  it('lays a short snake in a straight line back from the start', () => {
+    const solid = new Uint8Array(12 * 10)
+    const cells = layoutSnake(12, 10, solid, { x: 6, y: 5 }, 'right', 4)
+    expect(cells).toEqual([
+      { x: 6, y: 5 },
+      { x: 5, y: 5 },
+      { x: 4, y: 5 },
+      { x: 3, y: 5 },
+    ])
+  })
+
+  it('coils a snake too long for the straight line, never onto rock, itself or the cell ahead', () => {
+    // A 5 x 4 room in rock: the straight line back has room for only 4.
+    const w = 9
+    const h = 8
+    const solid = new Uint8Array(w * h).fill(1)
+    for (let y = 2; y <= 5; y++) for (let x = 2; x <= 6; x++) solid[y * w + x] = 0
+    const cells = layoutSnake(w, h, solid, { x: 5, y: 3 }, 'right', 14)
+    expect(cells.length).toBe(14)
+    expect(cells[0]).toEqual({ x: 5, y: 3 })
+    const keys = new Set(cells.map((c) => c.y * w + c.x))
+    expect(keys.size).toBe(14)
+    for (const c of cells) expect(solid[c.y * w + c.x]).toBe(0)
+    expect(keys.has(3 * w + 6)).toBe(false)
+    for (let i = 1; i < cells.length; i++) expect(Math.abs(cells[i].x - cells[i - 1].x) + Math.abs(cells[i].y - cells[i - 1].y)).toBe(1)
   })
 })

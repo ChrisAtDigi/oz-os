@@ -2,6 +2,12 @@ import { nextRandom } from '../../../game/random'
 import { CONFIG } from '../config'
 import type { Cell, Dir } from './types'
 
+const STEP_OF: Record<Dir, Cell> = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } }
+const BACK: Record<Dir, Dir> = { up: 'down', down: 'up', left: 'right', right: 'left' }
+const DIRS: Dir[] = ['up', 'down', 'left', 'right']
+/** Most steps the layout search may take before settling for the longest snake it found. */
+const LAYOUT_BUDGET = 50000
+
 /**
  * Wild's caves: chambers joined by winding tunnels, carved from solid rock.
  *
@@ -176,4 +182,51 @@ export function generateCave(cave: number, seed: number): Cave {
   const crack = candidates[int(0, candidates.length - 1)]
 
   return { width, height, walls, start, startDir: 'right', crack, seed: s }
+}
+
+/**
+ * Lay a snake of `length` out from `start`, the head facing `dir`: straight
+ * back from the head while there is room, then coiling, hugging the rock and
+ * its own body, onto open cells only, never onto itself and never onto the
+ * cell ahead of the head (so the first move is safe). A search with a step
+ * budget: if no snake of the full length fits (it always does in a cave, which
+ * is far bigger than any snake), the longest found is returned.
+ */
+export function layoutSnake(width: number, height: number, solid: Uint8Array, start: Cell, dir: Dir, length: number): Cell[] {
+  const used = new Uint8Array(width * height)
+  const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < width && y < height
+  const free = (x: number, y: number) => inside(x, y) && !solid[y * width + x] && !used[y * width + x]
+  const ahead = { x: start.x + STEP_OF[dir].x, y: start.y + STEP_OF[dir].y }
+  if (inside(ahead.x, ahead.y)) used[ahead.y * width + ahead.x] = 1
+  const path: Cell[] = [{ ...start }]
+  used[start.y * width + start.x] = 1
+  let best: Cell[] = path.slice()
+  let budget = LAYOUT_BUDGET
+  const onward = (x: number, y: number) => DIRS.reduce((n, d) => n + (free(x + STEP_OF[d].x, y + STEP_OF[d].y) ? 1 : 0), 0)
+
+  const grow = (heading: Dir): boolean => {
+    if (path.length >= length) return true
+    if (--budget < 0) return false
+    const at = path[path.length - 1]
+    // Straight on first; then the turn with the fewest ways on, so it coils tight against the rock.
+    const turns = DIRS.filter((d) => d !== heading && d !== BACK[heading])
+      .map((d) => ({ d, n: onward(at.x + STEP_OF[d].x, at.y + STEP_OF[d].y) }))
+      .sort((a, b) => a.n - b.n)
+      .map((t) => t.d)
+    for (const d of [heading, ...turns]) {
+      const x = at.x + STEP_OF[d].x
+      const y = at.y + STEP_OF[d].y
+      if (!free(x, y)) continue
+      path.push({ x, y })
+      used[y * width + x] = 1
+      if (path.length > best.length) best = path.slice()
+      if (grow(d)) return true
+      path.pop()
+      used[y * width + x] = 0
+      if (budget < 0) return false
+    }
+    return false
+  }
+
+  return grow(BACK[dir]) ? path : best
 }

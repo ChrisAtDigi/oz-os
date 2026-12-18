@@ -58,6 +58,8 @@ export interface WildState {
   hearts: number
   /** True after a bump, until a turn into an open cell. */
   stopped: boolean
+  /** In the open crack, held there while the squeeze plays, until `descend` takes it down. */
+  squeezing: boolean
   /** The head's glow radius now, in cells. */
   glow: number
   bugs: { cell: Cell; kind: BugKind }[]
@@ -110,5 +112,6 @@ export type GameEvent =
   | { type: 'bit'; cell: Cell; lost: number }
   | { type: 'bug'; cell: Cell; kind: BugKind }
   | { type: 'crackOpened'; cell: Cell }
+  | { type: 'squeezing'; cell: Cell }
   | { type: 'squeezed'; cave: number; banked: number }
   | { type: 'crystalLit'; cell: Cell }

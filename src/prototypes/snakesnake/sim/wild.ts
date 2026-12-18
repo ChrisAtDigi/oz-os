@@ -1,9 +1,9 @@
 import { nextRandom } from '../../../game/random'
 import { CONFIG } from '../config'
-import { distances, generateCave, solidGrid } from './cave'
+import { distances, generateCave, layoutSnake, solidGrid } from './cave'
 import { markSeen } from './light'
 import { createGame } from './snake'
-import type { BugKind, Cell, GameState, ModeConfig, WildConfig } from './types'
+import type { BugKind, Cell, GameEvent, GameState, ModeConfig, WildConfig } from './types'
 
 /**
  * Wild: a dark generated cave, hearts instead of one life, a fading glow fed
@@ -52,6 +52,7 @@ export function startWild(config: ModeConfig, seed: number, crack: Cell, hearts?
   state.wild = {
     hearts: Math.min(wc.hearts, hearts ?? wc.hearts),
     stopped: false,
+    squeezing: false,
     glow: wc.glow.start,
     bugs: [],
     seen: new Uint8Array(config.width * config.height),
@@ -135,4 +136,50 @@ export function createWildGame(cave: number, seed: number, hearts?: number): Gam
   const state = startWild(caveConfig(cave, layout), layout.seed, layout.crack, hearts)
   placeBugs(state)
   return state
+}
+
+/**
+ * The squeeze: down through the open crack into the next, deeper cave. The
+ * snake arrives half as long (rounded up, at least 3), the lost segments
+ * banked as points, plus the new cave's bonus. Hearts carry over; the glow is
+ * at least its starting radius. The new cave comes from the state's seed and
+ * the snake is laid out from its start, straight back or coiled. It arrives
+ * stopped, waiting for the player's first direction (straight on included).
+ */
+export function descend(state: GameState, events: GameEvent[]): void {
+  const w = state.wild
+  const wc = state.config.wild
+  if (!w || !wc) return
+  const cave = wc.cave + 1
+  const layout = generateCave(cave, state.seed)
+  const config = caveConfig(cave, layout)
+  const length = Math.max(3, Math.ceil(state.snake.length / 2))
+  const banked = Math.max(0, state.snake.length - length) * wc.bugs.smallPoints
+  const solid = solidGrid(layout.width, layout.height, layout.walls)
+
+  state.config = config
+  state.seed = layout.seed
+  state.snake = layoutSnake(layout.width, layout.height, solid, layout.start, layout.startDir, length)
+  state.dir = layout.startDir
+  state.queue.length = 0
+  state.grow = 0
+  state.score += banked + config.wild!.caveBonus
+  state.wild = {
+    hearts: w.hearts,
+    // Arrives waiting for a direction, so the fade and the burst word never hide a bump.
+    stopped: true,
+    squeezing: false,
+    glow: Math.max(w.glow, config.wild!.glow.start),
+    bugs: [],
+    seen: new Uint8Array(layout.width * layout.height),
+    crack: { cell: { ...layout.crack }, open: false },
+    eatenHere: 0,
+    banked: w.banked + banked,
+    puddles: [],
+    crystals: [],
+    slowTick: false,
+  }
+  markSeen(state)
+  placeBugs(state)
+  events.push({ type: 'squeezed', cave, banked })
 }

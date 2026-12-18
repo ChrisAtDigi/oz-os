@@ -5,11 +5,12 @@ import { effectFrame } from '../../appliance-defiance/render/timing'
  * Hand-drawn effects on flat cards that face the camera, played a dozen
  * drawings a second: a gulp puff where the snake eats, a bonk star where
  * it crashes or bumps, a "snip" where it bites itself (Wild) and sparkles
- * where the crack opens (Wild). Every drawing is made here in code when the
+ * where the crack opens and a "pop!" puff where the snake comes out in a
+ * deeper cave (Wild). Every drawing is made here in code when the
  * game opens.
  */
 
-export type EffectKind = 'gulp' | 'bonk' | 'snip' | 'sparkle'
+export type EffectKind = 'gulp' | 'bonk' | 'snip' | 'sparkle' | 'pop'
 
 const FPS = 12
 const PX = 128
@@ -188,11 +189,50 @@ function drawSparkle(ctx: CanvasRenderingContext2D, frame: number, frames: numbe
   }
 }
 
+/** The snake popping out below: a ring of fat puffs bursting outwards, with speed strokes between them. */
+function drawPop(ctx: CanvasRenderingContext2D, frame: number, frames: number) {
+  const w = ctx.canvas.width
+  const c = w / 2
+  const k = frame / (frames - 1)
+  const rand = wobble(71 + frame)
+  const puffs = new Path2D()
+  for (let i = 0; i < 9; i++) {
+    const angle = (i / 9) * Math.PI * 2 + 0.2
+    const dist = (0.1 + 0.28 * k) * w
+    const r = (0.085 - 0.06 * k + rand() * 0.02) * w
+    const x = c + Math.cos(angle) * dist
+    const y = c + Math.sin(angle) * dist * 0.85
+    puffs.moveTo(x + r, y)
+    puffs.arc(x, y, r, 0, Math.PI * 2)
+  }
+  if (frame < 2) {
+    const r = (0.2 - 0.06 * frame) * w
+    puffs.moveTo(c + r, c)
+    puffs.arc(c, c, r, 0, Math.PI * 2)
+  }
+  outlined(ctx, puffs, GOLD, 0.03 * w)
+  if (frame > 0 && frame < frames - 1) {
+    ctx.strokeStyle = PALE
+    ctx.lineWidth = 0.028 * w
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    for (let i = 0; i < 9; i++) {
+      const a = ((i + 0.5) / 9) * Math.PI * 2 + 0.2
+      const r0 = (0.2 + 0.2 * k) * w
+      const r1 = (0.3 + 0.18 * k) * w
+      ctx.moveTo(c + Math.cos(a) * r0, c + Math.sin(a) * r0 * 0.85)
+      ctx.lineTo(c + Math.cos(a) * r1, c + Math.sin(a) * r1 * 0.85)
+    }
+    ctx.stroke()
+  }
+}
+
 const SPECS: Record<EffectKind, Spec> = {
   gulp: { frames: 4, size: 2.1, sizeReduced: 1.6, holds: false, pool: 3, draw: drawGulp },
   bonk: { frames: 6, size: 1.7, sizeReduced: 1.4, holds: true, pool: 1, draw: drawBonk },
   snip: { frames: 5, size: 1.8, sizeReduced: 1.4, holds: false, pool: 1, draw: drawSnip },
   sparkle: { frames: 8, size: 3.4, sizeReduced: 2.6, holds: false, pool: 1, draw: drawSparkle },
+  pop: { frames: 6, size: 3.2, sizeReduced: 2.2, holds: false, pool: 1, draw: drawPop },
 }
 
 interface Live {

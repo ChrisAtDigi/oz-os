@@ -8,14 +8,14 @@ import { ArrowPad } from './ArrowPad'
 import { loadBest, loadDeepest, saveBest, saveDeepest } from './best'
 import { CONFIG } from './config'
 import { GameOver } from './GameOver'
-import { Hud, type WildHud } from './Hud'
+import { CaveBurst, Hud, type WildHud } from './Hud'
 import { dirFromKey, dirFromSwipe, isConfirmKey, isGameKey, isPauseKey } from './input'
 import { glowShare } from './render/light'
 import { createRig, type Rig } from './render/rig'
 import { classicConfig, type Orientation } from './sim/classic'
 import { advanceGlow } from './sim/light'
 import { createGame, queueTurn, tick } from './sim/snake'
-import { createWildGame } from './sim/wild'
+import { createWildGame, descend } from './sim/wild'
 import type { Dir, GameEvent, GameState } from './sim/types'
 import { Title } from './Title'
 import styles from './snakesnake.module.css'
@@ -51,6 +51,9 @@ const sameHud = (a: WildHud | null, b: WildHud | null) =>
     a.open === b.open &&
     a.light === b.light &&
     a.seal === b.seal)
+
+/** Seconds the "CAVE n" burst shows as a new cave begins. */
+const BURST_TIME = 1.5
 
 const newSeed = () => (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0
 
@@ -102,6 +105,13 @@ export function SnakeSnake(_props: PrototypeProps) {
   /** When the game ended (clock seconds), so the over screen ignores a frantic press; null before then. */
   const overAt = useRef<number | null>(null)
   const saved = useRef(false)
+  /** Seconds the snake has been going down the crack (Wild). */
+  const squeezeFor = useRef(0)
+  /** The screen fading to dark as the snake goes down, and back in the new cave. */
+  const [fade, setFade] = useState<'in' | 'out' | null>(null)
+  /** The cave whose "CAVE n" burst is showing. */
+  const [burst, setBurst] = useState<number | null>(null)
+  const squeezeTime = reduced ? CONFIG.wild.squeeze.timeReduced : CONFIG.wild.squeeze.time
 
   const draw = () => {
     rig.current?.render(game.current, events.current, reduced, alpha.current)
@@ -151,11 +161,42 @@ export function SnakeSnake(_props: PrototypeProps) {
     if (frame.focused) root.current?.focus()
   }, [frame.focused])
 
+  // The fade back in, and the burst word, go after a moment.
+  useEffect(() => {
+    if (fade !== 'out') return
+    const t = setTimeout(() => setFade(null), CONFIG.wild.squeeze.fadeOut * 1000)
+    return () => clearTimeout(t)
+  }, [fade])
+  useEffect(() => {
+    if (burst === null) return
+    const t = setTimeout(() => setBurst(null), BURST_TIME * 1000)
+    return () => clearTimeout(t)
+  }, [burst])
+
   useFrameLoop((dt) => {
     const g = game.current
-    alpha.current = stepper.current.advance(dt, () => tick(g, events.current))
-    // Wild's glow fades with time played, stopped or not; never while paused.
-    if (g.wild) advanceGlow(g, dt)
+    if (g.wild?.squeezing) {
+      // Going down: the rig pulls the snake into the crack while the screen fades; then the next cave.
+      squeezeFor.current += dt
+      if (squeezeFor.current >= squeezeTime) {
+        squeezeFor.current = 0
+        descend(g, events.current)
+        stepper.current = createStepper(g.config.tick, CONFIG.maxStepsPerFrame)
+        alpha.current = undefined
+        const cave = g.config.wild?.cave ?? 1
+        setDeepest(saveDeepest(cave))
+        setBurst(cave)
+        setFade('out')
+      }
+    } else {
+      alpha.current = stepper.current.advance(dt, () => tick(g, events.current))
+      // Wild's glow fades with time played, stopped or not; never while paused or squeezing.
+      if (g.wild) advanceGlow(g, dt)
+      if (events.current.some((e) => e.type === 'squeezing')) {
+        squeezeFor.current = 0
+        setFade('in')
+      }
+    }
     draw()
     if (g.score !== score) setScore(g.score)
     if (g.wild) {
@@ -204,6 +245,9 @@ export function SnakeSnake(_props: PrototypeProps) {
     setNewBest(false)
     saved.current = false
     overAt.current = null
+    squeezeFor.current = 0
+    setFade(null)
+    setBurst(null)
     setScreen('playing')
     root.current?.focus()
   }
@@ -318,6 +362,17 @@ export function SnakeSnake(_props: PrototypeProps) {
             />
           )}
           {screen === 'playing' && pad && <ArrowPad onTurn={turn} />}
+
+          {mode === 'wild' && screen !== 'title' && fade && (
+            <div
+              className={styles.squeezeFade}
+              data-phase={fade}
+              style={{ animationDuration: `${fade === 'in' ? squeezeTime : CONFIG.wild.squeeze.fadeOut}s` }}
+              aria-hidden="true"
+            />
+          )}
+          {/* Keyed by cave so each one's burst plays from the start. */}
+          {mode === 'wild' && screen !== 'title' && burst !== null && <CaveBurst key={burst} cave={burst} />}
 
           {screen === 'title' && (
             <Title
