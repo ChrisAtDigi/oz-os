@@ -7,7 +7,7 @@ import type { PrototypeProps } from '../manifest'
 import { loadBest, saveBest } from './best'
 import { CONFIG } from './config'
 import { Hud, StageBurst } from './Hud'
-import { steerFromKey, steerFromPoint } from './input'
+import { moveFromKey, moveFromSwipe, steerFromKey, steerFromPoint, SWIPE_MIN } from './input'
 import { createRig, type Rig } from './render/scene'
 import { createGame, step } from './sim/game'
 import type { GameEvent, Steer, UpgradeKind } from './sim/types'
@@ -17,6 +17,16 @@ type Screen = 'title' | 'playing' | 'paused' | 'over'
 
 const CONFIRM_KEYS = ['Enter', ' ']
 const PAUSE_KEYS = ['p', 'P', 'Escape']
+const STEER_KEYS = ['ArrowLeft', 'ArrowRight', 'a', 'A', 'd', 'D']
+const MOVE_KEYS = ['ArrowUp', 'ArrowDown', 'w', 'W', 's', 'S', ' ']
+
+/** A finger on the screen: where it went down, and whether it has already made a move. */
+interface Touch {
+  id: number
+  x: number
+  y: number
+  used: boolean
+}
 
 /** What the HUD shows. It changes a few times a minute, not every frame. */
 interface HudState {
@@ -53,6 +63,10 @@ export function ApplianceDefiance(_props: PrototypeProps) {
   const stepper = useRef(createStepper(CONFIG.step, CONFIG.maxStepsPerFrame))
   /** Lane moves asked for but not yet given to the game, oldest first. */
   const steers = useRef<Steer[]>([])
+  /** A jump or duck asked for but not yet given to the game. */
+  const moves = useRef<('jump' | 'duck')[]>([])
+  /** The finger being followed for a swipe, if any. */
+  const touch = useRef<Touch | null>(null)
   const events = useRef<GameEvent[]>([])
   const alpha = useRef(0)
 
@@ -109,7 +123,8 @@ export function ApplianceDefiance(_props: PrototypeProps) {
   useFrameLoop((dt) => {
     const g = game.current
     alpha.current = stepper.current.advance(dt, () => {
-      step(g, { steer: steers.current.shift() ?? 0 }, events.current)
+      const move = moves.current.shift()
+      step(g, { steer: steers.current.shift() ?? 0, jump: move === 'jump', duck: move === 'duck' }, events.current)
     })
     draw()
     const p = g.player
@@ -140,6 +155,7 @@ export function ApplianceDefiance(_props: PrototypeProps) {
     game.current = createGame(Date.now())
     stepper.current.reset()
     steers.current.length = 0
+    moves.current.length = 0
     events.current.length = 0
     alpha.current = 0
     setHud(FRESH_HUD)
@@ -162,9 +178,9 @@ export function ApplianceDefiance(_props: PrototypeProps) {
     if (event.altKey || event.ctrlKey || event.metaKey) return
     const confirm = CONFIRM_KEYS.includes(event.key)
     const pause = PAUSE_KEYS.includes(event.key)
-    const steerKey = ['ArrowLeft', 'ArrowRight', 'a', 'A', 'd', 'D'].includes(event.key)
+    const steerKey = STEER_KEYS.includes(event.key)
     // Game keys must not scroll the window or press a focused button a second time.
-    if (confirm || pause || steerKey) event.preventDefault()
+    if (confirm || pause || steerKey || MOVE_KEYS.includes(event.key)) event.preventDefault()
     if (event.repeat && !steerKey) return
 
     if (screen === 'playing') {
@@ -173,6 +189,9 @@ export function ApplianceDefiance(_props: PrototypeProps) {
         const steer = steerFromKey(event)
         // Two moves are the most the game can use: one now, one remembered.
         if (steer !== 0 && steers.current.length < 2) steers.current.push(steer)
+        // Space jumps while playing; on the other screens it still presses Play or Resume.
+        const move = moveFromKey(event)
+        if (move && moves.current.length === 0) moves.current.push(move)
       }
     } else if (screen === 'paused') {
       if (confirm || pause) resume()
@@ -181,15 +200,65 @@ export function ApplianceDefiance(_props: PrototypeProps) {
     }
   }
 
+  const steerTowards = (steer: Steer) => {
+    if (steers.current.length < 2) steers.current.push(steer)
+  }
+
+  /** A click steers at once. A finger waits to see whether it is a tap (steer) or a swipe (jump, duck, steer). */
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     root.current?.focus()
     if (screen !== 'playing' || event.button !== 0) return
     const box = event.currentTarget.getBoundingClientRect()
-    if (steers.current.length < 2) steers.current.push(steerFromPoint(event.clientX - box.left, box.width))
+    if (event.pointerType === 'mouse') {
+      steerTowards(steerFromPoint(event.clientX - box.left, box.width))
+      return
+    }
+    // Only the first finger counts, and it is followed even if it strays off the game.
+    if (touch.current) return
+    touch.current = { id: event.pointerId, x: event.clientX, y: event.clientY, used: false }
+    event.currentTarget.setPointerCapture?.(event.pointerId)
+  }
+
+  /** A swipe up or down jumps or ducks as soon as it is long enough, not when the finger lifts. */
+  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    const t = touch.current
+    if (!t || t.id !== event.pointerId || t.used || screen !== 'playing') return
+    const move = moveFromSwipe(event.clientX - t.x, event.clientY - t.y)
+    if (!move) return
+    t.used = true
+    if (moves.current.length === 0) moves.current.push(move)
+  }
+
+  /** A finger lifted without swiping up or down: a sideways swipe steers that way, a tap steers to its side. */
+  const onPointerUp = (event: PointerEvent<HTMLDivElement>) => {
+    const t = touch.current
+    if (!t || t.id !== event.pointerId) return
+    touch.current = null
+    if (t.used || screen !== 'playing') return
+    const dx = event.clientX - t.x
+    const dy = event.clientY - t.y
+    if (Math.abs(dx) >= SWIPE_MIN && Math.abs(dx) > Math.abs(dy)) steerTowards(dx < 0 ? -1 : 1)
+    else if (Math.abs(dx) < SWIPE_MIN && Math.abs(dy) < SWIPE_MIN) {
+      const box = event.currentTarget.getBoundingClientRect()
+      steerTowards(steerFromPoint(t.x - box.left, box.width))
+    }
+  }
+
+  const onPointerCancel = () => {
+    touch.current = null
   }
 
   return (
-    <div ref={root} className={styles.root} tabIndex={0} onKeyDown={onKeyDown} onPointerDown={onPointerDown}>
+    <div
+      ref={root}
+      className={styles.root}
+      tabIndex={0}
+      onKeyDown={onKeyDown}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerCancel}
+    >
       <div ref={host} className={styles.canvas} aria-hidden="true" />
 
       {failed ? (
@@ -227,7 +296,11 @@ export function ApplianceDefiance(_props: PrototypeProps) {
                   Play
                 </button>
                 <p className={styles.keys}>
-                  <kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd> to move · <kbd>P</kbd> to pause
+                  <kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd> to move
+                  <br />
+                  <kbd>↑</kbd> <kbd>W</kbd> <kbd>Space</kbd> to jump · <kbd>↓</kbd> <kbd>S</kbd> to duck
+                  <br />
+                  <kbd>P</kbd> to pause · on a touch screen, tap a side to move and swipe up or down
                 </p>
               </div>
             </div>

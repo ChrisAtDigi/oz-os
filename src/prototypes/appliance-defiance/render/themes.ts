@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { CONFIG } from '../config'
 import type { ThemeId } from '../sim/types'
-import { boxGeometry, flatMaterial, lumpGeometry, prismGeometry } from './parts'
+import { addOutlines, boxGeometry, flatMaterial, lumpGeometry, prismGeometry } from './parts'
 
 /**
  * Scenery themes. Each is a palette for the sky, ground and road, and a
@@ -254,4 +254,115 @@ export const THEMES: Record<ThemeId, Theme> = {
   // Stand-ins until their stages are built: the street and garden in other light.
   showroom: { sky: 0xeef1f6, fog: 0xeef1f6, ground: 0xdfe4ea, path: 0xf6f6f2, line: 0xc0c6d0, kerb: 0xb8c0cc, build: buildGarden },
   factory: { sky: 0x8a93a3, fog: 0x8a93a3, ground: 0x5b606b, path: 0x464b55, line: 0xffc83d, kerb: 0xffc83d, build: buildStreet },
+}
+
+/** The dark inside of a hole, its ink rim, and the far wall that faces the camera. */
+const HOLE = { ink: 0x1f1a24, inside: 0x2e2433, wall: 0x4f4256 }
+const holeMaterials = new Map<number, THREE.MeshBasicMaterial>()
+function holeFlat(colour: number): THREE.MeshBasicMaterial {
+  let material = holeMaterials.get(colour)
+  if (!material) {
+    material = new THREE.MeshBasicMaterial({ color: colour })
+    material.userData.shared = true
+    holeMaterials.set(colour, material)
+  }
+  return material
+}
+
+/** How wide a hole is across its lane. */
+const HOLE_WIDTH = CONFIG.laneWidth * 0.78
+
+/** An outline as points (x across, y along the road away from the camera), lumpy unless `square`. */
+function holeOutline(width: number, length: number, square: boolean, seed: number): THREE.Vector2[] {
+  if (square) {
+    const w = width / 2
+    return [new THREE.Vector2(-w, 0), new THREE.Vector2(w, 0), new THREE.Vector2(w, length), new THREE.Vector2(-w, length)]
+  }
+  let s = seed * 9301 + 49297
+  const rand = () => ((s = (s * 9301 + 49297) % 233280) / 233280)
+  return Array.from({ length: 11 }, (_, i) => {
+    const angle = (i / 11) * Math.PI * 2
+    const wobble = 0.82 + rand() * 0.18
+    return new THREE.Vector2((Math.cos(angle) * width * wobble) / 2, length / 2 + (Math.sin(angle) * length * wobble) / 2)
+  })
+}
+
+/** A flat shape on the road made from `points`, grown by `grow` from its centre. Owned by the hole. */
+function flatShape(points: THREE.Vector2[], grow: number, colour: number, y: number): THREE.Mesh {
+  const centre = points.reduce((sum, p) => sum.add(p), new THREE.Vector2()).divideScalar(points.length)
+  const shape = new THREE.Shape(points.map((p) => p.clone().sub(centre).multiplyScalar(grow).add(centre)))
+  const geometry = new THREE.ShapeGeometry(shape)
+  geometry.userData.owned = true
+  const mesh = new THREE.Mesh(geometry, holeFlat(colour))
+  // Shapes are drawn in x, y; lying flat, y runs up the road (away from the camera, -z).
+  mesh.rotation.x = -Math.PI / 2
+  mesh.position.y = y
+  return mesh
+}
+
+/**
+ * A hole in the road, dressed for `theme`: a dark recess with an ink rim and a
+ * lighter far wall, plus the theme's touch. Its near edge is at z = 0 and it runs
+ * `length` metres away from the camera. Free it with `disposeHole`.
+ */
+export function buildHole(theme: ThemeId, length: number, seed: number): THREE.Group {
+  const group = new THREE.Group()
+  const { put, box } = placer(group, 0)
+  const square = theme === 'showroom' || theme === 'factory'
+  const width = theme === 'factory' ? CONFIG.laneWidth * 0.96 : HOLE_WIDTH
+  const outline = holeOutline(width, length, square, seed)
+  group.add(flatShape(outline, 1.1, HOLE.ink, 0.035))
+  group.add(flatShape(outline, 1, HOLE.inside, 0.04))
+  // The far wall: the inside face the camera looks down onto, a band across the back.
+  const wall = outline.map((p) => new THREE.Vector2(p.x * 0.92, length - (length - p.y) * 0.28))
+  group.add(flatShape(wall, 1, HOLE.wall, 0.045))
+
+  if (theme === 'garden') {
+    // A molehill: a heap of turned earth at the far side.
+    for (const [x, y, z, r] of [
+      [0, 0.18, length + 0.25, 0.42],
+      [-0.4, 0.1, length + 0.05, 0.26],
+      [0.42, 0.1, length + 0.1, 0.24],
+    ]) put(lumpGeometry(r), 0x8a5a33, x, y, z).scale.set(1, 0.6, 1)
+  } else if (theme === 'street') {
+    // A pothole: broken tarmac round the edge.
+    for (const [x, z, turn] of [
+      [-0.7, 0.2, 0.4],
+      [0.75, length - 0.1, -0.6],
+      [0.2, length + 0.15, 0.2],
+    ]) box(0.24, 0.06, 0.18, 0x6f7280, x, 0.03, z).rotation.y = turn
+  } else if (theme === 'junkyard') {
+    // A crater: a churned rim of earth all round.
+    outline.forEach((p, i) => {
+      if (i % 2) return
+      put(lumpGeometry(0.2), i % 4 ? 0x7d6244 : 0x9a7b55, p.x * 1.15, 0.06, p.y + (p.y - length / 2) * 0.15).scale.set(1, 0.5, 1)
+    })
+  } else if (theme === 'showroom') {
+    // An open trapdoor: the tiled lid stands up on its hinge at the far edge.
+    const lid = box(width, 0.06, length * 0.7, 0xdfe4ea, 0, 0.3, length + 0.02)
+    lid.rotation.x = -1.2
+    box(0.16, 0.04, 0.16, 0xc0c6d0, 0, 0.32, length + 0.02)
+  } else {
+    // A gap in the conveyor: warning stripes along both edges.
+    for (const z of [-0.05, length + 0.05]) {
+      for (let i = 0; i < 6; i++) {
+        box(width / 6, 0.05, 0.14, i % 2 ? 0x1f1a24 : 0xffc83d, -width / 2 + (i + 0.5) * (width / 6), 0.04, z)
+      }
+    }
+  }
+  addOutlines(group, 0.03)
+  return group
+}
+
+/** Free what a hole owns. Its toon pieces share the theme's materials and geometry. */
+export function disposeHole(group: THREE.Group): void {
+  group.traverse((child) => {
+    const mesh = child as THREE.Mesh
+    if (mesh.isMesh && mesh.geometry.userData.owned) mesh.geometry.dispose()
+  })
+}
+
+export function disposeHoleMaterials(): void {
+  holeMaterials.forEach((material) => material.dispose())
+  holeMaterials.clear()
 }

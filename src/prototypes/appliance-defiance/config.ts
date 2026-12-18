@@ -22,7 +22,15 @@ export const CONFIG = {
   dartReach: 0.6,
 
   /** Sarge's health and what each source of damage costs. `crate` is what a health crate gives back. */
-  health: { max: 100, line: 20, projectile: 12, blast: 15, crate: 30 },
+  health: { max: 100, line: 20, projectile: 12, blast: 15, hole: 20, crate: 30 },
+  /** Seconds a jump and a duck last, and how high a jump goes. */
+  moves: { jump: 0.6, duck: 0.6, jumpHeight: 1.4 },
+  /**
+   * Holes in the road: `length` metres long, one every `every` seconds (a random
+   * span), none before `stage1From` of stage 1 has gone. Sarge only falls in with
+   * the hole under his feet past its `lip`, the edge he can still step over.
+   */
+  holes: { length: 1.6, every: [5, 9] as const, stage1From: 0.5, lip: 0.5 },
   /** Seconds Sarge cannot be hurt after a hit. */
   safeTime: 1.5,
 

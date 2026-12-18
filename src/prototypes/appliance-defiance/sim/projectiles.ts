@@ -1,6 +1,19 @@
 import { CONFIG } from '../config'
 import { hurt } from './damage'
-import type { GameEvent, GameState, Projectile } from './types'
+import type { GameEvent, GameState, Player, Projectile, ProjectileKind } from './types'
+
+/** How each kind flies: popcorn high (duck under it), ice low (jump it), spray fills the lane (leave it). */
+export const PROJECTILE_HEIGHT: Record<ProjectileKind, 'high' | 'low' | 'lane'> = {
+  popcorn: 'high',
+  ice: 'low',
+  spray: 'lane',
+}
+
+/** Whether Sarge's jump or duck takes him out of a shot's way. */
+function avoids(p: Player, projectile: Projectile): boolean {
+  const height = PROJECTILE_HEIGHT[projectile.kind]
+  return (height === 'high' && p.move === 'duck') || (height === 'low' && p.move === 'jump')
+}
 
 /** Metres a second a projectile travels down its lane. The spray does not travel: it fills the lane. */
 function projectileSpeed(projectile: Projectile): number {
@@ -9,7 +22,8 @@ function projectileSpeed(projectile: Projectile): number {
 
 /**
  * Projectiles travel straight down their lane. One that reaches Sarge's line
- * hurts him if he is in its lane and is gone either way. Darts pass through them.
+ * hurts him if he is in its lane, unless he is ducking under it or jumping
+ * over it, and is gone either way. Darts pass through them.
  */
 export function moveProjectiles(state: GameState, events: GameEvent[]): void {
   const kept: Projectile[] = []
@@ -25,7 +39,7 @@ export function moveProjectiles(state: GameState, events: GameEvent[]): void {
       kept.push(shot)
       continue
     }
-    if (shot.lane === state.player.lane) hurt(state, CONFIG.health.projectile, 'projectile', events)
+    if (shot.lane === state.player.lane && !avoids(state.player, shot)) hurt(state, CONFIG.health.projectile, 'projectile', events)
   }
   state.projectiles = kept
 }

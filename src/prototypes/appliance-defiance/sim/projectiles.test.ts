@@ -147,6 +147,21 @@ describe('projectiles', () => {
     expect(g.player.health).toBe(CONFIG.health.max)
   })
 
+  it('ducking avoids popcorn', () => {
+    const g = quietGame()
+    g.projectiles.push(popcorn(93, 1, 1))
+    runUntil(g, 0.5, () => false, { steer: 0, duck: true })
+    expect(g.player.health).toBe(CONFIG.health.max)
+    expect(g.projectiles).toHaveLength(0)
+  })
+
+  it('jumping does not avoid popcorn', () => {
+    const g = quietGame()
+    g.projectiles.push(popcorn(94, 1, 1))
+    runUntil(g, 0.5, () => false, { steer: 0, jump: true })
+    expect(g.player.health).toBe(CONFIG.health.max - CONFIG.health.projectile)
+  })
+
   it('darts fly through projectiles', () => {
     const g = quietGame()
     g.player.safe = 1e9

@@ -2,7 +2,7 @@ import { CONFIG } from '../config'
 import { crateDamaged } from './damage'
 import { enemyDamaged, hitLane } from './enemies'
 import { dartCount, fireLevel } from './upgrades'
-import type { Crate, Enemy, GameEvent, GameState, Player, Steer } from './types'
+import type { Crate, Enemy, GameEvent, GameState, Input, Player, Steer } from './types'
 
 /** The lane the buddy stands in: beside Sarge, on his right unless Sarge is at the right edge. */
 export function buddyLane(player: Player): number {
@@ -37,6 +37,32 @@ export function steerPlayer(state: GameState, steer: Steer): void {
   }
   startMove(state, steer)
   if (p.slide < 1) p.slide = Math.min(1, p.slide + CONFIG.step / CONFIG.slideTime)
+}
+
+/**
+ * Jumps and ducks: short timed moves that start only from running, so a press
+ * during one is ignored. The current one is counted down first, so a press on
+ * the step it ends starts the next at once.
+ */
+export function moveSarge(state: GameState, input: Input, events: GameEvent[]): void {
+  const p = state.player
+  if (p.move !== 'run') {
+    p.moveTime = Math.max(0, p.moveTime - CONFIG.step)
+    if (p.moveTime === 0) {
+      if (p.move === 'jump') events.push({ type: 'landed' })
+      p.move = 'run'
+    }
+  }
+  if (p.move !== 'run') return
+  if (input.jump) {
+    p.move = 'jump'
+    p.moveTime = CONFIG.moves.jump
+    events.push({ type: 'jumped' })
+  } else if (input.duck) {
+    p.move = 'duck'
+    p.moveTime = CONFIG.moves.duck
+    events.push({ type: 'ducked' })
+  }
 }
 
 /** Add up to `count` darts side by side in `lane`, as far as the dart limit allows. */

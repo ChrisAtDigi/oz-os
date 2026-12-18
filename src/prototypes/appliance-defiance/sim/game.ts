@@ -1,6 +1,7 @@
 import { CONFIG } from '../config'
 import { moveEnemies } from './enemies'
-import { fire, moveDarts, steerPlayer } from './player'
+import { fire, moveDarts, moveSarge, steerPlayer } from './player'
+import { moveHoles, spawnHole } from './holes'
 import { moveProjectiles } from './projectiles'
 import { advanceStage, moveCrates, spawnCrate, spawnEnemy } from './stages'
 import type { GameEvent, GameState, Input } from './types'
@@ -32,11 +33,15 @@ export function createGame(seed: number): GameState {
       safe: 0,
       buddyTime: 0,
       buddyCooldown: 0,
+      move: 'run',
+      moveTime: 0,
     },
     enemies: [],
     crates: [],
     darts: [],
     projectiles: [],
+    holes: [],
+    holeTimer: CONFIG.holes.every[0],
   }
 }
 
@@ -51,15 +56,18 @@ export function step(state: GameState, input: Input, events: GameEvent[]): void 
   // The safe period is counted down first, so a hit taken this step keeps its full length.
   p.safe = Math.max(0, p.safe - CONFIG.step)
   steerPlayer(state, input.steer)
+  moveSarge(state, input, events)
   fire(state, events)
   moveDarts(state, events)
   moveEnemies(state, events)
   moveProjectiles(state, events)
+  moveHoles(state, events)
   moveCrates(state)
   if (!state.over) {
     advanceStage(state, events)
     spawnEnemy(state)
     spawnCrate(state)
+    spawnHole(state)
   }
   state.time += CONFIG.step
 }

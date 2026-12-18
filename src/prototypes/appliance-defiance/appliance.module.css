@@ -4,7 +4,12 @@
   overflow: hidden;
   outline: none;
   user-select: none;
+  -webkit-user-select: none;
+  /* Swipes and taps are the game's: no scrolling, zooming, pull-to-refresh or long-press menus. */
   touch-action: none;
+  overscroll-behavior: contain;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
   background: #a9def5;
   font-family: inherit;
 }

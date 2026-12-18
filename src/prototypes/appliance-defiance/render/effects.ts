@@ -8,7 +8,7 @@ import { effectFrame } from './timing'
  * here in code, at start-up, so there are no image files.
  */
 
-export type EffectKind = 'impact' | 'boom' | 'blast' | 'steam' | 'dust' | 'skid'
+export type EffectKind = 'impact' | 'boom' | 'blast' | 'steam' | 'dust' | 'skid' | 'fall'
 
 /** Drawings per second. Matches the characters, who also move on twos. */
 const FPS = 12
@@ -234,6 +234,37 @@ const SPECS: Record<EffectKind, Spec> = {
               { x: 0.48, y: 0.44 - lift, r: 0.05 * grow },
             ]
       cloud(ctx, puffs, '#f6ecd0', '#d3c19a', 0.03)
+    },
+  },
+
+  // Sarge dropping into a hole: dust puffs out of it and little stars wheel round where he went in.
+  fall: {
+    px: 192,
+    size: 2.4,
+    frames: 8,
+    grounded: true,
+    draw(ctx, f) {
+      const t = (f + 1) / 8
+      const fade = f < 5 ? 1 : 1 - (f - 4) * 0.25
+      const rand = wobble(53)
+      const puffs: Puff[] = Array.from({ length: 7 }, (_, i) => {
+        const angle = (i / 7) * Math.PI * 2 + rand() * 0.4
+        const d = 0.12 + t * 0.26
+        return { x: 0.5 + Math.cos(angle) * d, y: 0.66 + Math.sin(angle) * d * 0.4, r: (0.06 + rand() * 0.03) * fade }
+      })
+      cloud(ctx, puffs, '#f6ecd0', '#d3c19a', 0.025 * fade)
+      if (f < 2) return
+      // Three stars on a tilted circle, each drawn a step further round.
+      const w = ctx.canvas.width
+      for (let i = 0; i < 3; i++) {
+        const angle = (i / 3) * Math.PI * 2 + f * 0.9
+        const x = 0.5 + Math.cos(angle) * 0.22
+        const y = 0.36 + Math.sin(angle) * 0.07
+        ctx.save()
+        ctx.translate((x - 0.5) * w, (y - 0.5) * w)
+        star(ctx, 5, 0.025, 0.065, '#ffe066', 60 + i, 0.012)
+        ctx.restore()
+      }
     },
   },
 

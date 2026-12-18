@@ -4,7 +4,14 @@ export type Steer = -1 | 0 | 1
 /** What the player asked for during one step. */
 export interface Input {
   steer: Steer
+  /** A press of jump this step. Left out, it is no press. */
+  jump?: boolean
+  /** A press of duck this step. */
+  duck?: boolean
 }
+
+/** Running along, in the air for a jump, or ducked low. Jumps and ducks are short timed moves. */
+export type Move = 'run' | 'jump' | 'duck'
 
 export interface Player {
   /** The lane he counts as being in. During a slide this is where he is going. */
@@ -27,6 +34,9 @@ export interface Player {
   buddyTime: number
   /** Seconds until the buddy's next dart. */
   buddyCooldown: number
+  move: Move
+  /** Seconds left in the current jump or duck; 0 when running. */
+  moveTime: number
 }
 
 export type BoostKind = 'rapid' | 'double'
@@ -35,7 +45,7 @@ export type AbilityKind = 'shield' | 'magnet' | 'dash'
 /** What a crate can hold. Only the first three groups go on the list. */
 export type UpgradeKind = BoostKind | Exclude<WeaponKind, 'dart'> | AbilityKind | 'buddy' | 'health'
 
-export type DamageSource = 'line' | 'projectile' | 'blast'
+export type DamageSource = 'line' | 'projectile' | 'blast' | 'hole'
 
 export interface Crate {
   id: number
@@ -91,6 +101,18 @@ export interface Projectile {
   age: number
 }
 
+/** A hole in one lane of the road, scrolling with it. Sarge falls in unless he jumps it. */
+export interface Hole {
+  id: number
+  lane: number
+  /** Distance from Sarge's line up the road to its near edge. */
+  z: number
+  /** Metres along the road. */
+  length: number
+  /** Whether it has already caught Sarge (or had its one chance to). */
+  sprung: boolean
+}
+
 export interface Dart {
   id: number
   lane: number
@@ -122,6 +144,9 @@ export interface GameState {
   crates: Crate[]
   darts: Dart[]
   projectiles: Projectile[]
+  holes: Hole[]
+  /** Seconds until the next hole. */
+  holeTimer: number
 }
 
 /** Things that happened during a step, for the picture and (later) sound. */
@@ -138,5 +163,9 @@ export type GameEvent =
   | { type: 'upgradeLost'; upgrade: UpgradeKind }
   | { type: 'shotWarned'; id: number; lane: number }
   | { type: 'shotFired'; id: number; kind: ProjectileKind; lane: number }
+  | { type: 'jumped' }
+  | { type: 'landed' }
+  | { type: 'ducked' }
+  | { type: 'fellIn'; lane: number }
   | { type: 'stageStarted'; stage: number; theme: ThemeId }
   | { type: 'gameOver' }

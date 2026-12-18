@@ -10,7 +10,7 @@ import { createEffects, trailTexture } from './effects'
 import { footfalls, onTwos } from './timing'
 import { buildCrate, crateColour, disposeCrateLabels, type CrateView } from './crate'
 import { laneX, playerX } from './layout'
-import { disposeThemes, SCENERY_PERIOD, THEMES, type Theme } from './themes'
+import { buildHole, disposeHole, disposeHoleMaterials, disposeThemes, SCENERY_PERIOD, THEMES, type Theme } from './themes'
 import {
   addOutlines,
   blobShadow,
@@ -106,6 +106,11 @@ const THEME_BLEND = 3
 /** The colours of a theme that are blended rather than rebuilt. */
 type Palette = Pick<Theme, 'sky' | 'fog' | 'ground' | 'path' | 'line' | 'kerb'>
 const PALETTE_KEYS = ['sky', 'fog', 'ground', 'path', 'line', 'kerb'] as const
+
+const SARGE_SCALE = 1.3
+/** Seconds of the squash on landing, and of the drop into a hole and back out. */
+const LAND_TIME = 0.2
+const FALL_TIME = 0.6
 
 const BLAST_RING = { colour: 0xff5a3c, ink: 0x1f1a24 }
 /** Seconds between steam puffs from an angry kettle's spout. */
@@ -270,8 +275,9 @@ export function createRig(host: HTMLElement): Rig {
   const sarge = buildSarge()
   const sargeHolder = new THREE.Group()
   sarge.root.rotation.y = Math.PI
-  sarge.root.scale.setScalar(1.3)
-  sargeHolder.add(sarge.root, blobShadow(0.72))
+  sarge.root.scale.setScalar(SARGE_SCALE)
+  const sargeShadow = blobShadow(0.72)
+  sargeHolder.add(sarge.root, sargeShadow)
   scene.add(sargeHolder)
 
   // The buddy: a smaller Sarge with no moustache, beside him for a while.
@@ -283,6 +289,7 @@ export function createRig(host: HTMLElement): Rig {
   buddyHolder.visible = false
   scene.add(buddyHolder)
 
+  const holes = new Map<number, THREE.Group>()
   const enemies = new Map<number, EnemyView>()
   const crates = new Map<number, CrateView>()
 
@@ -391,6 +398,11 @@ export function createRig(host: HTMLElement): Rig {
   /** Sarge's pose time at the last draw, and his slide, to spot footfalls and lane changes. */
   let lastPose = 0
   let lastSlide = 1
+  /** Seconds since Sarge last landed and last fell in, counting up. */
+  let sinceLand = Infinity
+  let sinceFall = Infinity
+  /** His pose as he left the ground, held through the jump. */
+  let airPose = 0
 
   const clearDebris = () => {
     for (const piece of debris) scene.remove(piece.mesh)
@@ -440,6 +452,7 @@ export function createRig(host: HTMLElement): Rig {
         effects.clear()
         lastPose = 0
         shake = squash = kick = buddyKick = 0
+        sinceLand = sinceFall = Infinity
       }
       const dt = Math.max(0, Math.min(0.1, now - lastTime))
       lastTime = now
@@ -450,6 +463,17 @@ export function createRig(host: HTMLElement): Rig {
           else buddyKick = 1
         } else if (event.type === 'crateOpened') {
           if (!reduced) burst(laneX(event.lane), -event.z, crateDebris(event.upgrade))
+        }
+        if (event.type === 'jumped') {
+          airPose = onTwos(now, CONFIG.style.animationFps)
+        } else if (event.type === 'landed') {
+          sinceLand = 0
+          if (!reduced) {
+            for (const side of [-1, 1]) effects.spawn('dust', playerX(state.player) + side * 0.3, 0.3, 0.5, 1.2, side < 0)
+          }
+        } else if (event.type === 'fellIn') {
+          sinceFall = 0
+          effects.spawn('fall', laneX(event.lane), 0.6, -0.4, reduced ? 0.7 : 1)
         }
         if (event.type === 'damaged') {
           squash = 1
@@ -473,6 +497,8 @@ export function createRig(host: HTMLElement): Rig {
       shake = Math.max(0, shake - dt / 0.3)
       squash = Math.max(0, squash - dt / 0.25)
       kick = Math.max(0, kick - dt / 0.1)
+      sinceLand += dt
+      sinceFall += dt
       buddyKick = Math.max(0, buddyKick - dt / 0.1)
 
       // Scenery slides towards the camera and wraps.
@@ -498,9 +524,38 @@ export function createRig(host: HTMLElement): Rig {
       // Lean into a lane change.
       sarge.root.rotation.z = p.slide < 1 ? Math.sign(laneX(p.lane) - laneX(p.fromLane)) * -0.25 * (1 - p.slide) : 0
       sarge.root.visible = p.safe <= 0 || state.over || Math.floor(now * 10) % 2 === 0
-      const pose = onTwos(now, CONFIG.style.animationFps)
-      sarge.animate(pose, 0, squash, kick)
-      if (!reduced && !state.over) {
+      const fps = CONFIG.style.animationFps
+      const pose = onTwos(now, fps)
+      // Jumps, ducks, landings and falls are posed on twos like everything else he does.
+      let lift = 0
+      let stretch = 1
+      let lean = 0
+      if (p.move === 'jump') {
+        const t = Math.min(1, onTwos(CONFIG.moves.jump - p.moveTime + alpha * CONFIG.step, fps) / CONFIG.moves.jump)
+        lift = CONFIG.moves.jumpHeight * 4 * t * (1 - t)
+        // Stretched tall as he springs up, then tucked a little at the top.
+        stretch = t < 0.2 ? 1.2 : t < 0.7 ? 0.95 : 1.05
+      } else if (p.move === 'duck') {
+        // Down flat at once, helmet first, and back up in the last drawing.
+        const left = onTwos(p.moveTime, fps)
+        stretch = left > 1 / fps ? 0.55 : 0.8
+        lean = -0.4 * (stretch === 0.55 ? 1 : 0.5)
+      }
+      const landing = onTwos(sinceLand, fps)
+      if (landing < LAND_TIME) stretch *= 0.72 + 0.28 * (landing / LAND_TIME)
+      const falling = onTwos(sinceFall, fps)
+      if (falling < FALL_TIME) lift = -0.95 * Math.sin((falling / FALL_TIME) * Math.PI)
+      sarge.root.position.y = lift
+      // Squashing widens him and stretching narrows him, so he keeps his bulk.
+      const wide = 1 / Math.sqrt(stretch)
+      sarge.root.scale.set(SARGE_SCALE * wide, SARGE_SCALE * stretch, SARGE_SCALE * wide)
+      sarge.root.rotation.x = lean
+      // His shadow stays on the road, shrinking and fading as he rises.
+      const height = Math.max(0, lift) / CONFIG.moves.jumpHeight
+      sargeShadow.scale.setScalar(0.72 * (1 - 0.45 * height))
+      ;(sargeShadow.material as THREE.MeshBasicMaterial).opacity = 0.2 * (1 - 0.5 * height)
+      sarge.animate(p.move === 'jump' ? airPose : pose, 0, squash, kick)
+      if (!reduced && !state.over && p.move !== 'jump') {
         // A puff of dust each time a foot comes down, and a sweep of it on a lane change.
         const steps = footfalls(lastPose, pose, SARGE_STRIDE_RATE)
         for (let i = 0; i < Math.min(steps, 2); i++) {
@@ -526,6 +581,25 @@ export function createRig(host: HTMLElement): Rig {
         buddy.animate(onTwos(now + 0.25, CONFIG.style.animationFps), 0, 0, buddyKick)
       }
       buddyHolder.visible = hasBuddy
+
+      // Holes ride the road, each dressed for the theme it was dug in.
+      const holesSeen = new Set<number>()
+      for (const hole of state.holes) {
+        holesSeen.add(hole.id)
+        let view = holes.get(hole.id)
+        if (!view) {
+          view = buildHole(theme, hole.length, hole.id)
+          scene.add(view)
+          holes.set(hole.id, view)
+        }
+        view.position.set(laneX(hole.lane), 0, -(hole.z - CONFIG.scrollSpeed * CONFIG.step * alpha))
+      }
+      for (const [id, view] of holes) {
+        if (holesSeen.has(id)) continue
+        scene.remove(view)
+        disposeHole(view)
+        holes.delete(id)
+      }
 
       // Crates ride the road.
       const cratesSeen = new Set<number>()
@@ -724,7 +798,9 @@ export function createRig(host: HTMLElement): Rig {
       trailMaterial.dispose()
       for (const geometry of [trailGeometry, chevronFill, chevronInk]) geometry.dispose()
       for (const geometry of ringGeometries) geometry.dispose()
+      for (const view of holes.values()) disposeHole(view)
       disposeThemes()
+      disposeHoleMaterials()
       disposeAll(scene)
       disposeShared()
       disposeCrateLabels()
