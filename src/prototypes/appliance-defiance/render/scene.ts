@@ -229,7 +229,8 @@ export function createRig(host: HTMLElement): Rig {
     render(state, events, alpha, reduced) {
       const now = state.time + alpha * CONFIG.step
       // Time runs backwards only when a new game has started: drop leftovers from the old one.
-      if (now < lastTime) {
+      // (A resume can step back by a fraction of a step; that is not a new game.)
+      if (now < lastTime - 0.5) {
         clearDebris()
         shake = squash = kick = 0
       }
@@ -329,6 +330,8 @@ export function createRig(host: HTMLElement): Rig {
       disposeAll(scene)
       disposeGeometries()
       renderer.dispose()
+      // Hand the WebGL context back now; browsers allow only a handful at once.
+      renderer.forceContextLoss()
       renderer.domElement.remove()
     },
   }

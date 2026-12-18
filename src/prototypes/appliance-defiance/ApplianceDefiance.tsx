@@ -104,12 +104,15 @@ export function ApplianceDefiance(_props: PrototypeProps) {
 
   const resume = () => {
     stepper.current.reset()
+    alpha.current = 0
     setScreen('playing')
     root.current?.focus()
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (failed) return
+    // Keys count only while this window is the focused one, and never with a modifier held.
+    if (failed || !frame.focused) return
+    if (event.altKey || event.ctrlKey || event.metaKey) return
     const confirm = CONFIRM_KEYS.includes(event.key)
     const pause = PAUSE_KEYS.includes(event.key)
     const steerKey = ['ArrowLeft', 'ArrowRight', 'a', 'A', 'd', 'D'].includes(event.key)
@@ -133,7 +136,7 @@ export function ApplianceDefiance(_props: PrototypeProps) {
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     root.current?.focus()
-    if (screen !== 'playing') return
+    if (screen !== 'playing' || event.button !== 0) return
     const box = event.currentTarget.getBoundingClientRect()
     if (steers.current.length < 2) steers.current.push(steerFromPoint(event.clientX - box.left, box.width))
   }
