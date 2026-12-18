@@ -1,0 +1,56 @@
+.search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 168px;
+  height: 34px;
+  padding: 0 10px;
+  color: var(--color-muted);
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+  border-radius: var(--radius-pill);
+  cursor: text;
+}
+
+.search:focus-within {
+  width: 216px;
+  color: var(--color-text);
+  box-shadow: inset 0 0 0 1.5px var(--color-accent);
+}
+
+/* The crafted version differs only by this transition. */
+.crafted {
+  transition:
+    width var(--dur-base) var(--ease-out),
+    box-shadow var(--dur-base) var(--ease-out),
+    color var(--dur-base) var(--ease-out);
+}
+
+.search svg {
+  flex-shrink: 0;
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  font-size: 12px;
+  color: var(--color-text);
+  background: none;
+  border: none;
+  outline: none;
+}
+
+.search input::placeholder {
+  color: var(--color-muted);
+}
+
+.search kbd {
+  flex-shrink: 0;
+  padding: 1px 5px;
+  font: inherit;
+  font-size: 10px;
+  color: var(--color-muted);
+  background: var(--color-panel-solid);
+  border-radius: var(--radius-sm);
+}

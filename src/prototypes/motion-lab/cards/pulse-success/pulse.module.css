@@ -1,0 +1,20 @@
+.button {
+  min-width: 96px;
+}
+
+.saved {
+  background: #1f9d62;
+}
+
+.ring {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: #1f9d62;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.button {
+  isolation: isolate;
+}

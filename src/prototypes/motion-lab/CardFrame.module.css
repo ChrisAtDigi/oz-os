@@ -58,13 +58,13 @@
   position: relative;
   display: grid;
   place-items: center;
-  height: 170px;
+  height: 190px;
   padding: 28px 14px 6px;
   overflow: hidden;
 }
 
 .large .demo {
-  height: 260px;
+  height: 280px;
 }
 
 .caption {
