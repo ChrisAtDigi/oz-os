@@ -10,8 +10,6 @@ export interface AppDefinition {
 }
 
 const defaultApps: AppDefinition[] = [
-  { id: 'files',         label: 'Files',           icon: '📁', defaultWidth: 760,  defaultHeight: 500, pinned: true  },
-  { id: 'dashboard',     label: 'Dashboard',       icon: '📊', defaultWidth: 900,  defaultHeight: 600, pinned: true  },
   { id: 'settings',      label: 'Settings',        icon: '⚙️', defaultWidth: 640,  defaultHeight: 480, pinned: true  },
   { id: 'cryptomonitor', label: 'Crypto Monitor',  icon: '₿',  defaultWidth: 680,  defaultHeight: 520, pinned: true  },
   { id: 'weathercenter', label: 'Weather Center',  icon: '🌤', defaultWidth: 600,  defaultHeight: 480, pinned: true  },

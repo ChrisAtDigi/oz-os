@@ -32,7 +32,7 @@ export async function getAllCountries(): Promise<ApiResult<Country[]>> {
   const url = 'https://restcountries.com/v3.1/all?fields=cca2,name,flag,flags,region,subregion,population,currencies,languages'
   const result = await safeFetch<Country[]>(url)
 
-  if (result.error) {
+  if (result.error !== null) {
     if (cached) return { data: cached.data, error: `Stale — ${result.error}`, fromCache: true, fetchedAt: cached.fetchedAt }
     return { data: null, error: result.error, fromCache: false, fetchedAt: null }
   }

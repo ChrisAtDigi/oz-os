@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import { motion } from 'framer-motion'
 import { useOnClickOutside } from '../../hooks/useOnClickOutside'
+import { useMotion } from '../../motion'
 import styles from './ControlCenter.module.css'
 
 interface Props {
@@ -10,15 +11,16 @@ interface Props {
 export function ControlCenterDropdown({ onClose }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   useOnClickOutside(ref, onClose)
+  const { tokens, t } = useMotion()
 
   return (
     <motion.div
       ref={ref}
       className={styles.panel}
-      initial={{ opacity: 0, y: -8, scale: 0.97 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={{ opacity: 0, y: -8, scale: 0.97 }}
-      transition={{ duration: 0.15, ease: 'easeOut' }}
+      style={{ transformOrigin: 'top right' }}
+      initial={{ opacity: 0, scale: tokens.popScale }}
+      animate={{ opacity: 1, scale: 1, transition: t.base }}
+      exit={{ opacity: 0, scale: tokens.popScale, transition: t.exit }}
     >
       <div className={styles.section}>
         <SliderRow label="Brightness" icon="☀️" defaultValue={80} />

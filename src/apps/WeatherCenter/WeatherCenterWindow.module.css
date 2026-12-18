@@ -47,7 +47,7 @@
   color: var(--color-text);
   font-size: 11px;
   cursor: pointer;
-  transition: background var(--motion-fast);
+  transition: background var(--dur-fast);
   white-space: nowrap;
 }
 
@@ -206,7 +206,7 @@
   color: var(--color-accent);
   font-size: 12px;
   cursor: pointer;
-  transition: background var(--motion-fast);
+  transition: background var(--dur-fast);
 }
 
 .retryBtn:hover { background: var(--color-accent-soft); }

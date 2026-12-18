@@ -38,6 +38,22 @@
   color: #fff;
 }
 
+/*
+ * Reduced motion safety net. Set by MotionProvider when the system asks for
+ * reduced motion or it is forced on from the tuning panel. Anything animated
+ * in plain CSS becomes an instant change.
+ */
+:root[data-reduced-motion='true'] *,
+:root[data-reduced-motion='true'] *::before,
+:root[data-reduced-motion='true'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  transition-delay: 0ms !important;
+  scroll-behavior: auto !important;
+}
+
 /* Typography helpers */
 .text-muted { color: var(--color-muted); }
 .text-accent { color: var(--color-accent); }

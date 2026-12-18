@@ -1,8 +1,6 @@
 import { lazy, Suspense } from 'react'
 
 const appMap: Record<string, React.LazyExoticComponent<React.ComponentType<{ windowId: string }>>> = {
-  files:         lazy(() => import('./Files/FilesApp').then((m) => ({ default: m.FilesApp }))),
-  dashboard:     lazy(() => import('./Dashboard/DashboardApp').then((m) => ({ default: m.DashboardApp }))),
   settings:      lazy(() => import('./Settings/SettingsApp').then((m) => ({ default: m.SettingsApp }))),
   cryptomonitor: lazy(() => import('./CryptoMonitor/CryptoMonitorWindow').then((m) => ({ default: m.CryptoMonitorApp }))),
   weathercenter: lazy(() => import('./WeatherCenter/WeatherCenterWindow').then((m) => ({ default: m.WeatherCenterApp }))),

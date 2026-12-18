@@ -63,7 +63,7 @@
   border: 1px solid var(--color-border);
   position: relative;
   cursor: pointer;
-  transition: background var(--motion-fast) ease;
+  transition: background var(--dur-fast) ease;
   flex-shrink: 0;
 }
 
@@ -80,7 +80,7 @@
   height: 14px;
   border-radius: 50%;
   background: #fff;
-  transition: transform var(--motion-fast) ease;
+  transition: transform var(--dur-fast) ease;
 }
 
 .toggle.on .toggleThumb {

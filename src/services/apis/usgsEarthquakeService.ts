@@ -44,7 +44,7 @@ export async function getRecentEarthquakes(): Promise<ApiResult<Earthquake[]>> {
 
   const result = await safeFetch<USGSResponse>(FEED_URL)
 
-  if (result.error) {
+  if (result.error !== null) {
     if (cached) return { data: cached.data, error: `Stale — ${result.error}`, fromCache: true, fetchedAt: cached.fetchedAt }
     return { data: null, error: result.error, fromCache: false, fetchedAt: null }
   }

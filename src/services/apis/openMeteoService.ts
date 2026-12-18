@@ -94,7 +94,7 @@ export async function getWeather(
 
   const result = await safeFetch<OpenMeteoResponse>(url)
 
-  if (result.error) {
+  if (result.error !== null) {
     if (cached) return { data: cached.data, error: `Stale — ${result.error}`, fromCache: true, fetchedAt: cached.fetchedAt }
     return { data: null, error: result.error, fromCache: false, fetchedAt: null }
   }

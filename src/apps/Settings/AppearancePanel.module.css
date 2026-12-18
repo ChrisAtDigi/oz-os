@@ -47,7 +47,7 @@
   border: 1.5px solid var(--color-border);
   background: var(--color-surface);
   cursor: pointer;
-  transition: border-color var(--motion-fast) ease, background var(--motion-fast) ease;
+  transition: border-color var(--dur-fast) ease, background var(--dur-fast) ease;
   text-align: center;
 }
 
@@ -100,7 +100,7 @@
   border: 1.5px solid var(--color-border);
   background: var(--color-surface);
   cursor: pointer;
-  transition: border-color var(--motion-fast) ease, background var(--motion-fast) ease;
+  transition: border-color var(--dur-fast) ease, background var(--dur-fast) ease;
 }
 
 .themeCard:hover {

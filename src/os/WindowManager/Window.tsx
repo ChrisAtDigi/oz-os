@@ -1,6 +1,7 @@
 import { useRef, type ReactNode } from 'react'
 import { motion } from 'framer-motion'
 import { useWindowStore, type WindowInstance } from '../../stores/windowStore'
+import { useMotion } from '../../motion'
 import styles from './Window.module.css'
 
 interface Props {
@@ -11,6 +12,7 @@ interface Props {
 export function Window({ window: win, children }: Props) {
   const { focusWindow, closeWindow, moveWindow, setWindowState } = useWindowStore()
   const dragStart = useRef<{ mx: number; my: number; wx: number; wy: number } | null>(null)
+  const { tokens, t } = useMotion()
 
   if (win.state === 'minimized') return null
 
@@ -58,10 +60,9 @@ export function Window({ window: win, children }: Props) {
     <motion.div
       className={`${styles.window} ${win.focused ? styles.focused : ''}`}
       style={{ ...style, zIndex: win.zIndex, pointerEvents: 'all' }}
-      initial={{ opacity: 0, scale: 0.92 }}
-      animate={{ opacity: 1, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.88 }}
-      transition={{ duration: 0.15, ease: 'easeOut' }}
+      initial={{ opacity: 0, scale: tokens.popScale }}
+      animate={{ opacity: 1, scale: 1, transition: t.base }}
+      exit={{ opacity: 0, scale: tokens.popScale, transition: t.exit }}
       onMouseDown={() => focusWindow(win.id)}
     >
       {/* Title bar */}

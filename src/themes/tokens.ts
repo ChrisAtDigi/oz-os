@@ -16,9 +16,6 @@ const base = {
   '--radius-pill': '9999px',
   '--shadow-soft': '0 2px 12px rgba(0,0,0,0.18)',
   '--shadow-strong': '0 8px 40px rgba(0,0,0,0.45)',
-  '--motion-fast': '150ms',
-  '--motion-normal': '200ms',
-  '--motion-slow': '320ms',
 }
 
 export const themes: ThemeTokens[] = [

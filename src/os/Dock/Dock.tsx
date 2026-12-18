@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion'
 import { useAppsStore } from '../../stores/appsStore'
 import { useWindowStore } from '../../stores/windowStore'
+import { useMotion } from '../../motion'
 import styles from './Dock.module.css'
 
 export function Dock() {
@@ -48,6 +49,7 @@ interface DockItemProps {
 }
 
 function DockItem({ icon, label, running, onClick }: DockItemProps) {
+  const { t } = useMotion()
   return (
     <motion.button
       className={styles.item}
@@ -55,7 +57,7 @@ function DockItem({ icon, label, running, onClick }: DockItemProps) {
       title={label}
       whileHover={{ scale: 1.2, y: -6 }}
       whileTap={{ scale: 0.92 }}
-      transition={{ type: 'spring', stiffness: 400, damping: 20 }}
+      transition={t.spring.snappy}
     >
       <span className={styles.icon}>{icon}</span>
       {running && <span className={styles.indicator} />}

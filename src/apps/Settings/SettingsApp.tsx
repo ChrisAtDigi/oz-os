@@ -40,7 +40,7 @@ export function SettingsApp({ windowId: _ }: { windowId: string }) {
 function PlaceholderPanel({ title }: { title: string }) {
   return (
     <div className={styles.placeholder}>
-      <span>{title} settings — coming in Phase 2</span>
+      <span>{title} settings — not built yet</span>
     </div>
   )
 }
@@ -49,9 +49,9 @@ function AboutPanel() {
   return (
     <div className={styles.about}>
       <div className={styles.aboutLogo}>OZ</div>
-      <h2 className={styles.aboutName}>OZ-UI</h2>
-      <p className={styles.aboutDesc}>Data Intelligence Command Center</p>
-      <p className={styles.aboutVersion}>Phase 1.0 · Built with React + Vite + Zustand</p>
+      <h2 className={styles.aboutName}>OZ-OS</h2>
+      <p className={styles.aboutDesc}>A workbench for building and testing ideas</p>
+      <p className={styles.aboutVersion}>Work in progress · React + Vite + Framer Motion</p>
     </div>
   )
 }

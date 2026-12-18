@@ -40,7 +40,7 @@
   height: 42px;
   border-radius: var(--radius-md);
   background: transparent;
-  transition: background var(--motion-fast) ease;
+  transition: background var(--dur-fast) ease;
 }
 
 .item:hover {

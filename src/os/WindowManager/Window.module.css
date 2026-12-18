@@ -46,7 +46,7 @@
   height: 12px;
   border-radius: 50%;
   cursor: pointer;
-  transition: opacity var(--motion-fast) ease, filter var(--motion-fast) ease;
+  transition: opacity var(--dur-fast) ease, filter var(--dur-fast) ease;
   opacity: 0.85;
 }
 
