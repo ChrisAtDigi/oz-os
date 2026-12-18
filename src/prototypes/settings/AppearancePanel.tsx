@@ -3,11 +3,13 @@ import { useTheme } from '../../themes/ThemeProvider'
 import { useVibe } from '../../vibes/VibeProvider'
 import { themes } from '../../themes/tokens'
 import { vibes } from '../../vibes/types'
+import { useThemeStore } from '../../stores/themeStore'
 import styles from './AppearancePanel.module.css'
 
 export function AppearancePanel() {
   const { themeId, setTheme } = useTheme()
   const { vibeId, setVibe } = useVibe()
+  const custom = useThemeStore((s) => s.customVars)
 
   return (
     <div className={styles.root}>
@@ -39,12 +41,13 @@ export function AppearancePanel() {
         <h3 className={styles.sectionTitle}>Color Theme</h3>
         <p className={styles.sectionDesc}>
           Themes define the color palette and accent colors.
+          {custom && " A custom palette from the Colour Tool is active; pick a theme to clear it."}
         </p>
         <div className={styles.themeGrid}>
           {themes.map((t) => (
             <button
               key={t.id}
-              className={`${styles.themeCard} ${themeId === t.id ? styles.selected : ''}`}
+              className={`${styles.themeCard} ${!custom && themeId === t.id ? styles.selected : ''}`}
               onClick={() => setTheme(t.id)}
             >
               <ThemeSwatch vars={t.vars} />

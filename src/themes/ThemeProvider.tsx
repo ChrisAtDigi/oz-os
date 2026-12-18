@@ -10,17 +10,18 @@ interface ThemeContextValue {
 const ThemeContext = createContext<ThemeContextValue | null>(null)
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const { themeId, setTheme } = useThemeStore()
+  const { themeId, setTheme, customVars } = useThemeStore()
 
   useEffect(() => {
     const theme = themes.find((t) => t.id === themeId)
     if (!theme) return
 
     const root = document.documentElement
-    Object.entries(theme.vars).forEach(([key, value]) => {
+    // A custom palette from the colour tool is laid over the chosen theme.
+    Object.entries({ ...theme.vars, ...(customVars ?? {}) }).forEach(([key, value]) => {
       root.style.setProperty(key, value)
     })
-  }, [themeId])
+  }, [themeId, customVars])
 
   return (
     <ThemeContext.Provider value={{ themeId, setTheme }}>
