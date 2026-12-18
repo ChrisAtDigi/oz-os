@@ -30,8 +30,11 @@ export function moveProjectiles(state: GameState, events: GameEvent[]): void {
   for (const shot of state.projectiles) {
     shot.age += CONFIG.step
     if (shot.kind === 'spray') {
-      // The blender's spray arrives with the blender (a later stage); until then it simply fades.
-      if (shot.age < CONFIG.projectiles.spray.life) kept.push(shot)
+      // The blender's spray fills its lane from the blender to the line for its whole life:
+      // Sarge is hurt if he is in that lane at any moment of it, whatever he is doing.
+      if (shot.age > CONFIG.projectiles.spray.life) continue
+      if (shot.lane === state.player.lane) hurt(state, CONFIG.health.projectile, 'projectile', events)
+      kept.push(shot)
       continue
     }
     shot.z -= projectileSpeed(shot) * CONFIG.step

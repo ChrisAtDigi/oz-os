@@ -117,3 +117,51 @@ describe('stages', () => {
     expect(spawnInterval(30, 60)).toBeGreaterThan(0.1)
   })
 })
+
+describe('the endless loop', () => {
+  it('stage 6 uses the garden again with every kind and higher hp', () => {
+    const g = untouchable(8)
+    g.stage = 5
+    g.stageTime = CONFIG.stageLength - CONFIG.step / 2
+    const events: GameEvent[] = []
+    step(g, { steer: 0 }, events)
+    expect(events).toContainEqual({ type: 'stageStarted', stage: 6, theme: 'garden' })
+    const kinds = new Set<EnemyKind>()
+    const known = new Set<number>()
+    for (let i = 0; i < Math.round(70 / CONFIG.step); i++) {
+      step(g, { steer: 0 }, [])
+      for (const e of g.enemies) {
+        if (known.has(e.id)) continue
+        known.add(e.id)
+        kinds.add(e.kind)
+        expect(e.maxHp).toBe(Math.round(CONFIG.enemies[e.kind].hp * lapScale(6).hp))
+        if (e.kind === 'toaster') expect(e.maxHp).toBeGreaterThan(CONFIG.enemies.toaster.hp)
+      }
+    }
+    expect(g.stage).toBe(6)
+    expect([...kinds].sort()).toEqual([...ALL_KINDS].sort())
+  })
+
+  it('stages 4 and 5 bring the fridge and the blender, alone at first', () => {
+    for (const [stage, newcomer] of [
+      [3, 'fridge'],
+      [4, 'blender'],
+    ] as const) {
+      const g = untouchable(6)
+      g.stage = stage
+      g.stageTime = CONFIG.stageLength - CONFIG.step / 2
+      const kinds: EnemyKind[] = []
+      const known = new Set<number>()
+      for (let i = 0; i < Math.round(60 / CONFIG.step); i++) {
+        step(g, { steer: 0 }, [])
+        for (const e of g.enemies) {
+          if (known.has(e.id)) continue
+          known.add(e.id)
+          kinds.push(e.kind)
+        }
+      }
+      expect(kinds.slice(0, CONFIG.newcomerSolo).every((k) => k === newcomer)).toBe(true)
+      expect(kinds.slice(CONFIG.newcomerSolo).some((k) => k !== newcomer)).toBe(true)
+    }
+  })
+})

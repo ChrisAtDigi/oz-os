@@ -8,7 +8,7 @@ import { effectFrame } from './timing'
  * here in code, at start-up, so there are no image files.
  */
 
-export type EffectKind = 'impact' | 'boom' | 'blast' | 'steam' | 'dust' | 'skid' | 'fall' | 'splash' | 'pop' | 'smear'
+export type EffectKind = 'impact' | 'boom' | 'blast' | 'steam' | 'dust' | 'skid' | 'fall' | 'splash' | 'pop' | 'smear' | 'smoothie'
 
 /** Drawings per second. Matches the characters, who also move on twos. */
 const FPS = 12
@@ -307,6 +307,33 @@ const SPECS: Record<EffectKind, Spec> = {
     },
   },
 
+  // The blender's spray: a pink burst of smoothie, gobbets flung up and splatting down.
+  smoothie: {
+    px: 192,
+    size: 2.2,
+    frames: 7,
+    grounded: true,
+    draw(ctx, f) {
+      const rand = wobble(101 + (f % 2))
+      const t = (f + 1) / 7
+      const fade = f < 5 ? 1 : 1 - (f - 4) * 0.3
+      // A splat on the road that spreads, and gobbets thrown up above it.
+      const splat: Puff[] = Array.from({ length: 6 }, (_, i) => {
+        const a = (i / 6) * Math.PI * 2 + rand() * 0.5
+        const d = 0.1 + t * 0.2
+        return { x: 0.5 + Math.cos(a) * d, y: 0.74 + Math.sin(a) * d * 0.3, r: (0.06 + rand() * 0.04) * fade }
+      })
+      cloud(ctx, splat, '#ffb3d6', '#ff6fa8', 0.025 * fade)
+      if (f > 5) return
+      const gobs: Puff[] = Array.from({ length: 5 }, (_, i) => {
+        const a = -Math.PI / 2 + (i / 4 - 0.5) * 1.8 + (rand() - 0.5) * 0.3
+        const d = 0.12 + t * 0.34
+        return { x: 0.5 + Math.cos(a) * d, y: 0.66 + Math.sin(a) * d + t * t * 0.3, r: (0.05 + rand() * 0.03) * fade }
+      })
+      cloud(ctx, gobs, '#ffc4e0', '#ff6fa8', 0.022)
+    },
+  },
+
   // The shield bubble used up: the bubble's ring breaks into curved shards flying outward.
   pop: {
     px: 192,
@@ -565,5 +592,49 @@ export function bubbleTexture(): THREE.CanvasTexture {
   ctx.fill()
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
+  return texture
+}
+
+/**
+ * A strip laid down a lane, drawn once and repeated along it: the blender's
+ * smoothie (pink, with lumps and ink edges) or its warning (yellow and black
+ * hazard stripes). One repeat covers 2m of road.
+ */
+export function laneStripTexture(kind: 'smoothie' | 'warning'): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas')
+  canvas.width = 64
+  canvas.height = 128
+  const ctx = canvas.getContext('2d')!
+  if (kind === 'warning') {
+    ctx.fillStyle = '#ffd23f'
+    ctx.fillRect(0, 0, 64, 128)
+    ctx.fillStyle = INK
+    for (let y = -64; y < 160; y += 40) {
+      ctx.beginPath()
+      ctx.moveTo(0, y)
+      ctx.lineTo(64, y + 32)
+      ctx.lineTo(64, y + 52)
+      ctx.lineTo(0, y + 20)
+      ctx.closePath()
+      ctx.fill()
+    }
+  } else {
+    ctx.fillStyle = '#ff8fc0'
+    ctx.fillRect(0, 0, 64, 128)
+    const rand = wobble(113)
+    for (let i = 0; i < 9; i++) {
+      ctx.fillStyle = i % 3 ? '#ffc4e0' : '#e85a96'
+      ctx.beginPath()
+      ctx.arc(8 + rand() * 48, rand() * 128, 4 + rand() * 6, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  }
+  // Ink down both long edges.
+  ctx.fillStyle = INK
+  ctx.fillRect(0, 0, 5, 128)
+  ctx.fillRect(59, 0, 5, 128)
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping
   return texture
 }

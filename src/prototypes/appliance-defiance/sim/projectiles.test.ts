@@ -172,3 +172,106 @@ describe('projectiles', () => {
     expect(g.darts.length).toBeGreaterThan(0)
   })
 })
+
+function shooter(g: GameState, kind: 'fridge' | 'blender', lane: number, z: number): Enemy {
+  const e = newEnemy(g, kind, lane, z)
+  g.enemies.push(e)
+  return e
+}
+
+function spray(id: number, lane: number, z: number): Projectile {
+  return { id, kind: 'spray', lane, z, age: 0 }
+}
+
+describe('the fridge', () => {
+  it('the fridge opens before it fires ice', () => {
+    const g = quietGame()
+    g.player.safe = 1e9
+    const f = shooter(g, 'fridge', 1, CONFIG.roadLength)
+    const seen = runUntil(g, 30, (e) => e.type === 'shotFired')
+    const warned = seen.find((s) => s.event.type === 'shotWarned')!
+    const fired = seen.find((s) => s.event.type === 'shotFired')!
+    expect(warned.event).toEqual({ type: 'shotWarned', id: f.id, lane: 1 })
+    expect(fired.event).toEqual(expect.objectContaining({ type: 'shotFired', kind: 'ice', lane: 1 }))
+    expect(fired.at - warned.at).toBeGreaterThanOrEqual(CONFIG.shooting.minTell - 1e-6)
+    expect(f.z).toBeLessThanOrEqual(CONFIG.enemies.fridge.stopAt)
+    expect(f.z).toBeGreaterThan(CONFIG.enemies.fridge.stopAt - 0.2)
+  })
+
+  it('fires its shots, then walks on', () => {
+    const g = quietGame()
+    g.player.safe = 1e9
+    shooter(g, 'fridge', 1, CONFIG.enemies.fridge.stopAt + 0.01)
+    const seen = runUntil(g, 20)
+    expect(seen.filter((s) => s.event.type === 'shotFired')).toHaveLength(CONFIG.enemies.fridge.shots)
+  })
+
+  it('jumping avoids ice, ducking does not', () => {
+    const jumped = quietGame()
+    jumped.projectiles.push({ id: 95, kind: 'ice', lane: 1, z: 1, age: 0 })
+    runUntil(jumped, 0.5, () => false, { steer: 0, jump: true })
+    expect(jumped.player.health).toBe(CONFIG.health.max)
+    expect(jumped.projectiles).toHaveLength(0)
+
+    const ducked = quietGame()
+    ducked.projectiles.push({ id: 96, kind: 'ice', lane: 1, z: 1, age: 0 })
+    runUntil(ducked, 0.5, () => false, { steer: 0, duck: true })
+    expect(ducked.player.health).toBe(CONFIG.health.max - CONFIG.health.projectile)
+  })
+})
+
+describe('the blender', () => {
+  it('stops, warns down its lane, then sprays it', () => {
+    const g = quietGame()
+    g.player.safe = 1e9
+    const b = shooter(g, 'blender', 1, CONFIG.roadLength)
+    const seen = runUntil(g, 30, (e) => e.type === 'shotFired')
+    const warned = seen.find((s) => s.event.type === 'shotWarned')!
+    const fired = seen.find((s) => s.event.type === 'shotFired')!
+    expect(warned.event).toEqual({ type: 'shotWarned', id: b.id, lane: 1 })
+    expect(fired.event).toEqual(expect.objectContaining({ type: 'shotFired', kind: 'spray', lane: 1 }))
+    expect(fired.at - warned.at).toBeGreaterThanOrEqual(CONFIG.shooting.minTell - 1e-6)
+    expect(b.z).toBeLessThanOrEqual(CONFIG.enemies.blender.stopAt)
+  })
+
+  it('neither jumping nor ducking avoids the spray', () => {
+    for (const move of [{ jump: true }, { duck: true }]) {
+      const g = quietGame()
+      g.projectiles.push(spray(97, 1, 15))
+      runUntil(g, 0.2, () => false, { steer: 0, ...move })
+      expect(g.player.health).toBe(CONFIG.health.max - CONFIG.health.projectile)
+    }
+  })
+
+  it('the blender’s spray covers the lane for its life', () => {
+    // Sarge steps into the sprayed lane part-way through: he is hurt.
+    const g = quietGame()
+    g.player.lane = g.player.fromLane = 0
+    g.projectiles.push(spray(98, 1, 15))
+    runUntil(g, CONFIG.projectiles.spray.life * 0.4)
+    expect(g.player.health).toBe(CONFIG.health.max)
+    expect(g.projectiles).toHaveLength(1)
+    runUntil(g, 0.25, () => false, { steer: 1 })
+    expect(g.player.health).toBe(CONFIG.health.max - CONFIG.health.projectile)
+
+    // Once its life is over it is gone, and the lane is safe again.
+    const h = quietGame()
+    h.player.lane = h.player.fromLane = 0
+    h.projectiles.push(spray(99, 1, 15))
+    runUntil(h, CONFIG.projectiles.spray.life + 0.05)
+    expect(h.projectiles).toHaveLength(0)
+    runUntil(h, 0.3, () => false, { steer: 1 })
+    expect(h.player.health).toBe(CONFIG.health.max)
+  })
+
+  it('the spray misses a Sarge who left the lane during the tell', () => {
+    const g = quietGame()
+    const b = shooter(g, 'blender', 1, CONFIG.enemies.blender.stopAt + 0.01)
+    runUntil(g, 5, (e) => e.type === 'shotWarned')
+    expect(b.state).toBe('tell')
+    runUntil(g, 0.1, () => false, { steer: -1 })
+    const seen = runUntil(g, 2)
+    expect(seen.some((s) => s.event.type === 'shotFired' && s.event.kind === 'spray' && s.event.lane === 1)).toBe(true)
+    expect(g.player.health).toBe(CONFIG.health.max)
+  })
+})

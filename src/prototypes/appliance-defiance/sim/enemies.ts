@@ -19,6 +19,8 @@ export function newEnemy(state: GameState, kind: EnemyKind, lane: number, z: num
 /** What a shooting appliance does, or null for one that only walks. */
 export function shooterSpec(kind: EnemyKind): { stopAt: number; shots: number; between: number; projectile: ProjectileKind } | null {
   if (kind === 'microwave') return { ...CONFIG.enemies.microwave, projectile: 'popcorn' }
+  if (kind === 'fridge') return { ...CONFIG.enemies.fridge, projectile: 'ice' }
+  if (kind === 'blender') return { ...CONFIG.enemies.blender, projectile: 'spray' }
   return null
 }
 

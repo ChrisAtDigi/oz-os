@@ -7,9 +7,9 @@ import { enemySpeed, hitLane, isAngry, SIDESTEP_WIND, sidestepProgress } from '.
 import { shotSpeed as shotSpeedOf } from '../sim/player'
 import { stageSpec } from '../sim/stages'
 import type { Enemy, EnemyKind, GameEvent, GameState, ProjectileKind, ThemeId, UpgradeKind, WeaponKind } from '../sim/types'
-import { buildKettle, buildMicrowave, buildVacuum } from './appliances'
+import { buildBlender, buildFridge, buildKettle, buildMicrowave, buildVacuum } from './appliances'
 import { buildSarge, buildToaster, SARGE_STRIDE_RATE, type Character } from './characters'
-import { bubbleTexture, createEffects, trailTexture } from './effects'
+import { bubbleTexture, createEffects, laneStripTexture, trailTexture } from './effects'
 import { footfalls, onTwos } from './timing'
 import { buildCrate, crateColour, disposeCrateLabels, type CrateView } from './crate'
 import { laneX, playerX } from './layout'
@@ -82,11 +82,16 @@ const BUILDERS: Partial<Record<EnemyKind, () => Character>> = {
   kettle: buildKettle,
   vacuum: buildVacuum,
   microwave: buildMicrowave,
+  fridge: buildFridge,
+  blender: buildBlender,
 }
 
 /** Height each kind of projectile travels at: popcorn at head height, ice along the ground. */
 const PROJECTILE_Y: Record<ProjectileKind, number> = { popcorn: 1.5, ice: 0.3, spray: 0.6 }
 const POPCORN = [0xfff3d6, 0xffe08a]
+const ICE = { cube: 0xbfeaff, glint: 0xffffff }
+/** Metres of road one repeat of a lane strip (smoothie, warning) covers. */
+const STRIP_REPEAT = 2
 /** The warning on the road at Sarge's line, in the lane a shooter is about to fire down. */
 const WARNING = { fill: 0xffd23f, alt: 0xff5a3c, ink: 0x1f1a24 }
 
@@ -413,6 +418,54 @@ export function createRig(host: HTMLElement): Rig {
   const trailMaterial = new THREE.MeshBasicMaterial({ map: trailTexture(), transparent: true, depthWrite: false })
   trailMaterial.userData.shared = true
   const shots = new Map<number, { root: THREE.Group; cluster: THREE.Group; z: number }>()
+  // Ice: a faceted pale-blue cube that slides along the ground with a glint on it.
+  const iceMaterial = flatMaterial(ICE.cube)
+  iceMaterial.userData.shared = true
+  const glintMaterial = flatMaterial(ICE.glint)
+  glintMaterial.userData.shared = true
+  const iceGeometry = new THREE.IcosahedronGeometry(0.32, 0)
+  const makeIce = () => {
+    const root = new THREE.Group()
+    const cluster = new THREE.Group()
+    const cube = new THREE.Mesh(iceGeometry, iceMaterial)
+    cube.scale.set(1, 0.8, 1)
+    const glint = new THREE.Mesh(boxGeometry(0.1, 0.1, 0.1), glintMaterial)
+    glint.position.set(-0.1, 0.16, 0.12)
+    cluster.add(cube, glint)
+    addOutlines(cluster, 0.03)
+    const trail = new THREE.Mesh(trailGeometry, trailMaterial)
+    trail.rotation.x = -Math.PI / 2
+    trail.position.set(0, -0.2, -1.25)
+    trail.renderOrder = 1
+    root.add(cluster, trail)
+    return { root, cluster }
+  }
+
+  // The blender's spray, and the stripe that warns of it: flat strips down a lane from the blender to the line.
+  const stripMaterial = (kind: 'smoothie' | 'warning') => {
+    const material = new THREE.MeshBasicMaterial({ map: laneStripTexture(kind), transparent: true, depthWrite: false })
+    material.userData.shared = true
+    return material
+  }
+  const smoothieMaterial = stripMaterial('smoothie')
+  const stripeMaterial = stripMaterial('warning')
+  /** A strip `length` metres long lying on the road, its near end at z = 0. Its geometry is its own. */
+  const makeStrip = (material: THREE.MeshBasicMaterial, length: number, width: number, y: number) => {
+    const geometry = new THREE.PlaneGeometry(width, length)
+    const uv = geometry.attributes.uv
+    for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * (length / STRIP_REPEAT))
+    const mesh = new THREE.Mesh(geometry, material)
+    mesh.rotation.x = -Math.PI / 2
+    mesh.position.set(0, y, -length / 2)
+    mesh.renderOrder = 1
+    return mesh
+  }
+  const freeStrip = (mesh: THREE.Mesh) => {
+    scene.remove(mesh)
+    mesh.geometry.dispose()
+  }
+  const sprays = new Map<number, THREE.Mesh>()
+  const stripes = new Map<number, THREE.Mesh>()
   const makePopcorn = () => {
     const root = new THREE.Group()
     const cluster = new THREE.Group()
@@ -814,7 +867,21 @@ export function createRig(host: HTMLElement): Rig {
         }
         // Far enough ahead of Sarge that his own body never hides it.
         warning.position.set(laneX(enemy.lane), 0, -4.2)
+        // A blender also paints a warning stripe down the whole lane it is about to spray.
+        if (enemy.kind === 'blender' && !stripes.has(enemy.id)) {
+          const stripe = makeStrip(stripeMaterial, enemy.z, CONFIG.laneWidth * 0.5, 0.03)
+          stripe.position.x = laneX(enemy.lane)
+          scene.add(stripe)
+          stripes.set(enemy.id, stripe)
+        }
       }
+      for (const [id, stripe] of stripes) {
+        if (warned.has(id)) continue
+        freeStrip(stripe)
+        stripes.delete(id)
+      }
+      // The stripe flashes on twos; held steady with reduced motion.
+      stripeMaterial.opacity = reduced ? 0.85 : Math.floor((now * CONFIG.style.animationFps) / 2) % 2 ? 0.45 : 0.95
       for (const [id, warning] of warnings) {
         if (warned.has(id)) continue
         scene.remove(warning)
@@ -826,21 +893,45 @@ export function createRig(host: HTMLElement): Rig {
 
       // Projectiles.
       const shotsSeen = new Set<number>()
+      const spraysSeen = new Set<number>()
       for (const shot of state.projectiles) {
-        if (shot.kind === 'spray') continue
+        if (shot.kind === 'spray') {
+          spraysSeen.add(shot.id)
+          if (!sprays.has(shot.id)) {
+            const strip = makeStrip(smoothieMaterial, shot.z, CONFIG.laneWidth * 0.85, 0.05)
+            strip.position.x = laneX(shot.lane)
+            scene.add(strip)
+            sprays.set(shot.id, strip)
+            // Splashes thrown up all along the lane as it hits.
+            for (let z = 1; z < shot.z; z += reduced ? 5 : 2.5) {
+              effects.spawn('smoothie', laneX(shot.lane), 0.7, -z, reduced ? 0.6 : 0.9 + (z % 2) * 0.1, z % 5 < 2.5)
+            }
+          }
+          // The smoothie surges down the lane towards Sarge, a drawing at a time.
+          const strip = sprays.get(shot.id)!
+          const map = (strip.material as THREE.MeshBasicMaterial).map!
+          if (!reduced) map.offset.y = -onTwos(now, CONFIG.style.animationFps) * 2
+          continue
+        }
         shotsSeen.add(shot.id)
         let view = shots.get(shot.id)
         if (!view) {
-          view = { ...makePopcorn(), z: shot.z }
+          view = { ...(shot.kind === 'ice' ? makeIce() : makePopcorn()), z: shot.z }
           scene.add(view.root)
           shots.set(shot.id, view)
         }
         const z = shot.z - CONFIG.projectiles[shot.kind].speed * CONFIG.step * alpha
         view.z = z
         view.root.position.set(laneX(shot.lane), PROJECTILE_Y[shot.kind], -z)
-        // Tumbling, on twos.
+        // Popcorn tumbles; ice slides, turning slowly and wobbling. Both on twos.
         const spin = onTwos(now, CONFIG.style.animationFps) * 9 + shot.id
-        view.cluster.rotation.set(spin, spin * 0.7, 0)
+        if (shot.kind === 'ice') view.cluster.rotation.set(0, spin * 0.3, Math.sin(spin) * 0.1)
+        else view.cluster.rotation.set(spin, spin * 0.7, 0)
+      }
+      for (const [id, strip] of sprays) {
+        if (spraysSeen.has(id)) continue
+        freeStrip(strip)
+        sprays.delete(id)
       }
       for (const [id, view] of shots) {
         if (shotsSeen.has(id)) continue
@@ -909,7 +1000,13 @@ export function createRig(host: HTMLElement): Rig {
 
     dispose() {
       effects.dispose()
-      for (const material of [...popcornMaterials, warningFill, warningInk]) material.dispose()
+      for (const material of [...popcornMaterials, warningFill, warningInk, iceMaterial, glintMaterial]) material.dispose()
+      for (const material of [smoothieMaterial, stripeMaterial]) {
+        material.map?.dispose()
+        material.dispose()
+      }
+      for (const strip of [...sprays.values(), ...stripes.values()]) strip.geometry.dispose()
+      iceGeometry.dispose()
       trailMaterial.map?.dispose()
       trailMaterial.dispose()
       for (const geometry of [trailGeometry, chevronFill, chevronInk, bandGeometry, bombGeometry, bubbleGlobe.geometry]) geometry.dispose()

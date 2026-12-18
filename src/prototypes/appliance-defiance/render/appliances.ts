@@ -220,3 +220,146 @@ export function buildMicrowave(): Character {
     },
   }
 }
+
+const FRIDGE = {
+  body: 0xdfe8ee,
+  trim: 0xb7c3cc,
+  handle: 0x8d97a6,
+  dark: 0x1f1a24,
+  inside: 0xbfeaff,
+  feet: 0x3b3f4a,
+  magnets: [0xff5d73, 0xffc83d],
+}
+
+/**
+ * The fridge: a tall pale box on little feet, a small freezer door on top and a
+ * big door below with the face on it. Its eyebrows are two fridge magnets. Its
+ * tell (`mood` above 0) swings the freezer door open on a cold blue light.
+ */
+export function buildFridge(): Character {
+  const root = new THREE.Group()
+  const body = place(root, new THREE.Group(), 0, 0, 0)
+
+  const legs = [-1, 1].map((side) => {
+    const leg = place(body, limb(0.18, 0.18, 0.2, FRIDGE.feet), side * 0.34, 0.2, 0)
+    place(leg, block(0.24, 0.08, 0.3, FRIDGE.feet), 0, -0.18, 0.04)
+    return leg
+  })
+
+  const cabinet = place(body, new THREE.Group(), 0, 0.2, 0)
+  place(cabinet, block(0.96, 1.9, 0.78, FRIDGE.body), 0, 0.95, 0)
+  // The seam between the doors.
+  place(cabinet, block(0.98, 0.05, 0.04, FRIDGE.trim), 0, 1.36, 0.4)
+  // The big lower door's handle, down the right.
+  place(cabinet, block(0.07, 0.5, 0.08, FRIDGE.handle), 0.38, 0.95, 0.44)
+  // The freezer: a cold inside behind a door hinged on the left, which swings open for the tell.
+  const inside = flatMaterial(FRIDGE.inside)
+  place(cabinet, new THREE.Mesh(boxGeometry(0.8, 0.44, 0.04), inside), 0, 1.64, 0.38)
+  const hinge = place(cabinet, new THREE.Group(), -0.47, 1.64, 0.41)
+  place(hinge, block(0.94, 0.48, 0.06, FRIDGE.body), 0.47, 0, 0)
+  place(hinge, block(0.36, 0.07, 0.08, FRIDGE.handle), 0.62, -0.17, 0.06)
+  // The face on the lower door: dot eyes, magnet eyebrows slanting cross, and a flat grumpy mouth.
+  for (const side of [-1, 1]) {
+    place(cabinet, block(0.1, 0.12, 0.04, FRIDGE.dark), side * 0.17, 1.05, 0.4)
+    const magnet = place(cabinet, block(0.22, 0.1, 0.06, FRIDGE.magnets[side < 0 ? 0 : 1]), side * 0.17, 1.2, 0.41)
+    magnet.rotation.z = side * 0.35
+  }
+  place(cabinet, block(0.3, 0.05, 0.04, FRIDGE.dark), 0, 0.82, 0.4)
+
+  root.scale.setScalar(1.2)
+  addOutlines(root)
+  const materials = shadedMaterials(root)
+
+  return {
+    root,
+    animate(t, flash, squash, _kick = 0, mood = 0) {
+      // A heavy, slow shuffle; it plants its feet to fire.
+      const stride = Math.sin(t * 6)
+      const walking = mood > 0 ? 0 : 1
+      legs[0].rotation.x = stride * 0.45 * walking
+      legs[1].rotation.x = -stride * 0.45 * walking
+      cabinet.rotation.z = stride * 0.05 * walking
+      cabinet.position.y = 0.2 + Math.abs(stride) * 0.03 * walking
+      // The freezer door swings open in three drawings as the tell begins.
+      hinge.rotation.y = -Math.min(1, mood) * 1.9
+      applySquash(body, squash)
+      applyFlash(materials, flash)
+      if (flash <= 0) inside.emissive.setRGB(0.45, 0.75, 1).multiplyScalar(mood * 0.8)
+    },
+  }
+}
+
+const BLENDER = {
+  base: 0xff6f61,
+  baseDark: 0xd9534a,
+  jug: 0xf3ead2,
+  smoothie: 0xff8fc0,
+  lid: 0x3b3f4a,
+  blade: 0xd8dde4,
+  dark: 0x1f1a24,
+  button: [0xfff4dc, 0x6fbd5a, 0xffd23f],
+}
+
+/**
+ * The blender: a jug of pink smoothie on a squat motor base with the face and
+ * three buttons on its front. Its tell (`mood` above 0) spins the blades up,
+ * rattles the lid and shakes the whole jug.
+ */
+export function buildBlender(): Character {
+  const root = new THREE.Group()
+  const body = place(root, new THREE.Group(), 0, 0, 0)
+
+  const legs = [-1, 1].map((side) => {
+    const leg = place(body, limb(0.16, 0.2, 0.18, BLENDER.dark), side * 0.26, 0.22, 0)
+    place(leg, block(0.22, 0.08, 0.28, BLENDER.dark), 0, -0.2, 0.04)
+    return leg
+  })
+
+  const base = place(body, new THREE.Group(), 0, 0.22, 0)
+  place(base, new THREE.Mesh(prismGeometry(0.42, 0.5, 0.56, 6), flatMaterial(BLENDER.base)), 0, 0.28, 0)
+  place(base, new THREE.Mesh(prismGeometry(0.5, 0.5, 0.06, 6), flatMaterial(BLENDER.baseDark)), 0, 0.03, 0)
+  BLENDER.button.forEach((colour, i) => place(base, block(0.1, 0.07, 0.05, colour), (i - 1) * 0.15, 0.1, 0.44))
+  // The face on the base: dot eyes, slanted brows, a gritted mouth.
+  for (const side of [-1, 1]) {
+    place(base, block(0.08, 0.1, 0.04, BLENDER.dark), side * 0.13, 0.36, 0.42)
+    const brow = place(base, block(0.18, 0.05, 0.05, BLENDER.dark), side * 0.13, 0.46, 0.41)
+    brow.rotation.z = side * 0.4
+  }
+  place(base, block(0.22, 0.06, 0.04, BLENDER.dark), 0, 0.22, 0.44)
+
+  // The jug: a tapering square jar half full of smoothie, with a handle and a lid.
+  const jug = place(base, new THREE.Group(), 0, 0.56, 0)
+  place(jug, new THREE.Mesh(prismGeometry(0.4, 0.3, 0.76, 4), flatMaterial(BLENDER.jug)), 0, 0.38, 0).rotation.y = Math.PI / 4
+  place(jug, new THREE.Mesh(prismGeometry(0.33, 0.27, 0.36, 4), flatMaterial(BLENDER.smoothie)), 0, 0.2, 0.03).rotation.y =
+    Math.PI / 4
+  place(jug, block(0.08, 0.46, 0.1, BLENDER.lid), 0.38, 0.4, 0)
+  // The blades show at the bottom of the jug, under the smoothie.
+  const blades = place(jug, new THREE.Group(), 0, 0.05, 0.05)
+  for (let i = 0; i < 2; i++) place(blades, block(0.42, 0.03, 0.07, BLENDER.blade), 0, 0, 0).rotation.y = (i * Math.PI) / 2
+  const lid = place(jug, new THREE.Group(), 0, 0.8, 0)
+  place(lid, new THREE.Mesh(prismGeometry(0.32, 0.32, 0.08, 4), flatMaterial(BLENDER.lid)), 0, 0, 0).rotation.y = Math.PI / 4
+  place(lid, block(0.12, 0.1, 0.12, BLENDER.lid), 0, 0.09, 0)
+
+  root.scale.setScalar(1.25)
+  addOutlines(root)
+  const materials = shadedMaterials(root)
+
+  return {
+    root,
+    animate(t, flash, squash, _kick = 0, mood = 0) {
+      const stride = Math.sin(t * 9)
+      const walking = mood > 0 ? 0 : 1
+      legs[0].rotation.x = stride * 0.6 * walking
+      legs[1].rotation.x = -stride * 0.6 * walking
+      base.position.y = 0.22 + Math.abs(stride) * 0.035 * walking
+      // Spinning up: the blades whirl, the jug shakes and the lid jumps on alternate drawings.
+      const beat = Math.round(t * 12) % 2
+      blades.rotation.y = t * (2 + mood * 40)
+      jug.rotation.z = mood * (beat ? 0.06 : -0.06) + stride * 0.04 * walking
+      lid.position.y = 0.8 + mood * beat * 0.1
+      lid.rotation.z = mood * beat * 0.2
+      applySquash(body, squash)
+      applyFlash(materials, flash)
+    },
+  }
+}

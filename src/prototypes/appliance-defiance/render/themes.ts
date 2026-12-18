@@ -247,13 +247,117 @@ function buildJunkyard(parent: THREE.Group, z0: number): void {
   put(lumpGeometry(0.16), JUNK.weeds, -(EDGE + 0.7), 0.08, 13.5)
 }
 
+const SHOWROOM = {
+  tile: 0xf4f6f8,
+  grout: 0xc9d0d9,
+  plinth: 0xffffff,
+  plinthTop: 0xe4e8ee,
+  tag: 0xffd23f,
+  tagInk: 0x1f1a24,
+  string: 0x6b6f78,
+  walls: [0xffc7d6, 0xbfe6ff, 0xfff0b3],
+  stripe: 0xff6f61,
+  goods: [0x9fd3f0, 0xf2c6a0, 0xb07cff, 0x6fbd5a],
+  dark: 0x2a2f3a,
+}
+
+/** The appliance showroom: a tiled floor, white display plinths with goods and price tags, bright walls. */
+function buildShowroom(parent: THREE.Group, z0: number): void {
+  const { box } = placer(parent, z0)
+  for (const side of [-1, 1]) {
+    // Tiles beside the aisle: a grid of grout lines over the floor.
+    for (let z = 0; z < SCENERY_PERIOD; z += 1.6) box(4.6, 0.03, 0.05, SHOWROOM.grout, side * (EDGE + 2.3), 0.01, z)
+    for (const x of [0.4, 2, 3.6]) box(0.05, 0.03, SCENERY_PERIOD, SHOWROOM.grout, side * (EDGE + x), 0.01, SCENERY_PERIOD / 2)
+    // A bright wall at the back of each side, with a stripe along it.
+    const wx = side * (EDGE + 5.2)
+    box(0.3, 3.2, SCENERY_PERIOD, SHOWROOM.walls[side < 0 ? 0 : 1], wx, 1.6, SCENERY_PERIOD / 2)
+    box(0.34, 0.3, SCENERY_PERIOD, SHOWROOM.stripe, wx, 1.1, SCENERY_PERIOD / 2)
+  }
+  /** A plinth with something on show and its price tag hanging off the front. */
+  const plinth = (side: number, z: number, item: number) => {
+    const x = side * (EDGE + 2.2)
+    box(1.3, 0.7, 1.3, SHOWROOM.plinth, x, 0.35, z)
+    box(1.4, 0.08, 1.4, SHOWROOM.plinthTop, x, 0.72, z)
+    const colour = SHOWROOM.goods[item % SHOWROOM.goods.length]
+    // The goods: a little boxy appliance of one kind or another, with a dark window.
+    if (item % 2 === 0) {
+      box(0.8, 0.5, 0.55, colour, x, 1.01, z)
+      box(0.45, 0.32, 0.04, SHOWROOM.dark, x - 0.08, 1.01, z - 0.29)
+    } else {
+      box(0.5, 0.9, 0.5, colour, x, 1.21, z)
+      box(0.52, 0.04, 0.04, SHOWROOM.dark, x, 1.35, z - 0.26)
+    }
+    // The tag: a yellow card on a string, with a line of "price" on it.
+    const tx = x - side * 0.66
+    box(0.02, 0.24, 0.02, SHOWROOM.string, tx, 0.62, z - 0.3)
+    const tag = box(0.06, 0.32, 0.46, SHOWROOM.tag, tx, 0.4, z - 0.3)
+    tag.rotation.x = 0.12
+    box(0.07, 0.05, 0.3, SHOWROOM.tagInk, tx, 0.44, z - 0.3)
+    box(0.07, 0.04, 0.18, SHOWROOM.tagInk, tx, 0.34, z - 0.36)
+  }
+  plinth(-1, 3, 0)
+  plinth(1, 6, 1)
+  plinth(-1, 10, 3)
+  plinth(1, 13.5, 2)
+}
+
+const FACTORY = {
+  stripe: 0xffc83d,
+  stripeDark: 0x1f1a24,
+  roller: 0x8d97a6,
+  frame: 0x4a4f5c,
+  pipe: [0x5c8a86, 0xc2564b, 0x9aa3ad],
+  machine: 0x6b7280,
+  machineDark: 0x3b3f4a,
+  light: 0xff6f61,
+  lamp: 0x6fbd5a,
+}
+
+/** The factory: conveyor edges of rollers, yellow-and-black warning stripes, pipes overhead and machines behind. */
+function buildFactory(parent: THREE.Group, z0: number): void {
+  const { put, box } = placer(parent, z0)
+  for (const side of [-1, 1]) {
+    // The conveyor's edge: a steel frame with rollers along it.
+    const fx = side * (EDGE + 0.4)
+    box(0.5, 0.18, SCENERY_PERIOD, SHOWROOM.dark, fx, 0.09, SCENERY_PERIOD / 2)
+    for (let z = 0.5; z < SCENERY_PERIOD; z += 1) {
+      put(prismGeometry(0.09, 0.09, 0.5, 6), FACTORY.roller, fx, 0.22, z).rotation.z = Math.PI / 2
+    }
+    // A strip of warning stripes on the floor beyond it.
+    const sx = side * (EDGE + 1.1)
+    for (let z = 0; z < SCENERY_PERIOD; z += 0.8) {
+      const stripe = box(0.5, 0.04, 0.34, z % 1.6 < 0.8 ? FACTORY.stripe : FACTORY.stripeDark, sx, 0.02, z)
+      stripe.rotation.y = 0.5
+    }
+    // Pipes along the side on legs, one fat and one thin.
+    const px = side * (EDGE + 2.4)
+    for (let z = 2; z < SCENERY_PERIOD; z += 6) box(0.14, 1.6, 0.14, FACTORY.frame, px, 0.8, z)
+    put(prismGeometry(0.2, 0.2, SCENERY_PERIOD, 8), FACTORY.pipe[side < 0 ? 0 : 1], px, 1.6, SCENERY_PERIOD / 2).rotation.x =
+      Math.PI / 2
+    put(prismGeometry(0.09, 0.09, SCENERY_PERIOD, 6), FACTORY.pipe[2], px + side * 0.3, 1.25, SCENERY_PERIOD / 2).rotation.x =
+      Math.PI / 2
+  }
+  /** A big machine behind the pipes: a block with a dark hatch, a blinking light and a chimney stack. */
+  const machine = (side: number, z: number) => {
+    const x = side * (EDGE + 4.6)
+    box(2.4, 2.6, 3, FACTORY.machine, x, 1.3, z)
+    box(0.06, 1, 1.2, FACTORY.machineDark, x - side * 1.21, 1, z)
+    box(0.1, 0.22, 0.22, FACTORY.light, x - side * 1.22, 2.1, z - 0.9)
+    box(0.1, 0.22, 0.22, FACTORY.lamp, x - side * 1.22, 2.1, z - 0.5)
+    put(prismGeometry(0.26, 0.3, 1.6, 6), FACTORY.machineDark, x + side * 0.5, 3.4, z + 0.6)
+    // Hazard stripes along its base.
+    for (let i = 0; i < 4; i++) box(0.04, 0.24, 0.6, i % 2 ? FACTORY.stripeDark : FACTORY.stripe, x - side * 1.22, 0.14, z - 1.05 + i * 0.7)
+  }
+  machine(-1, 4)
+  machine(1, 11)
+}
+
 export const THEMES: Record<ThemeId, Theme> = {
   garden: { sky: 0xa9def5, fog: 0xa9def5, ground: 0x86cf6c, path: 0xe6d3a8, line: 0xcbb480, kerb: 0xb9b3a6, build: buildGarden },
   street: { sky: 0xbfe0ee, fog: 0xbfe0ee, ground: 0x97c97a, path: 0x8e9099, line: 0xffd23f, kerb: 0xe4e0d6, build: buildStreet },
   junkyard: { sky: 0xe3d3ae, fog: 0xe3d3ae, ground: 0xa88d5f, path: 0x9a7b55, line: 0x7d6244, kerb: 0x6d5f4b, build: buildJunkyard },
-  // Stand-ins until their stages are built: the street and garden in other light.
-  showroom: { sky: 0xeef1f6, fog: 0xeef1f6, ground: 0xdfe4ea, path: 0xf6f6f2, line: 0xc0c6d0, kerb: 0xb8c0cc, build: buildGarden },
-  factory: { sky: 0x8a93a3, fog: 0x8a93a3, ground: 0x5b606b, path: 0x464b55, line: 0xffc83d, kerb: 0xffc83d, build: buildStreet },
+  showroom: { sky: 0xf3e9f7, fog: 0xf3e9f7, ground: 0xe8ecf1, path: 0xfbfbf7, line: 0xc0c6d0, kerb: 0xb8c0cc, build: buildShowroom },
+  factory: { sky: 0x8a93a3, fog: 0x8a93a3, ground: 0x4f545e, path: 0x3c4049, line: 0xffc83d, kerb: 0xffc83d, build: buildFactory },
 }
 
 /** The dark inside of a hole, its ink rim, and the far wall that faces the camera. */

@@ -49,14 +49,15 @@ export const CONFIG = {
      * seconds apart, before walking on.
      */
     microwave: { hp: 5, speed: 3.2, points: 35, stopAt: 18, shots: 3, between: 1.1 },
-    // Not in play yet: they join in later stages.
-    fridge: { hp: 12, speed: 2.2, points: 60 },
-    blender: { hp: 6, speed: 3.6, points: 50 },
+    /** Slow and tough; slides ice cubes along the ground. */
+    fridge: { hp: 12, speed: 2.2, points: 60, stopAt: 20, shots: 2, between: 1.6 },
+    /** Sprays the whole of its lane once, then walks on. */
+    blender: { hp: 6, speed: 3.6, points: 50, stopAt: 16, shots: 1, between: 0 },
   },
   /** A kettle's explosion: reach in metres (lanes are `laneWidth` apart) and the hits it deals appliances and crates. */
   blast: { radius: 2.6, damage: 3 },
-  /** What appliances fire: `speed` in metres a second; the spray fills `length` metres for `life` seconds. */
-  projectiles: { popcorn: { speed: 11 }, ice: { speed: 8 }, spray: { length: 6, life: 0.6 } },
+  /** What appliances fire: `speed` in metres a second; the spray fills its lane, blender to line, for `life` seconds. */
+  projectiles: { popcorn: { speed: 11 }, ice: { speed: 8 }, spray: { life: 0.6 } },
   /**
    * How a shooter fires: it hops into Sarge's lane over `sidestep` seconds, then
    * shows its tell for `tell` seconds (shortened by later laps, never below `minTell`).
