@@ -46,11 +46,11 @@ export const CONFIG = {
     /** Vertical field of view in degrees when the window is portrait. */
     fov: 46,
     /** Height above the road. */
-    height: 11,
+    height: 9.5,
     /** Distance behind Sarge's line. */
-    back: 10.5,
+    back: 9.5,
     /** Distance up the road the camera looks at. */
-    lookAhead: 9,
+    lookAhead: 12,
   },
   maxPixelRatio: 2,
 }

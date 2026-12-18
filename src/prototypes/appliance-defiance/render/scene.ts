@@ -162,7 +162,8 @@ export function createRig(host: HTMLElement): Rig {
   const sarge = buildSarge()
   const sargeHolder = new THREE.Group()
   sarge.root.rotation.y = Math.PI
-  sargeHolder.add(sarge.root, blobShadow(0.5))
+  sarge.root.scale.setScalar(1.3)
+  sargeHolder.add(sarge.root, blobShadow(0.72))
   scene.add(sargeHolder)
 
   const enemies = new Map<number, { character: Character; holder: THREE.Group }>()
@@ -270,7 +271,7 @@ export function createRig(host: HTMLElement): Rig {
         if (!entry) {
           const character = buildToaster()
           const holder = new THREE.Group()
-          holder.add(character.root, blobShadow(0.62))
+          holder.add(character.root, blobShadow(0.72))
           scene.add(holder)
           entry = { character, holder }
           enemies.set(enemy.id, entry)

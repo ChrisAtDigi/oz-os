@@ -87,7 +87,7 @@ export function buildSarge(): Character {
     // Ears.
     place(head, block(0.08, 0.16, 0.14, SARGE.skinShade), side * 0.38, 0.26, 0)
     // The moustache: two long angled blocks that stick out well past the face.
-    const half = place(head, block(0.46, 0.14, 0.14, SARGE.moustache), side * 0.25, 0.13, 0.34)
+    const half = place(head, block(0.62, 0.16, 0.16, SARGE.moustache), side * 0.33, 0.12, 0.34)
     half.rotation.z = side * -0.32
   }
   place(head, block(0.12, 0.14, 0.12, SARGE.skinShade), 0, 0.23, 0.36)
@@ -169,7 +169,7 @@ export function buildToaster(): Character {
     return arm
   })
 
-  root.scale.setScalar(1.12)
+  root.scale.setScalar(1.3)
   const materials = lambertMaterials(root)
 
   return {
