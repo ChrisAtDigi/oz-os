@@ -1,0 +1,50 @@
+.card {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 104px;
+  height: 56px;
+  margin: -28px 0 0 -52px;
+  padding: 0;
+  cursor: pointer;
+  will-change: transform;
+}
+
+.card:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.content {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  padding: 0 10px;
+  will-change: transform;
+}
+
+.content i {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--color-accent);
+}
+
+.content span {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1;
+}
+
+.content b {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--color-surface);
+}
+
+.content b:last-child {
+  width: 60%;
+}

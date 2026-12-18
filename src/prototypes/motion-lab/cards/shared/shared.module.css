@@ -1,0 +1,158 @@
+/* Layout shared by the timing-principle and UX-law cards. */
+
+.belowWrap {
+  position: absolute;
+  top: 30px;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+}
+
+.belowPanel {
+  position: absolute;
+  top: 42px;
+  z-index: 3;
+  min-width: 130px;
+  padding: 4px;
+}
+
+.centerWrap {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.centerPanel {
+  position: absolute;
+  z-index: 3;
+  width: 164px;
+  padding: 12px;
+  box-shadow: var(--shadow-strong);
+}
+
+.option {
+  display: block;
+  width: 100%;
+  padding: 4px 9px;
+  font-size: 11.5px;
+  text-align: left;
+  color: var(--color-text);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.option:hover,
+.option:focus-visible {
+  background: var(--color-accent-soft);
+  outline: none;
+}
+
+.dialogTitle {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.dialogText {
+  display: block;
+  margin: 4px 0 10px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--color-muted);
+}
+
+.dialogButtons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.small {
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-muted);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.smallPrimary {
+  color: #fff;
+  background: var(--color-accent);
+}
+
+.smallDanger {
+  color: #fff;
+  background: #c8322f;
+}
+
+.small:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: 1px;
+}
+
+/* Stage for demos that move things around inside the pane. */
+.stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.readout {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-muted);
+  min-height: 16px;
+}
+
+.readout b {
+  color: var(--color-text);
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 150px;
+  list-style: none;
+}
+
+.rowItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  font-size: 11.5px;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border-radius: var(--radius-sm);
+}
+
+.rowItem i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--color-accent);
+}
+
+.toast {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  margin-left: -74px;
+  width: 148px;
+  padding: 8px 10px;
+  font-size: 11.5px;
+  color: var(--color-text);
+  text-align: center;
+}

@@ -1,0 +1,62 @@
+.prompt {
+  position: absolute;
+  top: 28px;
+  left: 0;
+  right: 0;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--color-text);
+}
+
+.options {
+  position: absolute;
+  top: 52px;
+  left: 50%;
+  width: 172px;
+  margin-left: -86px;
+  display: grid;
+  gap: 5px;
+}
+
+.eight {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.three {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.option {
+  padding: 7px 0;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--color-text);
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+
+.three .option {
+  padding: 16px 0;
+  font-size: 12px;
+}
+
+.option:hover {
+  background: var(--color-accent-soft);
+}
+
+.option:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.readout {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 2px;
+  text-align: center;
+}
