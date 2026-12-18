@@ -82,3 +82,19 @@
   color: var(--color-muted);
   font-size: 11px;
 }
+
+.sysIcon {
+  gap: 6px;
+}
+
+.sysIconOpen {
+  background: var(--color-accent-soft);
+}
+
+.accentDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  box-shadow: 0 0 0 1px var(--color-border);
+}

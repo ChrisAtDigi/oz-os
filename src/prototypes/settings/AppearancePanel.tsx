@@ -4,6 +4,8 @@ import { useVibe } from '../../vibes/VibeProvider'
 import { themes } from '../../themes/tokens'
 import { vibes } from '../../vibes/types'
 import { useThemeStore } from '../../stores/themeStore'
+import { useWallpaperStore, wallpapers, type WallpaperId } from '../../stores/wallpaperStore'
+import { FluidGridPreview } from '../../effects/fluid-grid/FluidGridPreview'
 import styles from './AppearancePanel.module.css'
 
 export function AppearancePanel() {
@@ -56,8 +58,63 @@ export function AppearancePanel() {
           ))}
         </div>
       </section>
+
+      <div className={styles.divider} />
+
+      <WallpaperSection />
     </div>
   )
+}
+
+function WallpaperSection() {
+  const wallpaperId = useWallpaperStore((s) => s.wallpaperId)
+  const interactive = useWallpaperStore((s) => s.interactive)
+  const setWallpaper = useWallpaperStore((s) => s.setWallpaper)
+  const setInteractive = useWallpaperStore((s) => s.setInteractive)
+  const current = wallpapers.find((w) => w.id === wallpaperId)
+
+  return (
+    <section className={styles.section}>
+      <h3 className={styles.sectionTitle}>Desktop Background</h3>
+      <p className={styles.sectionDesc}>What sits behind your windows. Live backgrounds pause while a window is maximised.</p>
+      <div className={styles.wallpaperGrid} role="radiogroup" aria-label="Desktop background">
+        {wallpapers.map((w) => (
+          <button
+            key={w.id}
+            type="button"
+            role="radio"
+            aria-checked={wallpaperId === w.id}
+            className={`${styles.wallpaperCard} ${wallpaperId === w.id ? styles.selected : ''}`}
+            onClick={() => setWallpaper(w.id)}
+          >
+            <WallpaperThumb id={w.id} />
+            <span className={styles.wallpaperLabel}>
+              {w.label}
+              {w.live && <span className={styles.liveBadge}>Live</span>}
+            </span>
+            <span className={styles.wallpaperDesc}>{w.description}</span>
+          </button>
+        ))}
+      </div>
+      {current?.live && (
+        <label className={styles.toggle}>
+          <input type="checkbox" checked={interactive} onChange={(e) => setInteractive(e.target.checked)} />
+          <span>Stir it with the cursor over empty desktop</span>
+        </label>
+      )}
+    </section>
+  )
+}
+
+function WallpaperThumb({ id }: { id: WallpaperId }) {
+  if (id === 'fluid-grid') {
+    return (
+      <div className={`${styles.wallpaperThumb} ${styles.fluidThumb}`}>
+        <FluidGridPreview className={styles.thumbArt} label="Fluid grid preview" />
+      </div>
+    )
+  }
+  return <div className={styles.wallpaperThumb} style={{ background: 'var(--wallpaper, var(--color-bg))' }} />
 }
 
 function VibePreview({ vibeId, active }: { vibeId: string; active: boolean }) {

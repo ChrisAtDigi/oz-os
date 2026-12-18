@@ -292,4 +292,26 @@ Added at the owner's request from a reference video (a smoke-like fluid shown on
 - **Reduced motion:** a single still frame, seeded with fixed plumes to the right of the headline. No loop and no pointer response.
 - **Stops when hidden:** the frame loop runs only while the window is open, visible and the hero is on screen.
 - **Fallback:** without WebGL2 or float render targets, the hero shows a short message in place of the effect.
-- **Tuning:** every number (solver, grid look, cursor, sources, still frame) is in the `SOLVER` and `CONFIG` blocks at the top of `FluidGridHero.tsx`.
+- **Tuning:** every number (solver, grid look, cursor, hover, sources, still frame) is in `FLUID_DEFAULTS` in `src/effects/fluid-grid/scene.ts`.
+- **Hover:** while the cursor is over it, colour builds faster and shows stronger and brighter, and the grid glows softly around the pointer in the cursor's current colour. The boost fades in and out over about a third of a second.
+
+### 12.4 Desktop backgrounds
+
+The desktop can show a live background behind the windows. Settings → Appearance → Desktop Background offers "Theme gradient" (the theme's `--wallpaper`, as before) and "Fluid grid", plus a switch for whether the cursor stirs it. The choice is saved (`oz-os-wallpaper` in local storage).
+
+- **Shared engine:** the fluid grid lives in `src/effects/fluid-grid/` (solver, shaders, `FluidScene`, the `useFluidScene` hook and an SVG preview). The 5.10 hero and the desktop background both use it; the background overrides a few values to sit a little calmer behind windows.
+- **Cursor:** it reacts only when the pointer is over empty desktop, never over a window, the dock or the top bar.
+- **Cost:** the background's code loads only when it is chosen. It stops drawing while any window is maximised, and requestAnimationFrame stops it in a hidden tab. Reduced motion gives one still frame.
+- **Adding another:** add an id to `wallpapers` in `src/stores/wallpaperStore.ts`, render it in `src/os/Desktop.tsx`, and give it a thumbnail in the Appearance panel.
+
+### 12.5 Control Center
+
+The top-right button opens quick settings for things OZ really has, replacing the old mock-up (pretend Wi-Fi, Bluetooth and made-up CPU figures). The button shows the current theme. Settings → Appearance keeps the full pages.
+
+- **Theme:** five colour dots, one click to switch.
+- **Vibe:** GNOME / Tiles / macOS.
+- **Background:** Gradient or Fluid grid, and "Stir with cursor" when the background is live.
+- **Reduce motion:** the same switch as the tuning panel. When the operating system already asks for less motion it shows on and locked, with a note saying why.
+- **Brightness:** 30–100%, a black layer over the whole screen that lets clicks through. Saved as `oz-os-display`.
+- **Footer:** the measured frame rate (counted only while the panel is open), the number of open windows, and a link to Settings.
+- **Behaviour:** the button opens and closes it, Escape closes it and returns focus to the button, and clicking elsewhere closes it. The switches are real switches for keyboard and screen readers.

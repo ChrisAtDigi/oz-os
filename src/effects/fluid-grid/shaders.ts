@@ -164,6 +164,11 @@ uniform float uBase;
 uniform float uMinSize;
 uniform float uMaxSize;
 uniform vec3 uBaseColor;
+uniform float uBrightness;
+uniform float uGlow;
+uniform float uGlowRadius;
+uniform vec2 uGlowPoint;
+uniform vec3 uGlowColor;
 
 float hash(vec2 p) {
   return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -179,6 +184,11 @@ void main() {
   float level = clamp((d * uGain - uFloor) / (1.0 - uFloor), 0.0, 1.0);
   // Lift the middle of the range so plumes read bright; empty cells stay at 0.
   level = pow(level, uLift);
+  // A soft glow around the cursor lights up the grid even where there is no dye yet.
+  vec2 toPointer = c - uGlowPoint;
+  float glow = uGlow * exp(-dot(toPointer, toPointer) / (uGlowRadius * uGlowRadius));
+  float own = level;
+  level = max(level, glow);
   if (uSteps > 0.5) level = floor(level * uSteps + 0.5) / uSteps;
 
   vec2 q = abs(p - c);
@@ -190,7 +200,8 @@ void main() {
   vec3 col = uBaseColor * uBase * (1.0 - smoothstep(baseSize - aa, baseSize + aa, r));
 
   if (level > 0.0) {
-    vec3 hue = dye / max(d, 0.0001);
+    vec3 hue = d > 0.0001 ? dye / d : uGlowColor;
+    hue = mix(uGlowColor, hue, own / (own + glow + 0.0001));
     // Mixed colours drift towards grey; push them back out.
     float grey = dot(hue, vec3(0.299, 0.587, 0.114));
     hue = clamp(mix(vec3(grey), hue, uSaturation), 0.0, 1.0);
@@ -203,8 +214,8 @@ void main() {
     } else {
       shape = 1.0 - smoothstep(s - aa, s + aa, r);
     }
-    vec3 tint = mix(hue, vec3(1.0), 0.12 * level * level * level);
-    col = max(col, tint * shape * (0.2 + 0.8 * level));
+    vec3 tint = mix(hue, vec3(1.0), 0.05 * level * level * level);
+    col = max(col, tint * shape * (0.2 + 0.8 * level) * uBrightness);
   }
   o = vec4(col, 1.0);
 }
