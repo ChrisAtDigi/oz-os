@@ -31,6 +31,14 @@ export interface GridLook {
   minSize: number
   maxSize: number
   baseColor: [number, number, number]
+  /** Multiplies the brightness of every lit cell. */
+  brightness: number
+  /** Level the glow reaches at the cursor (0 = no glow), its radius in CSS px, centre in CSS px (y up) and colour. */
+  glow: number
+  glowRadius: number
+  glowX: number
+  glowY: number
+  glowColor: [number, number, number]
 }
 
 interface Target {
@@ -297,6 +305,11 @@ export class FluidGrid {
       .f('uMinSize', look.minSize)
       .f('uMaxSize', look.maxSize)
       .f('uBaseColor', ...look.baseColor)
+      .f('uBrightness', look.brightness)
+      .f('uGlow', look.glow)
+      .f('uGlowRadius', Math.max(1, look.glowRadius * k))
+      .f('uGlowPoint', look.glowX * k, look.glowY * k)
+      .f('uGlowColor', ...look.glowColor)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     gl.viewport(0, 0, this.canvas.width, this.canvas.height)
     gl.bindVertexArray(this.vao)

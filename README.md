@@ -19,6 +19,7 @@ No API keys or server are needed.
 
 - **The shell**: top bar, Control Center, dock and a window manager.
 - **Themes and vibes**: five colour themes and three interface personalities (GNOME cards, Playful Tiles, macOS Frosted), mixed freely from Settings.
+- **Desktop backgrounds**: the theme's gradient, or the live fluid grid, which you can stir with the cursor over empty desktop. Settings → Appearance → Desktop Background.
 - **Motion tokens**: every duration and easing curve lives in `src/motion/tokens.ts`, exposed both as CSS variables and as Framer Motion transitions.
 - **Data prototypes**: Crypto Monitor, Weather Center, Country Intel and Global Events, which read public APIs.
 
