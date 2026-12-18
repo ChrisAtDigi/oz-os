@@ -1,7 +1,7 @@
 import { CONFIG } from '../config'
 import { blast, hurt } from './damage'
 import { lapScale, random } from './stages'
-import type { Enemy, EnemyKind, GameEvent, GameState } from './types'
+import type { Enemy, EnemyKind, GameEvent, GameState, ProjectileKind } from './types'
 
 /** Part of a sidestep spent winding up on the spot; the rest is the dash across. */
 export const SIDESTEP_WIND = 0.5
@@ -16,10 +16,26 @@ export function newEnemy(state: GameState, kind: EnemyKind, lane: number, z: num
   return { id: state.nextId++, kind, lane, z, hp, maxHp: hp, flash: 0, state: 'walk', timer, shots: 0, fromLane: lane }
 }
 
+/** What a shooting appliance does, or null for one that only walks. */
+export function shooterSpec(kind: EnemyKind): { stopAt: number; shots: number; between: number; projectile: ProjectileKind } | null {
+  if (kind === 'microwave') return { ...CONFIG.enemies.microwave, projectile: 'popcorn' }
+  return null
+}
+
+/** Seconds a sidestep takes: a vacuum's wind-up, or a shooter's hop into Sarge's lane. */
+function sidestepTime(enemy: Enemy): number {
+  return enemy.kind === 'vacuum' ? CONFIG.enemies.vacuum.windUp : CONFIG.shooting.sidestep
+}
+
 /** How far through its sidestep `enemy` is, 0 to 1; 1 when it is not sidestepping. */
 export function sidestepProgress(enemy: Enemy): number {
   if (enemy.state !== 'sidestep') return 1
-  return 1 - Math.max(0, enemy.timer) / CONFIG.enemies.vacuum.windUp
+  return 1 - Math.max(0, enemy.timer) / sidestepTime(enemy)
+}
+
+/** Seconds a shooter shows its tell in `stage`: shorter in later laps, never below the minimum. */
+export function tellTime(stage: number): number {
+  return Math.max(CONFIG.shooting.minTell, CONFIG.shooting.tell / lapScale(stage).fire)
 }
 
 /** The lane darts and blasts find `enemy` in: the lane it is leaving until it is mostly across. */
@@ -36,8 +52,55 @@ function startSidestep(state: GameState, enemy: Enemy): void {
   enemy.timer = CONFIG.enemies.vacuum.windUp
 }
 
+/** Show the tell: the shot follows in `tellTime`, down the lane it is in. */
+function startTell(state: GameState, enemy: Enemy, events: GameEvent[]): void {
+  enemy.state = 'tell'
+  enemy.timer = tellTime(state.stage)
+  events.push({ type: 'shotWarned', id: enemy.id, lane: enemy.lane })
+}
+
+/** Line up a shot: hop into Sarge's lane if he is elsewhere, otherwise start the tell. */
+function aim(state: GameState, enemy: Enemy, events: GameEvent[]): void {
+  const target = state.player.lane
+  if (target === enemy.lane) return startTell(state, enemy, events)
+  enemy.fromLane = enemy.lane
+  enemy.lane = target
+  enemy.state = 'sidestep'
+  enemy.timer = CONFIG.shooting.sidestep
+}
+
+/**
+ * A shooter walks to its mark; then, for each shot, it lines up on Sarge's lane,
+ * shows its tell, fires down its own lane and pauses; after the last shot it walks on.
+ */
+function shoot(state: GameState, enemy: Enemy, events: GameEvent[]): void {
+  const spec = shooterSpec(enemy.kind)!
+  if (enemy.state === 'walk') {
+    if (enemy.shots < spec.shots && enemy.z <= spec.stopAt) aim(state, enemy, events)
+    return
+  }
+  enemy.timer -= CONFIG.step
+  if (enemy.timer > 0) return
+  if (enemy.state === 'sidestep') {
+    enemy.fromLane = enemy.lane
+    startTell(state, enemy, events)
+  } else if (enemy.state === 'tell') {
+    const shot = { id: state.nextId++, kind: spec.projectile, lane: enemy.lane, z: enemy.z, age: 0 }
+    state.projectiles.push(shot)
+    events.push({ type: 'shotFired', id: shot.id, kind: shot.kind, lane: shot.lane })
+    enemy.shots += 1
+    enemy.state = 'fire'
+    enemy.timer = spec.between / lapScale(state.stage).fire
+  } else if (enemy.shots < spec.shots) {
+    aim(state, enemy, events)
+  } else {
+    enemy.state = 'walk'
+  }
+}
+
 /** Per-kind behaviour beyond walking. */
-function behave(state: GameState, enemy: Enemy): void {
+function behave(state: GameState, enemy: Enemy, events: GameEvent[]): void {
+  if (shooterSpec(enemy.kind)) return shoot(state, enemy, events)
   if (enemy.state === 'sidestep') {
     enemy.timer -= CONFIG.step
     if (enemy.timer <= 0) {
@@ -59,6 +122,8 @@ export function isAngry(enemy: Enemy): boolean {
 
 /** Metres a second `enemy` moves down the road just now, in the current lap. */
 export function enemySpeed(state: GameState, enemy: Enemy): number {
+  // A shooter stands still from its mark until its last shot is gone.
+  if (enemy.state !== 'walk' && shooterSpec(enemy.kind)) return 0
   const base = isAngry(enemy) ? CONFIG.enemies.kettle.angrySpeed : CONFIG.enemies[enemy.kind].speed
   return base * lapScale(state.stage).speed
 }
@@ -85,7 +150,7 @@ export function moveEnemies(state: GameState, events: GameEvent[]): void {
     // One destroyed earlier this step by a blast is skipped and dropped below.
     if (enemy.hp <= 0) continue
     enemy.z -= enemySpeed(state, enemy) * CONFIG.step
-    behave(state, enemy)
+    behave(state, enemy, events)
     enemy.flash = Math.max(0, enemy.flash - CONFIG.step / CONFIG.flashTime)
     if (enemy.z > 0) continue
     // Reached Sarge's line. It is gone either way; it only hurts outside the safe period.

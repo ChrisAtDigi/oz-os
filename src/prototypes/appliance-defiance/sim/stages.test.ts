@@ -57,6 +57,25 @@ describe('stages', () => {
     expect(rest.some((s) => s.kind === 'vacuum')).toBe(true)
   })
 
+  it('stage 3 brings the microwave, alone at first', () => {
+    const g = untouchable(5)
+    g.stage = 2
+    g.stageTime = CONFIG.stageLength - CONFIG.step / 2
+    const kinds: EnemyKind[] = []
+    const known = new Set<number>()
+    for (let i = 0; i < Math.round(40 / CONFIG.step); i++) {
+      step(g, { steer: 0 }, [])
+      for (const e of g.enemies) {
+        if (known.has(e.id)) continue
+        known.add(e.id)
+        kinds.push(e.kind)
+      }
+    }
+    expect(g.stage).toBe(3)
+    expect(kinds.slice(0, CONFIG.newcomerSolo).every((k) => k === 'microwave')).toBe(true)
+    expect(kinds.slice(CONFIG.newcomerSolo).some((k) => k !== 'microwave')).toBe(true)
+  })
+
   it('stageSpec follows the journey, wraps after five and mixes everything', () => {
     expect(STAGES.map((s) => s.theme)).toEqual(['garden', 'street', 'junkyard', 'showroom', 'factory'])
     expect(stageSpec(2).newcomer).toBe('vacuum')

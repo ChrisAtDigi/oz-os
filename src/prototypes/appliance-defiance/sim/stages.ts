@@ -35,7 +35,7 @@ const LAP_MIX: StageSpec['mix'] = { toaster: 2, kettle: 1.5, vacuum: 1.5, microw
  * Appliances whose behaviour is built. Others in a stage's mix are left out
  * until their step of the plan adds them.
  */
-const SPAWNABLE: readonly EnemyKind[] = ['toaster', 'kettle', 'vacuum']
+const SPAWNABLE: readonly EnemyKind[] = ['toaster', 'kettle', 'vacuum', 'microwave']
 
 /** The stage's scenery, newcomer and mix. The five stages repeat, with every kind mixed in from stage 6. */
 export function stageSpec(stage: number): StageSpec {

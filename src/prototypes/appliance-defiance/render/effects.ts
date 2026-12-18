@@ -348,3 +348,36 @@ export function createEffects(scene: THREE.Scene): Effects {
     },
   }
 }
+
+/**
+ * Speed streaks for a projectile in flight: three tapering white lines with
+ * an ink edge, running the length of a tall card. The card lies along the road
+ * behind the projectile, its narrow end (the top of the drawing) furthest back.
+ */
+export function trailTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas')
+  canvas.width = 64
+  canvas.height = 256
+  const ctx = canvas.getContext('2d')!
+  ctx.lineCap = 'round'
+  const streak = (x: number, top: number, width: number) => {
+    for (const [colour, grow] of [
+      [INK, 5],
+      ['#ffffff', 0],
+    ] as const) {
+      ctx.fillStyle = colour
+      ctx.beginPath()
+      ctx.moveTo(x, top - grow)
+      ctx.lineTo(x + width / 2 + grow / 2, 250 + grow / 2)
+      ctx.lineTo(x - width / 2 - grow / 2, 250 + grow / 2)
+      ctx.closePath()
+      ctx.fill()
+    }
+  }
+  streak(16, 90, 8)
+  streak(32, 20, 12)
+  streak(48, 120, 7)
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  return texture
+}

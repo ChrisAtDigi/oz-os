@@ -35,13 +35,24 @@ export const CONFIG = {
     kettle: { hp: 4, speed: 3.4, angrySpeed: 6, points: 25 },
     /** Changes lane every `laneChangeEvery` seconds, after a sideways wind-up of `windUp`. */
     vacuum: { hp: 2, speed: 6.5, points: 20, laneChangeEvery: 2.2, windUp: 0.35 },
+    /**
+     * Walks to `stopAt` metres from Sarge's line, then fires `shots` times, `between`
+     * seconds apart, before walking on.
+     */
+    microwave: { hp: 5, speed: 3.2, points: 35, stopAt: 18, shots: 3, between: 1.1 },
     // Not in play yet: they join in later stages.
-    microwave: { hp: 5, speed: 3.2, points: 35 },
     fridge: { hp: 12, speed: 2.2, points: 60 },
     blender: { hp: 6, speed: 3.6, points: 50 },
   },
   /** A kettle's explosion: reach in metres (lanes are `laneWidth` apart) and the hits it deals appliances and crates. */
   blast: { radius: 2.6, damage: 3 },
+  /** What appliances fire: `speed` in metres a second; the spray fills `length` metres for `life` seconds. */
+  projectiles: { popcorn: { speed: 11 }, ice: { speed: 8 }, spray: { length: 6, life: 0.6 } },
+  /**
+   * How a shooter fires: it hops into Sarge's lane over `sidestep` seconds, then
+   * shows its tell for `tell` seconds (shortened by later laps, never below `minTell`).
+   */
+  shooting: { tell: 0.8, minTell: 0.6, sidestep: 0.35 },
   /** In stage 1, kettles join the toasters after this many seconds. */
   kettleFrom: 15,
 

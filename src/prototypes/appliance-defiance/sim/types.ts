@@ -78,6 +78,19 @@ export interface Enemy {
   fromLane: number
 }
 
+/** Things appliances fire at Sarge. Each travels straight down its shooter's lane. */
+export type ProjectileKind = 'popcorn' | 'ice' | 'spray'
+
+export interface Projectile {
+  id: number
+  kind: ProjectileKind
+  lane: number
+  /** Distance up the road from Sarge's line. */
+  z: number
+  /** Seconds since it was fired. */
+  age: number
+}
+
 export interface Dart {
   id: number
   lane: number
@@ -108,6 +121,7 @@ export interface GameState {
   enemies: Enemy[]
   crates: Crate[]
   darts: Dart[]
+  projectiles: Projectile[]
 }
 
 /** Things that happened during a step, for the picture and (later) sound. */
@@ -122,5 +136,7 @@ export type GameEvent =
   | { type: 'damaged'; amount: number; source: DamageSource; health: number; lost: UpgradeKind | null }
   | { type: 'shieldPopped' }
   | { type: 'upgradeLost'; upgrade: UpgradeKind }
+  | { type: 'shotWarned'; id: number; lane: number }
+  | { type: 'shotFired'; id: number; kind: ProjectileKind; lane: number }
   | { type: 'stageStarted'; stage: number; theme: ThemeId }
   | { type: 'gameOver' }

@@ -43,9 +43,44 @@ function shade(colour: number): THREE.MeshToonMaterial {
   return material
 }
 
+/** The chain-link mesh: a diamond lattice drawn once on a canvas and repeated along the fence. */
+let chainLink: THREE.MeshBasicMaterial | null = null
+function chainLinkMaterial(): THREE.MeshBasicMaterial {
+  if (!chainLink) {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 64
+    const ctx = canvas.getContext('2d')!
+    ctx.lineCap = 'round'
+    const diamond = (colour: string, width: number) => {
+      ctx.strokeStyle = colour
+      ctx.lineWidth = width
+      ctx.beginPath()
+      ctx.moveTo(0, 32)
+      ctx.lineTo(32, 0)
+      ctx.lineTo(64, 32)
+      ctx.lineTo(32, 64)
+      ctx.closePath()
+      ctx.stroke()
+    }
+    diamond('#1f1a24', 7)
+    diamond('#b8bec8', 3)
+    const texture = new THREE.CanvasTexture(canvas)
+    texture.colorSpace = THREE.SRGBColorSpace
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping
+    // One diamond every half metre along a stretch, three and a bit up the fence.
+    texture.repeat.set(SCENERY_PERIOD / 0.5, 1.6 / 0.5)
+    chainLink = new THREE.MeshBasicMaterial({ map: texture, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide })
+    chainLink.userData.shared = true
+  }
+  return chainLink
+}
+
 export function disposeThemes(): void {
   materials.forEach((material) => material.dispose())
   materials.clear()
+  chainLink?.map?.dispose()
+  chainLink?.dispose()
+  chainLink = null
 }
 
 /** A placer for one stretch: positions are measured from its near end, away from the camera. */
@@ -158,11 +193,65 @@ function buildStreet(parent: THREE.Group, z0: number): void {
   house(-1, 13, STREET.walls[2])
 }
 
+const JUNK = {
+  tyre: 0x2b2a30,
+  hub: 0x8d97a6,
+  post: 0x6b6f78,
+  rust: 0xb0643a,
+  rustDark: 0x7f4428,
+  steel: 0x9aa3ad,
+  paint: [0x5c8a86, 0xd9b44a, 0xc2564b],
+  weeds: 0x7f9a4a,
+}
+
+/** The junkyard: a chain-link fence, stacks of old tyres and heaps of scrap beside a dirt road. */
+function buildJunkyard(parent: THREE.Group, z0: number): void {
+  const { put, box } = placer(parent, z0)
+  // The fence down both sides: posts every 4m, a top rail, and the mesh between.
+  for (const side of [-1, 1]) {
+    const x = side * (EDGE + 3.2)
+    for (let z = 0; z < SCENERY_PERIOD; z += 4) put(prismGeometry(0.06, 0.07, 1.8, 6), JUNK.post, x, 0.9, z)
+    put(prismGeometry(0.04, 0.04, SCENERY_PERIOD, 6), JUNK.post, x, 1.78, SCENERY_PERIOD / 2).rotation.x = Math.PI / 2
+    const mesh = new THREE.Mesh(boxGeometry(0.02, 1.6, SCENERY_PERIOD), chainLinkMaterial())
+    mesh.position.set(x, 0.9, z0 - SCENERY_PERIOD / 2)
+    parent.add(mesh)
+  }
+  // A stack of tyres: flat faceted rings with a pale hub showing through the top one.
+  const tyres = (x: number, z: number, count: number) => {
+    for (let i = 0; i < count; i++) {
+      const tyre = put(prismGeometry(0.46, 0.46, 0.26, 9), JUNK.tyre, x + (i % 2) * 0.06, 0.13 + i * 0.27, z)
+      tyre.rotation.y = i * 0.4
+    }
+    put(prismGeometry(0.2, 0.2, 0.04, 9), JUNK.hub, x + ((count - 1) % 2) * 0.06, count * 0.27 + 0.01, z)
+  }
+  // A heap of scrap: tilted panels and a drum, with a weed or two.
+  const scrap = (x: number, z: number, flip: number) => {
+    box(1.4, 0.5, 1.1, JUNK.rustDark, x, 0.25, z).rotation.y = 0.3 * flip
+    box(1.1, 0.12, 0.9, JUNK.paint[0], x - 0.2 * flip, 0.62, z + 0.1).rotation.set(0.25, 0.5, 0.35 * flip)
+    box(0.9, 0.1, 0.6, JUNK.steel, x + 0.35 * flip, 0.78, z - 0.25).rotation.set(-0.3, 1.1, -0.2 * flip)
+    const drum = put(prismGeometry(0.28, 0.28, 0.8, 8), JUNK.rust, x - 0.6 * flip, 0.28, z - 0.55)
+    drum.rotation.set(Math.PI / 2, 0, 0.6 * flip)
+    box(0.5, 0.45, 0.5, JUNK.paint[1], x + 0.55 * flip, 0.22, z + 0.55).rotation.y = 0.7
+    put(lumpGeometry(0.22), JUNK.weeds, x - 0.75 * flip, 0.12, z + 0.6)
+  }
+  tyres(-(EDGE + 1.3), 2.5, 4)
+  tyres(-(EDGE + 1.9), 3.4, 2)
+  tyres(EDGE + 1.4, 11, 3)
+  scrap(EDGE + 1.9, 5, 1)
+  scrap(-(EDGE + 2), 10.5, -1)
+  // A dented car door leaning on the fence, and a lost hubcap by the road.
+  const door = box(1.3, 0.8, 0.1, JUNK.paint[2], EDGE + 2.9, 0.42, 14)
+  door.rotation.set(0, Math.PI / 2, -0.25)
+  put(prismGeometry(0.22, 0.24, 0.05, 8), JUNK.steel, -(EDGE + 0.8), 0.03, 7)
+  put(lumpGeometry(0.2), JUNK.weeds, EDGE + 0.9, 0.1, 1.5)
+  put(lumpGeometry(0.16), JUNK.weeds, -(EDGE + 0.7), 0.08, 13.5)
+}
+
 export const THEMES: Record<ThemeId, Theme> = {
   garden: { sky: 0xa9def5, fog: 0xa9def5, ground: 0x86cf6c, path: 0xe6d3a8, line: 0xcbb480, kerb: 0xb9b3a6, build: buildGarden },
   street: { sky: 0xbfe0ee, fog: 0xbfe0ee, ground: 0x97c97a, path: 0x8e9099, line: 0xffd23f, kerb: 0xe4e0d6, build: buildStreet },
+  junkyard: { sky: 0xe3d3ae, fog: 0xe3d3ae, ground: 0xa88d5f, path: 0x9a7b55, line: 0x7d6244, kerb: 0x6d5f4b, build: buildJunkyard },
   // Stand-ins until their stages are built: the street and garden in other light.
-  junkyard: { sky: 0xd9cdb0, fog: 0xd9cdb0, ground: 0xa48b62, path: 0x8a7a62, line: 0xd8c79a, kerb: 0x7a6d5a, build: buildStreet },
   showroom: { sky: 0xeef1f6, fog: 0xeef1f6, ground: 0xdfe4ea, path: 0xf6f6f2, line: 0xc0c6d0, kerb: 0xb8c0cc, build: buildGarden },
   factory: { sky: 0x8a93a3, fog: 0x8a93a3, ground: 0x5b606b, path: 0x464b55, line: 0xffc83d, kerb: 0xffc83d, build: buildStreet },
 }

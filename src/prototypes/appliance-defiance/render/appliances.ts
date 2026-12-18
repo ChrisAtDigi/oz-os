@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { applyFlash, applySquash, place, type Character } from './characters'
-import { addOutlines, block, flatMaterial, limb, prismGeometry, shadedMaterials } from './parts'
+import { addOutlines, block, boxGeometry, flatMaterial, limb, prismGeometry, shadedMaterials } from './parts'
 
 /**
  * The appliances beyond the toaster (which stays in `characters.ts`). Same
@@ -148,6 +148,75 @@ export function buildVacuum(): Character {
       brushes[1].rotation.y = -t * 14
       applySquash(body, squash)
       applyFlash(materials, flash)
+    },
+  }
+}
+
+const MICROWAVE = {
+  body: 0xf0e6d2,
+  trim: 0xc9bca3,
+  window: 0x2a2f3a,
+  keypad: 0x3b3f4a,
+  key: 0x9fd3f0,
+  start: 0x6fbd5a,
+  dark: 0x1f1a24,
+  feet: 0x3b3f4a,
+}
+
+/**
+ * The microwave: a cream box on stubby feet, a dark window door with a light
+ * inside, a keypad down the right, and a cross face on the strip above the door.
+ * Its tell (`mood` above 0) lights the window up and sets it humming.
+ */
+export function buildMicrowave(): Character {
+  const root = new THREE.Group()
+  const body = place(root, new THREE.Group(), 0, 0, 0)
+
+  const legs = [-1, 1].map((side) => {
+    const leg = place(body, limb(0.16, 0.2, 0.18, MICROWAVE.feet), side * 0.38, 0.22, 0)
+    place(leg, block(0.22, 0.08, 0.28, MICROWAVE.feet), 0, -0.2, 0.04)
+    return leg
+  })
+
+  const box = place(body, new THREE.Group(), 0, 0.22, 0)
+  place(box, block(1.12, 0.74, 0.7, MICROWAVE.body), 0, 0.37, 0)
+  place(box, block(1.16, 0.08, 0.74, MICROWAVE.trim), 0, 0.04, 0)
+  // The door: a frame round a dark window, with the light behind the glass.
+  place(box, block(0.72, 0.5, 0.04, MICROWAVE.trim), -0.16, 0.32, 0.36)
+  const glass = flatMaterial(MICROWAVE.window)
+  place(box, new THREE.Mesh(boxGeometry(0.6, 0.38, 0.04), glass), -0.16, 0.32, 0.38)
+  place(box, block(0.05, 0.36, 0.06, MICROWAVE.dark), 0.17, 0.32, 0.4)
+  // The keypad: a dark panel of little keys and a green start button.
+  place(box, block(0.26, 0.56, 0.04, MICROWAVE.keypad), 0.39, 0.35, 0.36)
+  for (let row = 0; row < 3; row++) {
+    for (const col of [-1, 1]) place(box, block(0.07, 0.06, 0.03, MICROWAVE.key), 0.39 + col * 0.06, 0.5 - row * 0.1, 0.39)
+  }
+  place(box, block(0.16, 0.08, 0.03, MICROWAVE.start), 0.39, 0.16, 0.39)
+  // The face, on the strip above the door: dot eyes under heavy slanted brows, and a scowl.
+  for (const side of [-1, 1]) {
+    place(box, block(0.08, 0.08, 0.04, MICROWAVE.dark), -0.16 + side * 0.15, 0.62, 0.36)
+    const brow = place(box, block(0.2, 0.05, 0.05, MICROWAVE.dark), -0.16 + side * 0.15, 0.69, 0.36)
+    brow.rotation.z = side * 0.4
+  }
+
+  root.scale.setScalar(1.25)
+  addOutlines(root)
+  const materials = shadedMaterials(root)
+
+  return {
+    root,
+    animate(t, flash, squash, _kick = 0, mood = 0) {
+      const stride = Math.sin(t * 8)
+      // Walking it waddles; standing to fire it hums in place instead.
+      const walking = mood > 0 ? 0 : 1
+      legs[0].rotation.x = stride * 0.6 * walking
+      legs[1].rotation.x = -stride * 0.6 * walking
+      box.rotation.z = stride * 0.08 * walking + mood * (Math.round(t * 12) % 2 ? 0.03 : -0.03)
+      box.position.y = 0.22 + Math.abs(stride) * 0.035 * walking
+      applySquash(body, squash)
+      applyFlash(materials, flash)
+      // The light inside comes on for the tell, unless the white hit flash is showing.
+      if (flash <= 0) glass.emissive.setRGB(1, 0.72, 0.28).multiplyScalar(mood * 0.95)
     },
   }
 }

@@ -1,6 +1,7 @@
 import { CONFIG } from '../config'
 import { moveEnemies } from './enemies'
 import { fire, moveDarts, steerPlayer } from './player'
+import { moveProjectiles } from './projectiles'
 import { advanceStage, moveCrates, spawnCrate, spawnEnemy } from './stages'
 import type { GameEvent, GameState, Input } from './types'
 
@@ -35,6 +36,7 @@ export function createGame(seed: number): GameState {
     enemies: [],
     crates: [],
     darts: [],
+    projectiles: [],
   }
 }
 
@@ -52,6 +54,7 @@ export function step(state: GameState, input: Input, events: GameEvent[]): void 
   fire(state, events)
   moveDarts(state, events)
   moveEnemies(state, events)
+  moveProjectiles(state, events)
   moveCrates(state)
   if (!state.over) {
     advanceStage(state, events)

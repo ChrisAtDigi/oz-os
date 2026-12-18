@@ -3,10 +3,10 @@ import { CONFIG } from '../config'
 import { buddyLane } from '../sim/game'
 import { enemySpeed, hitLane, isAngry, SIDESTEP_WIND, sidestepProgress } from '../sim/enemies'
 import { stageSpec } from '../sim/stages'
-import type { EnemyKind, GameEvent, GameState, ThemeId, UpgradeKind } from '../sim/types'
-import { buildKettle, buildVacuum } from './appliances'
+import type { Enemy, EnemyKind, GameEvent, GameState, ProjectileKind, ThemeId, UpgradeKind } from '../sim/types'
+import { buildKettle, buildMicrowave, buildVacuum } from './appliances'
 import { buildSarge, buildToaster, SARGE_STRIDE_RATE, type Character } from './characters'
-import { createEffects } from './effects'
+import { createEffects, trailTexture } from './effects'
 import { footfalls, onTwos } from './timing'
 import { buildCrate, crateColour, disposeCrateLabels, type CrateView } from './crate'
 import { laneX, playerX } from './layout'
@@ -18,6 +18,7 @@ import {
   disposeAll,
   disposeShared,
   flatMaterial,
+  lumpGeometry,
   prismGeometry,
 } from './parts'
 
@@ -67,6 +68,37 @@ const BUILDERS: Partial<Record<EnemyKind, () => Character>> = {
   toaster: buildToaster,
   kettle: buildKettle,
   vacuum: buildVacuum,
+  microwave: buildMicrowave,
+}
+
+/** Height each kind of projectile travels at: popcorn at head height, ice along the ground. */
+const PROJECTILE_Y: Record<ProjectileKind, number> = { popcorn: 1.5, ice: 0.3, spray: 0.6 }
+const POPCORN = [0xfff3d6, 0xffe08a]
+/** The warning on the road at Sarge's line, in the lane a shooter is about to fire down. */
+const WARNING = { fill: 0xffd23f, alt: 0xff5a3c, ink: 0x1f1a24 }
+
+/** A chevron pointing down the road at Sarge, as a flat shape: `grow` makes the ink one behind it. */
+function chevronGeometry(grow: number): THREE.ShapeGeometry {
+  const w = 0.62 + grow
+  const h = 0.36 + grow * 0.6
+  const t = 0.3 + grow * 1.4
+  const shape = new THREE.Shape()
+  shape.moveTo(-w, h)
+  shape.lineTo(0, -h)
+  shape.lineTo(w, h)
+  shape.lineTo(w, h + t)
+  shape.lineTo(0, -h + t)
+  shape.lineTo(-w, h + t)
+  shape.closePath()
+  return new THREE.ShapeGeometry(shape)
+}
+
+/** How lit a shooter's tell is: on while it warns, dimming after the shot. Flickers on twos unless motion is reduced. */
+function shooterMood(enemy: Enemy, now: number, reduced: boolean): number {
+  if (enemy.state === 'tell') return reduced ? 1 : Math.floor(now * CONFIG.style.animationFps) % 3 === 0 ? 0.7 : 1
+  if (enemy.state === 'fire') return 0.15
+  if (enemy.state === 'sidestep') return 0.05
+  return 0
 }
 
 /** Seconds the sky, ground and road take to change colour into a new stage's theme. */
@@ -287,6 +319,69 @@ export function createRig(host: HTMLElement): Rig {
   const steamAt = new THREE.Vector3()
   const ringGeometries = blastRingGeometries()
 
+  // Projectiles: popcorn is a tumbling cluster of puffed kernels with drawn speed streaks behind it.
+  const popcornMaterials = POPCORN.map((colour) => {
+    const material = flatMaterial(colour)
+    material.userData.shared = true
+    return material
+  })
+  const trailGeometry = new THREE.PlaneGeometry(0.55, 2.2)
+  const trailMaterial = new THREE.MeshBasicMaterial({ map: trailTexture(), transparent: true, depthWrite: false })
+  trailMaterial.userData.shared = true
+  const shots = new Map<number, { root: THREE.Group; cluster: THREE.Group; z: number }>()
+  const makePopcorn = () => {
+    const root = new THREE.Group()
+    const cluster = new THREE.Group()
+    const kernels: [number, number, number, number][] = [
+      [0, 0, 0, 0.17],
+      [0.15, 0.08, 0.04, 0.12],
+      [-0.13, 0.06, -0.05, 0.13],
+      [0.02, -0.12, 0.1, 0.11],
+      [-0.04, 0.14, 0.12, 0.1],
+    ]
+    kernels.forEach(([x, y, z, r], i) => {
+      const kernel = new THREE.Mesh(lumpGeometry(r), popcornMaterials[i % 2])
+      kernel.position.set(x, y, z)
+      cluster.add(kernel)
+    })
+    addOutlines(cluster, 0.025)
+    const trail = new THREE.Mesh(trailGeometry, trailMaterial)
+    trail.rotation.x = -Math.PI / 2
+    trail.position.set(0, -0.05, -1.25)
+    trail.renderOrder = 1
+    root.add(cluster, trail)
+    return { root, cluster }
+  }
+
+  // Warning chevrons, one pair for each shooter showing its tell.
+  const chevronFill = chevronGeometry(0)
+  const chevronInk = chevronGeometry(0.08)
+  const flat = (colour: number) => {
+    const material = new THREE.MeshBasicMaterial({ color: colour, transparent: true, depthWrite: false })
+    material.userData.shared = true
+    return material
+  }
+  const warningFill = flat(WARNING.fill)
+  const warningInk = flat(WARNING.ink)
+  const warnings = new Map<number, THREE.Group>()
+  const makeWarning = () => {
+    const group = new THREE.Group()
+    for (const z of [0, -0.85]) {
+      for (const [geometry, material, y] of [
+        [chevronInk, warningInk, 0.04],
+        [chevronFill, warningFill, 0.05],
+      ] as const) {
+        const mesh = new THREE.Mesh(geometry, material)
+        mesh.rotation.x = -Math.PI / 2
+        mesh.position.set(0, y, z)
+        mesh.renderOrder = 2
+        group.add(mesh)
+      }
+    }
+    scene.add(group)
+    return group
+  }
+
   /** Game time at the last draw, to work out how much time the effects should advance. */
   let lastTime = 0
   let shake = 0
@@ -495,13 +590,14 @@ export function createRig(host: HTMLElement): Rig {
         entry.character.root.rotation.z = lean
         entry.holder.position.set(x, hop, -z)
         const angry = isAngry(enemy)
+        const mood = enemy.kind === 'kettle' ? (angry ? 1 : 0) : shooterMood(enemy, now, reduced)
         // Each one is a little out of step with the others.
         entry.character.animate(
           onTwos(now + enemy.id * 0.37, CONFIG.style.animationFps),
           enemy.flash,
           enemy.flash * 0.5,
           0,
-          angry ? 1 : 0
+          mood
         )
 
         // A kettle at half health or below shows how far its blast will reach.
@@ -532,6 +628,54 @@ export function createRig(host: HTMLElement): Rig {
         scene.remove(entry.holder)
         disposeAll(entry.holder)
         enemies.delete(id)
+      }
+
+      // A flashing warning at Sarge's line in every lane a shooter is about to fire down.
+      const warned = new Set<number>()
+      for (const enemy of state.enemies) {
+        if (enemy.state !== 'tell' || state.over) continue
+        warned.add(enemy.id)
+        let warning = warnings.get(enemy.id)
+        if (!warning) {
+          warning = makeWarning()
+          warnings.set(enemy.id, warning)
+        }
+        // Far enough ahead of Sarge that his own body never hides it.
+        warning.position.set(laneX(enemy.lane), 0, -4.2)
+      }
+      for (const [id, warning] of warnings) {
+        if (warned.has(id)) continue
+        scene.remove(warning)
+        warnings.delete(id)
+      }
+      // Yellow and red by turns, a drawing at a time; held yellow with reduced motion.
+      const alternate = !reduced && Math.floor(now * CONFIG.style.animationFps / 2) % 2 === 1
+      warningFill.color.setHex(alternate ? WARNING.alt : WARNING.fill)
+
+      // Projectiles.
+      const shotsSeen = new Set<number>()
+      for (const shot of state.projectiles) {
+        if (shot.kind === 'spray') continue
+        shotsSeen.add(shot.id)
+        let view = shots.get(shot.id)
+        if (!view) {
+          view = { ...makePopcorn(), z: shot.z }
+          scene.add(view.root)
+          shots.set(shot.id, view)
+        }
+        const z = shot.z - CONFIG.projectiles[shot.kind].speed * CONFIG.step * alpha
+        view.z = z
+        view.root.position.set(laneX(shot.lane), PROJECTILE_Y[shot.kind], -z)
+        // Tumbling, on twos.
+        const spin = onTwos(now, CONFIG.style.animationFps) * 9 + shot.id
+        view.cluster.rotation.set(spin, spin * 0.7, 0)
+      }
+      for (const [id, view] of shots) {
+        if (shotsSeen.has(id)) continue
+        // One that reached the line bursts there, whether it hit or not.
+        if (view.z < 1.5) effects.spawn('impact', view.root.position.x, view.root.position.y, 0.3, reduced ? 0.5 : 0.75)
+        scene.remove(view.root)
+        shots.delete(id)
       }
 
       // Darts.
@@ -575,6 +719,10 @@ export function createRig(host: HTMLElement): Rig {
 
     dispose() {
       effects.dispose()
+      for (const material of [...popcornMaterials, warningFill, warningInk]) material.dispose()
+      trailMaterial.map?.dispose()
+      trailMaterial.dispose()
+      for (const geometry of [trailGeometry, chevronFill, chevronInk]) geometry.dispose()
       for (const geometry of ringGeometries) geometry.dispose()
       disposeThemes()
       disposeAll(scene)
