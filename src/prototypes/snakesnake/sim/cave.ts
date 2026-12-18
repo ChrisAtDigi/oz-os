@@ -7,6 +7,13 @@ const BACK: Record<Dir, Dir> = { up: 'down', down: 'up', left: 'right', right: '
 const DIRS: Dir[] = ['up', 'down', 'left', 'right']
 /** Most steps the layout search may take before settling for the longest snake it found. */
 const LAYOUT_BUDGET = 50000
+/** The start chamber round the start cell: cells behind the head, ahead of it, and either side. */
+export const START_ROOM = { back: 5, ahead: 3, side: 2 }
+
+/** Whether `c` lies in the start chamber carved round `start` (the head faces right). */
+export function inStartRoom(start: Cell, c: Cell): boolean {
+  return c.x >= start.x - START_ROOM.back && c.x <= start.x + START_ROOM.ahead && Math.abs(c.y - start.y) <= START_ROOM.side
+}
 
 /**
  * Wild's caves: chambers joined by winding tunnels, carved from solid rock.
@@ -95,7 +102,8 @@ export function generateCave(cave: number, seed: number): Cave {
 
   // The start chamber: room for the snake's body behind the head and a few cells ahead.
   const start = { x: int(6, Math.floor(width * 0.3)), y: int(4, height - 6) }
-  for (let y = start.y - 2; y <= start.y + 2; y++) for (let x = start.x - 5; x <= start.x + 3; x++) carve(x, y)
+  for (let y = start.y - START_ROOM.side; y <= start.y + START_ROOM.side; y++)
+    for (let x = start.x - START_ROOM.back; x <= start.x + START_ROOM.ahead; x++) carve(x, y)
 
   // Chambers: ragged discs scattered over the cave.
   const centres: Cell[] = [{ x: start.x - 1, y: start.y }]

@@ -1,8 +1,8 @@
 import { nextRandom } from '../../../game/random'
 import { CONFIG } from '../config'
-import { distances, generateCave, layoutSnake, solidGrid } from './cave'
+import { distances, generateCave, inStartRoom, layoutSnake, solidGrid } from './cave'
 import { markSeen } from './light'
-import { createGame } from './snake'
+import { createGame, isPuddle } from './snake'
 import type { BugKind, Cell, GameEvent, GameState, ModeConfig, WildConfig } from './types'
 
 /**
@@ -112,6 +112,103 @@ export function placeBugs(state: GameState): void {
   if (wc.cave >= CONFIG.wild.heartBugFrom && w.hearts < wc.hearts) add('heart', 1)
 }
 
+/** Puddle cells next to each other (one puddle's patch), right, down and diagonal. */
+const PATCH: Cell[] = [
+  { x: 1, y: 0 },
+  { x: 0, y: 1 },
+  { x: 1, y: 1 },
+]
+
+/**
+ * Lay this cave's puddles (from cave 3) and crystals (from cave 5) on free
+ * open floor: never in the start chamber, on or next to the crack, on the
+ * snake or a bug. A puddle is a small patch of up to four cells round a 2 x 2
+ * block; a crystal grows from rock, on a floor cell beside it, spread apart
+ * where there is room so their light covers more of the cave.
+ */
+export function placeFeatures(state: GameState): void {
+  const w = state.wild
+  const wc = state.config.wild
+  if (!w || !wc || (wc.puddles <= 0 && wc.crystals <= 0)) return
+  const { width, height, walls, start } = state.config
+  const solid = solidGrid(width, height, walls)
+  const taken = new Uint8Array(width * height)
+  for (const c of state.snake) taken[c.y * width + c.x] = 1
+  for (const b of w.bugs) taken[b.cell.y * width + b.cell.x] = 1
+  const crack = w.crack.cell
+  const free = (x: number, y: number) =>
+    x >= 0 &&
+    y >= 0 &&
+    x < width &&
+    y < height &&
+    !solid[y * width + x] &&
+    !taken[y * width + x] &&
+    Math.max(Math.abs(x - crack.x), Math.abs(y - crack.y)) > 1 &&
+    !inStartRoom(start, { x, y })
+  const random = () => {
+    const r = nextRandom(state.seed)
+    state.seed = r.seed
+    return r.value
+  }
+  /** Take a random cell from `pool` (swapped out), or null if it is empty. */
+  const take = (pool: number[]): number | null => {
+    if (pool.length === 0) return null
+    const j = Math.floor(random() * pool.length)
+    const i = pool[j]
+    pool[j] = pool[pool.length - 1]
+    pool.pop()
+    return i
+  }
+  const cellOf = (i: number): Cell => ({ x: i % width, y: Math.floor(i / width) })
+
+  const open: number[] = []
+  for (let i = 0; i < solid.length; i++) if (free(i % width, Math.floor(i / width))) open.push(i)
+
+  for (let k = 0; k < wc.puddles; k++) {
+    let i = take(open)
+    while (i !== null && taken[i]) i = take(open)
+    if (i === null) break
+    const c = cellOf(i)
+    taken[i] = 1
+    w.puddles.push(c)
+    for (const d of PATCH) {
+      const x = c.x + d.x
+      const y = c.y + d.y
+      if (free(x, y) && random() < CONFIG.wild.puddleWet) {
+        taken[y * width + x] = 1
+        w.puddles.push({ x, y })
+      }
+    }
+  }
+
+  const besideRock = (c: Cell) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => solid[(c.y + dy) * width + c.x + dx] === 1)
+  const pool = open.filter((i) => !taken[i] && besideRock(cellOf(i)))
+  for (let k = 0; k < wc.crystals; k++) {
+    const spaced = pool.filter((i) => {
+      const c = cellOf(i)
+      return w.crystals.every((o) => Math.max(Math.abs(o.cell.x - c.x), Math.abs(o.cell.y - c.y)) >= CONFIG.wild.crystalSpacing)
+    })
+    const i = take(spaced.length > 0 ? spaced : pool)
+    if (i === null) break
+    const at = pool.indexOf(i)
+    if (at >= 0) pool.splice(at, 1)
+    w.crystals.push({ cell: cellOf(i), lit: false })
+  }
+}
+
+/**
+ * How the head's last move should be drawn while wading: 'into' a puddle (the
+ * next tick is held, so the move is drawn over both), 'held' (the second half
+ * of that move), or null for an ordinary move.
+ */
+export function wadeStep(state: GameState): 'into' | 'held' | null {
+  const w = state.wild
+  if (!w) return null
+  if (w.slowTick) return 'held'
+  if (w.stopped || w.squeezing || state.over) return null
+  return isPuddle(state, state.snake[0]) ? 'into' : null
+}
+
 /** The Wild configuration for a generated cave. */
 function caveConfig(cave: number, layout: ReturnType<typeof generateCave>): ModeConfig {
   const wc = wildConfig(cave)
@@ -130,11 +227,14 @@ function caveConfig(cave: number, layout: ReturnType<typeof generateCave>): Mode
   }
 }
 
-/** A new Wild run in a fresh cave, generated from the seed. */
+/** A new Wild run in a fresh cave, generated from the seed. The snake waits for the player's first direction. */
 export function createWildGame(cave: number, seed: number, hearts?: number): GameState {
   const layout = generateCave(cave, seed)
   const state = startWild(caveConfig(cave, layout), layout.seed, layout.crack, hearts)
+  // Waits for the first direction, as on arriving in a deeper cave: the start chamber has little room ahead.
+  state.wild!.stopped = true
   placeBugs(state)
+  placeFeatures(state)
   return state
 }
 
@@ -181,5 +281,6 @@ export function descend(state: GameState, events: GameEvent[]): void {
   }
   markSeen(state)
   placeBugs(state)
+  placeFeatures(state)
   events.push({ type: 'squeezed', cave, banked })
 }

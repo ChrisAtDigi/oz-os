@@ -5,12 +5,13 @@ import { effectFrame } from '../../appliance-defiance/render/timing'
  * Hand-drawn effects on flat cards that face the camera, played a dozen
  * drawings a second: a gulp puff where the snake eats, a bonk star where
  * it crashes or bumps, a "snip" where it bites itself (Wild) and sparkles
- * where the crack opens and a "pop!" puff where the snake comes out in a
- * deeper cave (Wild). Every drawing is made here in code when the
- * game opens.
+ * where the crack opens, a "pop!" puff where the snake comes out in a
+ * deeper cave, ripples where it wades into a puddle and cool glints where a
+ * crystal lights (Wild). Every drawing is made here in code when the game
+ * opens.
  */
 
-export type EffectKind = 'gulp' | 'bonk' | 'snip' | 'sparkle' | 'pop'
+export type EffectKind = 'gulp' | 'bonk' | 'snip' | 'sparkle' | 'pop' | 'ripple' | 'glint'
 
 const FPS = 12
 const PX = 128
@@ -18,6 +19,9 @@ const INK = '#1f1a24'
 const PALE = '#eef3c4'
 const LCD = '#c8d65a'
 const GOLD = '#ffd27a'
+/** A puddle's ripples, pale lilac; a crystal's glints, icy blue. */
+const RIPPLE = '#cfc8ff'
+const ICE = '#bff0ff'
 
 interface Spec {
   frames: number
@@ -28,6 +32,8 @@ interface Spec {
   holds: boolean
   /** How many of each kind can play at once. */
   pool: number
+  /** Hidden behind what stands in front of it (the snake wading through a ripple), instead of drawn over everything. */
+  depth?: boolean
   draw(ctx: CanvasRenderingContext2D, frame: number, frames: number): void
 }
 
@@ -227,12 +233,88 @@ function drawPop(ctx: CanvasRenderingContext2D, frame: number, frames: number) {
   }
 }
 
+/**
+ * Rings spreading over the water and fading, squashed flat so they lie on the
+ * floor under the tilted camera; ink first, then the pale ring over it.
+ */
+function drawRipple(ctx: CanvasRenderingContext2D, frame: number, frames: number) {
+  const w = ctx.canvas.width
+  const c = w / 2
+  const k = frame / (frames - 1)
+  for (const [delay, weight] of [
+    [0, 1],
+    [0.35, 0.7],
+  ] as const) {
+    const t = (k - delay) / (1 - delay)
+    if (t < 0) continue
+    const rx = (0.14 + 0.32 * t) * w
+    const ry = rx * 0.45
+    const fade = 1 - t * 0.85
+    ctx.globalAlpha = fade
+    ctx.beginPath()
+    // A slightly broken ring, as if drawn in two strokes.
+    ctx.ellipse(c, c, rx, ry, 0, 0.25, Math.PI * 2 - 0.15)
+    ctx.lineCap = 'round'
+    ctx.lineWidth = 0.05 * w * weight
+    ctx.strokeStyle = INK
+    ctx.stroke()
+    ctx.lineWidth = 0.025 * w * weight
+    ctx.strokeStyle = RIPPLE
+    ctx.stroke()
+  }
+  ctx.globalAlpha = 1
+  // A couple of droplets hop up at the start.
+  if (frame < 3) {
+    const drops = new Path2D()
+    for (const [dx, dy] of [
+      [-0.12, -0.12 - 0.06 * frame],
+      [0.1, -0.16 - 0.05 * frame],
+    ]) {
+      const r = (0.035 - 0.008 * frame) * w
+      drops.moveTo(c + dx * w + r, c + dy * w)
+      drops.arc(c + dx * w, c + dy * w, r, 0, Math.PI * 2)
+    }
+    outlined(ctx, drops, RIPPLE, 0.015 * w)
+  }
+}
+
+/** A crystal blooming: one big four-pointed glint in the middle and small ones round it, icy blue. */
+function drawGlint(ctx: CanvasRenderingContext2D, frame: number, frames: number) {
+  const w = ctx.canvas.width
+  const c = w / 2
+  const k = frame / (frames - 1)
+  const star = (x: number, y: number, r: number, turn: number) => {
+    const path = new Path2D()
+    for (let p = 0; p < 8; p++) {
+      const ang = (p / 8) * Math.PI * 2 + turn
+      const rr = p % 2 === 0 ? r : r * 0.28
+      if (p === 0) path.moveTo(x + Math.cos(ang) * rr, y + Math.sin(ang) * rr)
+      else path.lineTo(x + Math.cos(ang) * rr, y + Math.sin(ang) * rr)
+    }
+    path.closePath()
+    outlined(ctx, path, ICE, 0.02 * w)
+  }
+  // The big glint grows, holds, then shrinks away.
+  const big = Math.sin(Math.min(1, k * 1.25) * Math.PI)
+  if (big > 0.05) star(c, c, 0.3 * w * big, 0.1 * frame)
+  const rand = wobble(97)
+  for (let i = 0; i < 5; i++) {
+    const a = rand() * Math.PI * 2
+    const dist = (0.22 + rand() * 0.16) * w * (0.7 + 0.5 * k)
+    const life = Math.sin(Math.min(1, Math.max(0, k * 1.5 - i * 0.1)) * Math.PI)
+    const r = (0.04 + rand() * 0.04) * w * life
+    if (r > 1) star(c + Math.cos(a) * dist, c + Math.sin(a) * dist, r, 0)
+  }
+}
+
 const SPECS: Record<EffectKind, Spec> = {
   gulp: { frames: 4, size: 2.1, sizeReduced: 1.6, holds: false, pool: 3, draw: drawGulp },
   bonk: { frames: 6, size: 1.7, sizeReduced: 1.4, holds: true, pool: 1, draw: drawBonk },
   snip: { frames: 5, size: 1.8, sizeReduced: 1.4, holds: false, pool: 1, draw: drawSnip },
   sparkle: { frames: 8, size: 3.4, sizeReduced: 2.6, holds: false, pool: 1, draw: drawSparkle },
   pop: { frames: 6, size: 3.2, sizeReduced: 2.2, holds: false, pool: 1, draw: drawPop },
+  ripple: { frames: 6, size: 1.7, sizeReduced: 1.3, holds: false, pool: 3, depth: true, draw: drawRipple },
+  glint: { frames: 7, size: 2.4, sizeReduced: 1.8, holds: false, pool: 2, draw: drawGlint },
 }
 
 interface Live {
@@ -273,8 +355,8 @@ export function createEffects(): Effects {
     }
     pools[kind] = []
     for (let i = 0; i < spec.pool; i++) {
-      // Drawn over everything, so a star at the wall is never hidden by it.
-      const material = new THREE.SpriteMaterial({ map: textures[kind][0], depthTest: false, depthWrite: false })
+      // Drawn over everything, so a star at the wall is never hidden by it (ripples excepted: the snake wades through them).
+      const material = new THREE.SpriteMaterial({ map: textures[kind][0], depthTest: spec.depth === true, depthWrite: false })
       materials.push(material)
       const sprite = new THREE.Sprite(material)
       sprite.renderOrder = 10

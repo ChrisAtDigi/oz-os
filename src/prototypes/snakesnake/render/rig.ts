@@ -2,10 +2,12 @@ import * as THREE from 'three'
 import { onTwos } from '../../appliance-defiance/render/timing'
 import { CONFIG } from '../config'
 import { litCells } from '../sim/light'
+import { isPuddle } from '../sim/snake'
 import type { GameEvent, GameState } from '../sim/types'
 import { createBoard, FRAME } from './board'
 import { createBugs } from './bug'
 import { CAVE_COLOURS, createCave, glowTexture } from './cave'
+import { createCrystals } from './crystal'
 import { createEffects } from './effects'
 import { cameraFit, followFit } from './fit'
 import { createFood } from './food'
@@ -47,7 +49,7 @@ const MARGIN = { top: 58, bottom: 14, bottomPad: 142, side: 12 }
 /** The tallest thing on the board (the snake's eyes), kept in view. */
 const TOP = 0.85
 /** Where effects float above the board. */
-const EFFECT_LIFT = { gulp: 0.6, bonk: 0.9 }
+const EFFECT_LIFT = { gulp: 0.6, bonk: 0.9, ripple: 0.32, glint: 0.7 }
 /** How far from the head towards what it hit the bonk star sits, so it marks the spot without hiding the face. */
 const BONK_REACH = 0.85
 const MAX_PIXEL_RATIO = 2
@@ -168,8 +170,9 @@ export function createRig(host: HTMLElement): Rig {
     glow,
   })
   const bugs = createBugs(glow)
+  const crystals = createCrystals(glow)
   const wildGroup = new THREE.Group()
-  wildGroup.add(cave.group, wildSnake.group, bugs.group)
+  wildGroup.add(cave.group, crystals.group, wildSnake.group, bugs.group)
   wildGroup.visible = false
   scene.add(classicGroup, wildGroup, effects.group)
   let wildMode = false
@@ -257,13 +260,16 @@ export function createRig(host: HTMLElement): Rig {
     wildSnake.update(state, now, reduced, now - gulpAt, w.squeezing ? 1 : alpha, pull)
     const head = wildSnake.head
 
-    const key = `${state.ticks}:${state.snake.length}:${Math.round(w.glow * 20)}:${w.crack.open ? 1 : 0}`
+    let crystalsLit = 0
+    for (const c of w.crystals) if (c.lit) crystalsLit++
+    const key = `${state.ticks}:${state.snake.length}:${Math.round(w.glow * 20)}:${w.crack.open ? 1 : 0}:${crystalsLit}`
     if (key !== litKey) {
       lit = litCells(state)
       litKey = key
     }
     const shaded = shadeCells(cave.shade, lit, w.seen, boardW, head, w.glow, dt)
     cave.update(state, now, reduced)
+    const blooming = crystals.update(state, cave.shade, dt, reduced)
     bugs.update(state, cave.shade, head, now, reduced)
 
     // The camera trails the head a touch, and lands on it at once in a new cave.
@@ -298,7 +304,7 @@ export function createRig(host: HTMLElement): Rig {
     // Still moving: the glide, the light's easing or the camera has further to go.
     const glided = Math.max(Math.abs(head.x - was.x), Math.abs(head.y - was.y))
     const panned = Math.max(Math.abs(follow.x - was.fx), Math.abs(follow.z - was.fz))
-    return w.squeezing || shaded > SETTLED.light || glided > SETTLED.cells || panned > SETTLED.cells
+    return w.squeezing || blooming || shaded > SETTLED.light || glided > SETTLED.cells || panned > SETTLED.cells
   }
 
   /** The edge arrow: shown while the crack is open, the snake not in it, and the crack off screen. */
@@ -393,6 +399,7 @@ export function createRig(host: HTMLElement): Rig {
           boardW = width
           boardH = height
           cave.build(state)
+          crystals.build(state)
           wildSnake.resize(width, height)
           bugs.resize(width, height)
           litKey = ''
@@ -427,6 +434,12 @@ export function createRig(host: HTMLElement): Rig {
           effects.spawn('snip', centre(event.cell.x, event.cell.y, EFFECT_LIFT.bonk), now, reduced)
         } else if (event.type === 'crackOpened') {
           effects.spawn('sparkle', centre(event.cell.x, event.cell.y, EFFECT_LIFT.gulp), now, reduced)
+        } else if (event.type === 'moved' && wild && isPuddle(state, state.snake[0])) {
+          // Wading in: ripples spread round the head.
+          const head = state.snake[0]
+          effects.spawn('ripple', centre(head.x, head.y, EFFECT_LIFT.ripple), now, reduced)
+        } else if (event.type === 'crystalLit') {
+          effects.spawn('glint', centre(event.cell.x, event.cell.y, EFFECT_LIFT.glint), now, reduced)
         } else if (event.type === 'squeezing') {
           squeezeAt = now
         } else if (event.type === 'squeezed') {
@@ -455,6 +468,7 @@ export function createRig(host: HTMLElement): Rig {
       cave.dispose()
       wildSnake.dispose()
       bugs.dispose()
+      crystals.dispose()
       glow.dispose()
       arrow.remove()
       // The light bands and ink inside the cel-shaded parts are shared with other games: they are not disposed here.

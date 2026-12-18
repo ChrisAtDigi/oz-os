@@ -3,7 +3,7 @@ import { classicConfig } from './classic'
 import { createGame, queueTurn, tick } from './snake'
 import { CONFIG } from '../config'
 import { layoutSnake, solidGrid } from './cave'
-import { createWildGame, descend, startWild, wildConfig } from './wild'
+import { createWildGame, descend, startWild, wadeStep, wildConfig } from './wild'
 import type { Cell, GameEvent, GameState, ModeConfig } from './types'
 
 /** A small open Wild board, the head at (5, 5) moving right, the crack tucked in a corner. */
@@ -361,6 +361,22 @@ describe('Arriving in a new cave', () => {
     expect(s.snake[0]).not.toEqual(head)
   })
 
+  it('a new run waits in cave 1 for a direction too, and straight on sets it off', () => {
+    for (const seed of [1, 2, 3, 99]) {
+      const s = createWildGame(1, seed)
+      const head = { ...s.snake[0] }
+      expect(s.wild!.stopped).toBe(true)
+      const events = run(s, 20)
+      expect(events).toEqual([])
+      expect(s.snake[0]).toEqual(head)
+      expect(s.wild!.hearts).toBe(3)
+      queueTurn(s, s.dir)
+      run(s)
+      expect(s.wild!.stopped).toBe(false)
+      expect(s.snake[0]).not.toEqual(head)
+    }
+  })
+
   it('straight on does nothing while moving', () => {
     const s = game()
     queueTurn(s, 'right')
@@ -394,5 +410,129 @@ describe('layoutSnake', () => {
     for (const c of cells) expect(solid[c.y * w + c.x]).toBe(0)
     expect(keys.has(3 * w + 6)).toBe(false)
     for (let i = 1; i < cells.length; i++) expect(Math.abs(cells[i].x - cells[i - 1].x) + Math.abs(cells[i].y - cells[i - 1].y)).toBe(1)
+  })
+})
+
+/** Inside the start chamber carved round `start` (cave.ts): 5 back, 3 ahead, 2 either side. */
+const inStart = (start: Cell, c: Cell) => c.x >= start.x - 5 && c.x <= start.x + 3 && c.y >= start.y - 2 && c.y <= start.y + 2
+const near = (a: Cell, b: Cell) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) <= 1
+const onAny = (c: Cell, cells: Cell[]) => cells.some((d) => d.x === c.x && d.y === c.y)
+
+describe('Puddles and crystals', () => {
+  it('a puddle slows the snake to every other tick', () => {
+    const s = game()
+    s.wild!.puddles = [{ x: 6, y: 5 }, { x: 7, y: 5 }]
+    const xs: number[] = []
+    for (let i = 0; i < 7; i++) {
+      run(s)
+      xs.push(s.snake[0].x)
+    }
+    // Into the puddle at full speed, then a move every other tick while the head is in it.
+    expect(xs).toEqual([6, 6, 7, 7, 8, 9, 10])
+  })
+
+  it('a turn asked for while wading waits for the next move', () => {
+    const s = game()
+    s.wild!.puddles = [{ x: 6, y: 5 }]
+    run(s)
+    queueTurn(s, 'down')
+    run(s)
+    expect(s.snake[0]).toEqual({ x: 6, y: 5 })
+    run(s)
+    expect(s.snake[0]).toEqual({ x: 6, y: 6 })
+  })
+
+  it('wading is drawn as one slow move over two ticks', () => {
+    const s = game()
+    s.wild!.puddles = [{ x: 6, y: 5 }]
+    expect(wadeStep(s)).toBeNull()
+    run(s)
+    // In the puddle: this move is drawn over this tick and the held one after it.
+    expect(wadeStep(s)).toBe('into')
+    run(s)
+    expect(wadeStep(s)).toBe('held')
+    run(s)
+    expect(s.snake[0]).toEqual({ x: 7, y: 5 })
+    expect(wadeStep(s)).toBeNull()
+  })
+
+  it('no puddles before cave 3, none at the start or crack', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      for (const cave of [1, 2, 3, 5, 12]) {
+        const s = createWildGame(cave, seed)
+        const w = s.wild!
+        if (cave < 3) {
+          expect(w.puddles).toEqual([])
+          continue
+        }
+        expect(w.puddles.length).toBeGreaterThanOrEqual(wildConfig(cave).puddles)
+        const solid = solidGrid(s.config.width, s.config.height, s.config.walls)
+        const keys = new Set<number>()
+        for (const p of w.puddles) {
+          expect(solid[p.y * s.config.width + p.x]).toBe(0)
+          expect(inStart(s.config.start, p)).toBe(false)
+          expect(near(p, w.crack.cell)).toBe(false)
+          expect(onAny(p, s.snake)).toBe(false)
+          expect(onAny(p, w.bugs.map((b) => b.cell))).toBe(false)
+          keys.add(p.y * s.config.width + p.x)
+        }
+        expect(keys.size).toBe(w.puddles.length)
+      }
+    }
+  })
+
+  it('puddles appear on the way down too, clear of the arriving snake', () => {
+    for (let seed = 1; seed <= 10; seed++) {
+      const s = grown(seed, 30, 2)
+      descend(s, [])
+      const w = s.wild!
+      expect(s.config.wild!.cave).toBe(3)
+      expect(w.puddles.length).toBeGreaterThanOrEqual(wildConfig(3).puddles)
+      for (const p of w.puddles) {
+        expect(onAny(p, s.snake)).toBe(false)
+        expect(inStart(s.config.start, p)).toBe(false)
+      }
+    }
+  })
+
+  it('brushing a crystal lights it for good', () => {
+    const s = game()
+    s.wild!.crystals = [{ cell: { x: 8, y: 4 }, lit: false }]
+    // Head at (6, 5): two cells off, not brushed.
+    expect(run(s).some((e) => e.type === 'crystalLit')).toBe(false)
+    expect(s.wild!.crystals[0].lit).toBe(false)
+    // Head at (7, 5): next to it (diagonally).
+    expect(run(s)).toContainEqual({ type: 'crystalLit', cell: { x: 8, y: 4 } })
+    expect(s.wild!.crystals[0].lit).toBe(true)
+    // Lit once: passing on does not light it again or put it out.
+    expect(run(s, 3).some((e) => e.type === 'crystalLit')).toBe(false)
+    expect(s.wild!.crystals[0].lit).toBe(true)
+  })
+
+  it('no crystals before cave 5; from there, beside rock and clear of the rest', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      for (const cave of [1, 3, 4, 5, 8, 12]) {
+        const s = createWildGame(cave, seed)
+        const w = s.wild!
+        if (cave < 5) {
+          expect(w.crystals).toEqual([])
+          continue
+        }
+        expect(w.crystals.length).toBe(wildConfig(cave).crystals)
+        const { width } = s.config
+        const solid = solidGrid(width, s.config.height, s.config.walls)
+        for (const { cell: c, lit } of w.crystals) {
+          expect(lit).toBe(false)
+          expect(solid[c.y * width + c.x]).toBe(0)
+          const besideRock = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => solid[(c.y + dy) * width + c.x + dx] === 1)
+          expect(besideRock).toBe(true)
+          expect(inStart(s.config.start, c)).toBe(false)
+          expect(near(c, w.crack.cell)).toBe(false)
+          expect(onAny(c, s.snake)).toBe(false)
+          expect(onAny(c, w.puddles)).toBe(false)
+          expect(onAny(c, w.bugs.map((b) => b.cell))).toBe(false)
+        }
+      }
+    }
   })
 })

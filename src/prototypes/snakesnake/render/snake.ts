@@ -2,7 +2,8 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { addOutlines, flatMaterial } from '../../appliance-defiance/render/parts'
 import { onTwos } from '../../appliance-defiance/render/timing'
-import { squeezePull } from './pointer'
+import { wadeStep } from '../sim/wild'
+import { squeezePull, wadeAlpha } from './pointer'
 import type { Cell, Dir, GameState } from '../sim/types'
 
 /**
@@ -202,6 +203,11 @@ export function createSnake(look: SnakeLook = CLASSIC_LOOK): SnakeModel {
     const n = Math.min(cells.length, curX.length)
     const fresh = state !== seenState
     if (!fresh && state.ticks === seenTicks) return
+    if (!fresh && state.wild?.slowTick) {
+      // A held tick in a puddle: the move into it is still being drawn.
+      seenTicks = state.ticks
+      return
+    }
     if (fresh) {
       curYaw = YAW[state.dir]
     } else {
@@ -270,8 +276,10 @@ export function createSnake(look: SnakeLook = CLASSIC_LOOK): SnakeModel {
 
     head: drawnHead,
 
-    update(state, now, reduced, gulpAge, alpha = 1, squeeze) {
+    update(state, now, reduced, gulpAge, tickAlpha = 1, squeeze) {
       if (!body || !hull || !links) return
+      // Wading, one move is drawn over two ticks.
+      const alpha = look.glide ? wadeAlpha(tickAlpha, wadeStep(state)) : tickAlpha
       const cells = state.snake
       const n = Math.min(cells.length, posX.length)
       const t = onTwos(now, FPS)

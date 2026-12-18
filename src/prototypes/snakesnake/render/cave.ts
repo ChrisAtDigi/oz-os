@@ -8,7 +8,8 @@ import type { Shade } from './light'
  * from a data texture holding each cell's light, sketch and floor mask, so
  * the light pool is smooth and costs one draw call; the rock is chunky
  * blocks, two instanced meshes (fill and ink hull) whose per-instance colour
- * carries the light. No real lights per cell. One cell is one unit, centred
+ * carries the light. Puddles are drawn by the same floor shader, from a mask
+ * in the texture's fourth channel. No real lights per cell. One cell is one unit, centred
  * on the origin as the Classic board is.
  */
 
@@ -30,6 +31,9 @@ export const CAVE_COLOURS = {
   /** The crack: a dull seam when sealed, a bright one when open. */
   seam: 0x2a1c24,
   open: 0xffd27a,
+  /** Puddles: deep still water, and the gloss on it in the light. */
+  water: 0x2a2a5e,
+  shine: 0xd8d2ff,
 }
 
 /** Rock heights, in cells, varied per block so the rock reads as chunky. */
@@ -116,6 +120,8 @@ uniform vec3 floorDim;
 uniform vec3 grout;
 uniform vec3 sketch;
 uniform vec3 sketchLevels;
+uniform vec3 water;
+uniform vec3 shine;
 varying vec2 vCell;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -148,7 +154,18 @@ void main() {
   float wall = max(max(rockL * (1.0 - step(w, f.x)), rockR * step(1.0 - w, f.x)),
                    max(rockD * (1.0 - step(w, f.y)), rockU * step(1.0 - w, f.y)));
   float grid = 1.0 - smoothstep(0.015, 0.035, edge);
-  colour += sketch * s * max(wall * sketchLevels.x, grid * sketchLevels.y);
+
+  // Puddles: the mask, smoothed across cells, makes rounded pools; dark
+  // glossy water with a still sheen, an ink rim, and a sketched rim once remembered.
+  float wetness = texture2D(shade, vCell / size).a * isFloor;
+  float wet = smoothstep(0.36, 0.48, wetness);
+  float rim = wet * (1.0 - smoothstep(0.48, 0.6, wetness));
+  float sheen = smoothstep(0.55, 0.95, sin((vCell.x * 0.7 - vCell.y) * 3.1)) * smoothstep(0.55, 0.8, wetness);
+  vec3 pool = water * (0.35 + 0.75 * l) + shine * sheen * 0.55 * l;
+  colour = mix(colour, mix(dark, pool, clamp(l * 1.3, 0.0, 1.0)), wet);
+  colour = mix(colour, grout * 0.6, rim * clamp(l * 1.5, 0.0, 1.0) * 0.8);
+  grid *= 1.0 - wet;
+  colour += sketch * s * max(max(wall * sketchLevels.x, grid * sketchLevels.y), rim * sketchLevels.x);
   gl_FragColor = vec4(colour, 1.0);
   #include <colorspace_fragment>
 }
@@ -181,6 +198,8 @@ export function createCave(glow: THREE.Texture): CaveView {
     grout: { value: new THREE.Color(CAVE_COLOURS.grout) },
     sketch: { value: new THREE.Color(CAVE_COLOURS.sketch) },
     sketchLevels: { value: new THREE.Vector3(SKETCH.floorEdge, SKETCH.floorGrid, 0) },
+    water: { value: new THREE.Color(CAVE_COLOURS.water) },
+    shine: { value: new THREE.Color(CAVE_COLOURS.shine) },
   }
   const floorMaterial = new THREE.ShaderMaterial({ uniforms, vertexShader: FLOOR_VERTEX, fragmentShader: FLOOR_FRAGMENT })
   let floor: THREE.Mesh | null = null
@@ -232,6 +251,8 @@ export function createCave(glow: THREE.Texture): CaveView {
 
   let width = 0
   let solid = new Uint8Array(0)
+  /** 255 where a cell is a puddle. */
+  let wet = new Uint8Array(0)
 
   function clear() {
     for (const mesh of [rock, hull]) if (mesh) (group.remove(mesh), mesh.dispose())
@@ -253,6 +274,8 @@ export function createCave(glow: THREE.Texture): CaveView {
       width = w
       solid = new Uint8Array(w * h)
       for (const c of walls) solid[c.y * w + c.x] = 1
+      wet = new Uint8Array(w * h)
+      for (const c of state.wild?.puddles ?? []) wet[c.y * w + c.x] = 255
       shade.light = new Float32Array(w * h)
       shade.sketch = new Float32Array(w * h)
 
@@ -315,7 +338,7 @@ export function createCave(glow: THREE.Texture): CaveView {
         data[j] = Math.round(light[i] * 255)
         data[j + 1] = Math.round(sketch[i] * 255)
         data[j + 2] = solid[i] ? 0 : 255
-        data[j + 3] = 255
+        data[j + 3] = wet[i]
       }
       texture.needsUpdate = true
 

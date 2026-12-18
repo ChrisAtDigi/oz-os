@@ -112,4 +112,20 @@ describe('Wild light', () => {
     s.wild!.crack.open = true
     expect(at(s, 0, 11)).toBe(1)
   })
+
+  it('a lit crystal lights the cells around it', () => {
+    const s = game()
+    s.wild!.glow = s.config.wild!.glow.min
+    s.wild!.crystals = [{ cell: { x: 12, y: 4 }, lit: false }]
+    // Two cells above the crystal: far from the head's glow and the body's light.
+    expect(at(s, 12, 2)).toBe(0)
+    // Brushed as the head passes (11, 5), then left behind.
+    run(s, 9)
+    expect(s.snake[0]).toEqual({ x: 14, y: 5 })
+    expect(s.wild!.crystals[0].lit).toBe(true)
+    expect(at(s, 12, 2)).toBe(1)
+    expect(s.wild!.seen[2 * s.config.width + 12]).toBe(1)
+    run(s, 4)
+    expect(at(s, 12, 2)).toBe(1)
+  })
 })

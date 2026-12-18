@@ -116,6 +116,22 @@ function loseHeart(state: GameState): boolean {
   return true
 }
 
+/** Wild: whether `c` is in a puddle. */
+export function isPuddle(state: GameState, c: Cell): boolean {
+  const puddles = state.wild?.puddles
+  return puddles !== undefined && puddles.some((p) => same(p, c))
+}
+
+/** Wild: light every crystal the head is next to (diagonals too), for good. */
+function brushCrystals(state: GameState, events: GameEvent[]): void {
+  const head = state.snake[0]
+  for (const crystal of state.wild!.crystals) {
+    if (crystal.lit || Math.max(Math.abs(crystal.cell.x - head.x), Math.abs(crystal.cell.y - head.y)) > 1) continue
+    crystal.lit = true
+    events.push({ type: 'crystalLit', cell: { ...crystal.cell } })
+  }
+}
+
 /** Wild: eat the bug at `index` (its growth is already counted); open the crack once enough are eaten. */
 function eatBug(state: GameState, index: number, events: GameEvent[]): void {
   const wild = state.wild!
@@ -145,6 +161,18 @@ export function tick(state: GameState, events: GameEvent[]): void {
   if (wild?.squeezing) {
     state.queue.length = 0
     return
+  }
+
+  // Wading: while the head is in a puddle the snake moves only every other
+  // tick. The held tick keeps any waiting turn for the move after it.
+  if (wild && !wild.stopped) {
+    if (isPuddle(state, head)) {
+      wild.slowTick = !wild.slowTick
+      if (wild.slowTick) {
+        state.ticks++
+        return
+      }
+    } else wild.slowTick = false
   }
 
   const turn = state.queue.shift()
@@ -223,6 +251,7 @@ export function tick(state: GameState, events: GameEvent[]): void {
 
   if (wild) {
     if (bugAt >= 0) eatBug(state, bugAt, events)
+    brushCrystals(state, events)
     markSeen(state)
     // Into the open crack: the squeeze begins. A sealed crack is just floor.
     if (wild.crack.open && same(wild.crack.cell, next)) {

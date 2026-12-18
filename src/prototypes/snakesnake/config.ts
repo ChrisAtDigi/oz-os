@@ -48,7 +48,11 @@ export const CONFIG = {
     caveBonus: (cave: number) => 25 * cave,
     puddles: (cave: number) => (cave >= 3 ? 3 + cave : 0),
     crystals: (cave: number) => (cave >= 5 ? 2 + Math.floor(cave / 2) : 0),
+    /** How likely each further cell of a puddle's 2 x 2 patch is to be wet (the first always is). */
+    puddleWet: 0.75,
     crystalLight: 2.5,
+    /** Crystals are kept at least this many cells apart (either way) where the cave has room. */
+    crystalSpacing: 5,
     /** The squeeze down the crack, in seconds: the snake goes in and the screen fades; then the fade back in the new cave. */
     squeeze: { time: 0.9, timeReduced: 0.6, fadeOut: 0.4 },
   },

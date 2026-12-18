@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { edgePointer, squeezePull } from './pointer'
+import { edgePointer, squeezePull, wadeAlpha } from './pointer'
 
 const view = { width: 400, height: 800 }
 const room = { top: 100, bottom: 20, side: 10 }
@@ -51,5 +51,23 @@ describe('squeezePull', () => {
     const k = 0.4
     expect(squeezePull(0, 6, k)).toBeGreaterThan(squeezePull(3, 6, k))
     expect(squeezePull(3, 6, k)).toBeGreaterThanOrEqual(squeezePull(5, 6, k))
+  })
+})
+
+describe('wadeAlpha', () => {
+  it('draws a move into a puddle over two ticks, smoothly', () => {
+    expect(wadeAlpha(0.4, null)).toBe(0.4)
+    expect(wadeAlpha(0, 'into')).toBe(0)
+    expect(wadeAlpha(0.4, 'into')).toBeCloseTo(0.2)
+    expect(wadeAlpha(1, 'into')).toBeCloseTo(0.5)
+    // The held tick carries on from half way.
+    expect(wadeAlpha(0, 'held')).toBeCloseTo(0.5)
+    expect(wadeAlpha(0.4, 'held')).toBeCloseTo(0.7)
+    expect(wadeAlpha(1, 'held')).toBe(1)
+  })
+
+  it('stays within 0 to 1', () => {
+    expect(wadeAlpha(-1, 'into')).toBe(0)
+    expect(wadeAlpha(3, 'held')).toBe(1)
   })
 })
