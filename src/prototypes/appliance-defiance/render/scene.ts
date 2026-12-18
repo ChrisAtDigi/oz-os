@@ -13,7 +13,18 @@ import { bubbleTexture, createEffects, laneStripTexture, trailTexture } from './
 import { footfalls, onTwos, strideClock } from './timing'
 import { buildCrate, crateColour, disposeCrateLabels, type CrateView } from './crate'
 import { laneX, playerX } from './layout'
-import { buildHole, disposeHole, disposeHoleMaterials, disposeThemes, SCENERY_PERIOD, THEMES, type Theme } from './themes'
+import {
+  buildHole,
+  disposeHole,
+  disposeHoleMaterials,
+  disposeThemes,
+  SCENERY_PERIOD,
+  scrollingSurface,
+  SURFACE_METRES,
+  THEMES,
+  type Theme,
+} from './themes'
+import type { SurfaceId } from './surfaces'
 import {
   addOutlines,
   blobShadow,
@@ -122,7 +133,7 @@ function shooterMood(enemy: Enemy, now: number, reduced: boolean): number {
 /** Seconds the sky, ground and road take to change colour into a new stage's theme. */
 const THEME_BLEND = 3
 /** The colours of a theme that are blended rather than rebuilt. */
-type Palette = Pick<Theme, 'sky' | 'fog' | 'ground' | 'path' | 'line' | 'kerb'>
+type Palette = Pick<Theme, 'sky' | 'fog' | 'ground' | 'path' | 'line' | 'kerb' | 'road' | 'field'>
 const PALETTE_KEYS = ['sky', 'fog', 'ground', 'path', 'line', 'kerb'] as const
 
 const SARGE_SCALE = 1.3
@@ -203,14 +214,17 @@ export function createRig(host: HTMLElement): Rig {
   sun.position.set(-5, 10, 6)
   scene.add(sun)
 
-  // Ground, path and kerbs. These do not move; the dashes and scenery slide over them.
+  // Ground, path and kerbs. These do not move; the dashes and scenery slide over them, and the
+  // hand-drawn surfaces painted on the ground and path scroll with the road.
   const groundMaterial = flatMaterial(firstTheme.ground)
   const pathMaterial = flatMaterial(firstTheme.path)
+  const ROAD_LENGTH = 240
+  const PATH_WIDTH = ROAD_WIDTH + 0.4
   const kerbMaterial = flatMaterial(firstTheme.kerb)
-  const ground = new THREE.Mesh(boxGeometry(240, 0.2, 240), groundMaterial)
+  const ground = new THREE.Mesh(boxGeometry(ROAD_LENGTH, 0.2, ROAD_LENGTH), groundMaterial)
   ground.position.y = -0.12
   scene.add(ground)
-  const path = new THREE.Mesh(boxGeometry(ROAD_WIDTH + 0.4, 0.2, 240), pathMaterial)
+  const path = new THREE.Mesh(boxGeometry(PATH_WIDTH, 0.2, ROAD_LENGTH), pathMaterial)
   path.position.y = -0.1
   scene.add(path)
   for (const side of [-1, 1]) {
@@ -270,15 +284,34 @@ export function createRig(host: HTMLElement): Rig {
   // Sky, fog, ground and road colours blend from one theme's to the next.
   const paletteOf = (id: ThemeId): Palette => {
     const t = THEMES[id]
-    return { sky: t.sky, fog: t.fog, ground: t.ground, path: t.path, line: t.line, kerb: t.kerb }
+    return { sky: t.sky, fog: t.fog, ground: t.ground, path: t.path, line: t.line, kerb: t.kerb, road: t.road, field: t.field }
+  }
+  /**
+   * Paint `material` with a surface, repeated to its real size in metres across `width` by
+   * `length`, and slid along by the road run so it never slips against the scenery.
+   */
+  const lay = (material: THREE.MeshToonMaterial, use: 'road' | 'field', id: SurfaceId, width: number, travelled: number) => {
+    const map = scrollingSurface(use, id)
+    // The ground beside the road is seen across a wide sweep, so it is drawn at twice the size to hide the repeat.
+    const metres = SURFACE_METRES[id] * (use === 'field' ? 2 : 1)
+    if (material.map !== map) {
+      map.repeat.set(width / metres, ROAD_LENGTH / metres)
+      material.map = map
+      material.needsUpdate = true
+    }
+    map.offset.y = (travelled / metres) % 1
   }
   let blendFrom = paletteOf('garden')
   let blendTo = blendFrom
   let blendStart = -Infinity
   const blended = new THREE.Color()
   const other = new THREE.Color()
-  const paint = (now: number) => {
+  const paint = (now: number, travelled: number) => {
     const t = Math.min(1, Math.max(0, (now - blendStart) / THEME_BLEND))
+    // The surfaces cannot blend, so they change over halfway through the colours'.
+    const surfaces = t < 0.5 ? blendFrom : blendTo
+    lay(pathMaterial, 'road', surfaces.road, PATH_WIDTH, travelled)
+    lay(groundMaterial, 'field', surfaces.field, ROAD_LENGTH, travelled)
     const colour = (key: (typeof PALETTE_KEYS)[number]) =>
       blended.setHex(blendFrom[key]).lerp(other.setHex(blendTo[key]), t)
     renderer.setClearColor(colour('sky'))
@@ -658,7 +691,7 @@ export function createRig(host: HTMLElement): Rig {
         sweepStart = now
       }
       layScenery(travelled, now)
-      paint(now)
+      paint(now, travelled)
 
       // Sarge.
       const p = state.player

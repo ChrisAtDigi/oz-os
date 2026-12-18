@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import { CONFIG } from '../config'
 import type { ThemeId } from '../sim/types'
-import { addOutlines, boxGeometry, flatMaterial, lumpGeometry, prismGeometry } from './parts'
+import { addOutlines, boxGeometry, canvasTexture, flatMaterial, groundGeometry, lumpGeometry, prismGeometry } from './parts'
+import { surface, type SurfaceId } from './surfaces'
 
 /**
  * Scenery themes. Each is a palette for the sky, ground and road, and a
@@ -18,6 +19,9 @@ export interface Theme {
   /** The dashes between lanes. */
   line: number
   kerb: number
+  /** The hand-drawn surface of the road, and of the ground beside it. */
+  road: SurfaceId
+  field: SurfaceId
   /** Lay one stretch of `SCENERY_PERIOD` metres into `parent`, from z = z0 running away to z0 - period. */
   build(parent: THREE.Group, z0: number): void
 }
@@ -75,9 +79,86 @@ function chainLinkMaterial(): THREE.MeshBasicMaterial {
   return chainLink
 }
 
+/**
+ * Metres of road or ground one repeat of each surface covers. Scenery pieces
+ * are a whole `SCENERY_PERIOD` long, so each of these divides it, and
+ * neighbouring stretches join without a seam.
+ */
+export const SURFACE_METRES: Record<SurfaceId, number> = {
+  cobbles: 3.6,
+  tarmac: 4,
+  flagstones: 2,
+  tiles: 3.2,
+  grass: 4,
+  verge: 2,
+  cracks: 6,
+}
+
+/** Each surface is drawn once; every use is a copy sharing the one drawing (and one upload to the GPU). */
+const drawings = new Map<SurfaceId, THREE.CanvasTexture>()
+const copies: THREE.Texture[] = []
+function drawing(id: SurfaceId): THREE.CanvasTexture {
+  let texture = drawings.get(id)
+  if (!texture) {
+    const art = surface(id, 1)
+    texture = canvasTexture(art.size, (ctx) => art.draw(ctx))
+    drawings.set(id, texture)
+  }
+  return texture
+}
+function copyOf(id: SurfaceId): THREE.Texture {
+  const texture = drawing(id).clone()
+  copies.push(texture)
+  return texture
+}
+
+/**
+ * A copy of a surface for one of the scene's long, still pieces (the road, the
+ * ground), which the scene repeats and scrolls itself. One per use and surface.
+ */
+const scrolling = new Map<string, THREE.Texture>()
+export function scrollingSurface(use: 'road' | 'field', id: SurfaceId): THREE.Texture {
+  const key = `${use}:${id}`
+  let texture = scrolling.get(key)
+  if (!texture) {
+    texture = copyOf(id)
+    scrolling.set(key, texture)
+  }
+  return texture
+}
+
+/**
+ * A cel-shaded material for scenery that rides a stretch, painted with a
+ * surface repeated `across` times over its width and `along` times down its
+ * length (negative `across` mirrors it). Shared like the plain colours.
+ */
+const surfaced = new Map<string, THREE.MeshToonMaterial>()
+function painted(id: SurfaceId, colour: number, across: number, along: number, cut = false): THREE.MeshToonMaterial {
+  const key = `${id}:${colour}:${across}:${along}`
+  let material = surfaced.get(key)
+  if (!material) {
+    const map = copyOf(id)
+    map.repeat.set(across, along)
+    material = flatMaterial(colour)
+    material.map = map
+    // A torn edge is cut out, never blended, so it sorts like anything solid.
+    if (cut) material.alphaTest = 0.5
+    material.userData.shared = true
+    surfaced.set(key, material)
+  }
+  return material
+}
+
 export function disposeThemes(): void {
   materials.forEach((material) => material.dispose())
   materials.clear()
+  surfaced.forEach((material) => material.dispose())
+  surfaced.clear()
+  for (const texture of copies) texture.dispose()
+  copies.length = 0
+  scrolling.clear()
+  drawings.forEach((texture) => texture.dispose())
+  drawings.clear()
   chainLink?.map?.dispose()
   chainLink?.dispose()
   chainLink = null
@@ -96,9 +177,29 @@ function placer(parent: THREE.Group, z0: number) {
   return { put, box }
 }
 
+/** How far out from its torn edge a verge runs. */
+const VERGE_WIDTH = 1
+
+/**
+ * A strip of torn-edged grass down both sides of a stretch, its ragged lip
+ * `inner` metres out from the middle of the road and facing it, at height `y`.
+ */
+function verge(parent: THREE.Group, z0: number, inner: number, y: number, colour: number): void {
+  for (const side of [-1, 1]) {
+    // The lip is drawn on the texture's left; mirror it on the left of the road so it always faces in.
+    const material = painted('verge', colour, side, SCENERY_PERIOD / SURFACE_METRES.verge, true)
+    const mesh = new THREE.Mesh(groundGeometry(VERGE_WIDTH, SCENERY_PERIOD), material)
+    mesh.position.set(side * (inner + VERGE_WIDTH / 2), y, z0 - SCENERY_PERIOD / 2)
+    mesh.userData.noOutline = true
+    parent.add(mesh)
+  }
+}
+
 const GARDEN = {
   bush: 0x4f9f4a,
   bushLight: 0x6fbd5a,
+  bushDark: 0x356f39,
+  grass: 0x86cf6c,
   fence: 0xf6f1e6,
   stem: 0x3f8f3f,
   petals: [0xff5d73, 0xffc83d, 0xffffff, 0xb07cff],
@@ -107,7 +208,9 @@ const GARDEN = {
 /** The garden path: picket fences, bushes and flowers. */
 function buildGarden(parent: THREE.Group, z0: number): void {
   const { put, box } = placer(parent, z0)
+  // Three tones: a dark lump low at the back, the mid body, and a light lump catching the sun.
   const bush = (x: number, z: number, size: number) => {
+    put(lumpGeometry(0.7), GARDEN.bushDark, x - size * 0.45, size * 0.3, z - 0.35).scale.setScalar(size * 0.75)
     put(lumpGeometry(0.7), GARDEN.bush, x, size * 0.45, z).scale.setScalar(size)
     put(lumpGeometry(0.7), GARDEN.bushLight, x + size * 0.5, size * 0.3, z + 0.3).scale.setScalar(size * 0.65)
   }
@@ -121,6 +224,7 @@ function buildGarden(parent: THREE.Group, z0: number): void {
     for (let z = 0; z < SCENERY_PERIOD; z += 2) box(0.16, 0.9, 0.16, GARDEN.fence, x, 0.45, z)
     box(0.08, 0.12, SCENERY_PERIOD, GARDEN.fence, x, 0.62, SCENERY_PERIOD / 2 - 1)
   }
+  verge(parent, z0, EDGE + 0.05, 0.155, GARDEN.grass)
   bush(-(EDGE + 1.3), 2.5, 1.1)
   bush(EDGE + 1.5, 9, 1.35)
   bush(-(EDGE + 1.6), 12.5, 0.9)
@@ -137,9 +241,11 @@ function buildGarden(parent: THREE.Group, z0: number): void {
 
 const STREET = {
   pavement: 0xd8d4cb,
-  slabLine: 0xbdb8ad,
   hedge: 0x3f8a46,
   hedgeTop: 0x5aa85a,
+  hedgeDark: 0x2f6f37,
+  hedgeLight: 0x6fbd5a,
+  grass: 0x97c97a,
   pole: 0x4a4f5c,
   lamp: 0xffe27a,
   letterbox: 0x3d6fd6,
@@ -154,16 +260,29 @@ const STREET = {
 function buildStreet(parent: THREE.Group, z0: number): void {
   const { put, box } = placer(parent, z0)
   for (const side of [-1, 1]) {
-    // Pavement, with a joint between slabs every 2m.
-    box(1.8, 0.1, SCENERY_PERIOD, STREET.pavement, side * (EDGE + 1.05), 0.0, SCENERY_PERIOD / 2)
-    for (let z = 0; z < SCENERY_PERIOD; z += 2) box(1.8, 0.11, 0.06, STREET.slabLine, side * (EDGE + 1.05), 0.0, z)
-    // A hedge along the back of the pavement, with a gap for a front path.
+    // Pavement: running-bond flagstones, two slabs across.
+    const pavement = new THREE.Mesh(
+      boxGeometry(1.8, 0.1, SCENERY_PERIOD),
+      painted('flagstones', STREET.pavement, 1, SCENERY_PERIOD / SURFACE_METRES.flagstones)
+    )
+    pavement.position.set(side * (EDGE + 1.05), 0, z0 - SCENERY_PERIOD / 2)
+    parent.add(pavement)
+    // A hedge along the back of the pavement, with a gap for a front path: dark at its foot,
+    // mid in the body, light along the top with a few lumps sprouting from it.
     const hx = side * (EDGE + 2.4)
-    box(0.8, 0.9, 6.5, STREET.hedge, hx, 0.45, 3.5)
-    box(0.84, 0.16, 6.5, STREET.hedgeTop, hx, 0.94, 3.5)
-    box(0.8, 0.9, 5.5, STREET.hedge, hx, 0.45, 12.5)
-    box(0.84, 0.16, 5.5, STREET.hedgeTop, hx, 0.94, 12.5)
+    for (const [length, z] of [
+      [6.5, 3.5],
+      [5.5, 12.5],
+    ]) {
+      box(0.86, 0.2, length, STREET.hedgeDark, hx, 0.1, z)
+      box(0.8, 0.9, length, STREET.hedge, hx, 0.45, z)
+      box(0.84, 0.16, length, STREET.hedgeTop, hx, 0.94, z)
+      put(lumpGeometry(0.32), STREET.hedgeLight, hx, 1.0, z - length * 0.25).scale.set(1, 0.6, 1.4)
+      put(lumpGeometry(0.32), STREET.hedgeLight, hx, 1.0, z + length * 0.2).scale.set(1, 0.6, 1.2)
+    }
   }
+  // Grass beyond the pavement, its torn lip over the pavement's outer edge.
+  verge(parent, z0, EDGE + 1.85, 0.06, STREET.grass)
   // Lamp posts, one each side, staggered.
   const lamp = (side: number, z: number) => {
     const x = side * (EDGE + 0.45)
@@ -248,8 +367,6 @@ function buildJunkyard(parent: THREE.Group, z0: number): void {
 }
 
 const SHOWROOM = {
-  tile: 0xf4f6f8,
-  grout: 0xc9d0d9,
   plinth: 0xffffff,
   plinthTop: 0xe4e8ee,
   tag: 0xffd23f,
@@ -265,9 +382,6 @@ const SHOWROOM = {
 function buildShowroom(parent: THREE.Group, z0: number): void {
   const { box } = placer(parent, z0)
   for (const side of [-1, 1]) {
-    // Tiles beside the aisle: a grid of grout lines over the floor.
-    for (let z = 0; z < SCENERY_PERIOD; z += 1.6) box(4.6, 0.03, 0.05, SHOWROOM.grout, side * (EDGE + 2.3), 0.01, z)
-    for (const x of [0.4, 2, 3.6]) box(0.05, 0.03, SCENERY_PERIOD, SHOWROOM.grout, side * (EDGE + x), 0.01, SCENERY_PERIOD / 2)
     // A bright wall at the back of each side, with a stripe along it.
     const wx = side * (EDGE + 5.2)
     box(0.3, 3.2, SCENERY_PERIOD, SHOWROOM.walls[side < 0 ? 0 : 1], wx, 1.6, SCENERY_PERIOD / 2)
@@ -353,15 +467,15 @@ function buildFactory(parent: THREE.Group, z0: number): void {
 }
 
 export const THEMES: Record<ThemeId, Theme> = {
-  garden: { sky: 0xa9def5, fog: 0xa9def5, ground: 0x86cf6c, path: 0xe6d3a8, line: 0xcbb480, kerb: 0xb9b3a6, build: buildGarden },
-  street: { sky: 0xbfe0ee, fog: 0xbfe0ee, ground: 0x97c97a, path: 0x8e9099, line: 0xffd23f, kerb: 0xe4e0d6, build: buildStreet },
-  junkyard: { sky: 0xe3d3ae, fog: 0xe3d3ae, ground: 0xa88d5f, path: 0x9a7b55, line: 0x7d6244, kerb: 0x6d5f4b, build: buildJunkyard },
-  showroom: { sky: 0xf3e9f7, fog: 0xf3e9f7, ground: 0xe8ecf1, path: 0xfbfbf7, line: 0xc0c6d0, kerb: 0xb8c0cc, build: buildShowroom },
-  factory: { sky: 0x8a93a3, fog: 0x8a93a3, ground: 0x4f545e, path: 0x3c4049, line: 0xffc83d, kerb: 0xffc83d, build: buildFactory },
+  garden: { sky: 0xa9def5, fog: 0xa9def5, ground: 0x86cf6c, path: 0xe6d3a8, line: 0xcbb480, kerb: 0xb9b3a6, road: 'cobbles', field: 'grass', build: buildGarden },
+  street: { sky: 0xbfe0ee, fog: 0xbfe0ee, ground: 0x97c97a, path: 0x8e9099, line: 0xffd23f, kerb: 0xe4e0d6, road: 'tarmac', field: 'grass', build: buildStreet },
+  junkyard: { sky: 0xe3d3ae, fog: 0xe3d3ae, ground: 0xa88d5f, path: 0x9a7b55, line: 0x7d6244, kerb: 0x6d5f4b, road: 'cracks', field: 'cracks', build: buildJunkyard },
+  showroom: { sky: 0xf3e9f7, fog: 0xf3e9f7, ground: 0xe8ecf1, path: 0xfbfbf7, line: 0xc0c6d0, kerb: 0xb8c0cc, road: 'tiles', field: 'tiles', build: buildShowroom },
+  factory: { sky: 0x8a93a3, fog: 0x8a93a3, ground: 0x4f545e, path: 0x3c4049, line: 0xffc83d, kerb: 0xffc83d, road: 'cracks', field: 'cracks', build: buildFactory },
 }
 
 /** The dark inside of a hole, its ink rim, and the far wall that faces the camera. */
-const HOLE = { ink: 0x1f1a24, inside: 0x2e2433, wall: 0x4f4256 }
+const HOLE = { ink: 0x1f1a24, inside: 0x2e2433, wall: 0x4f4256, seam: 0xff8a2a }
 const holeMaterials = new Map<number, THREE.MeshBasicMaterial>()
 function holeFlat(colour: number): THREE.MeshBasicMaterial {
   let material = holeMaterials.get(colour)
@@ -376,17 +490,22 @@ function holeFlat(colour: number): THREE.MeshBasicMaterial {
 /** How wide a hole is across its lane. */
 const HOLE_WIDTH = CONFIG.laneWidth * 0.78
 
+function holeRandom(seed: number): () => number {
+  let s = seed * 9301 + 49297
+  return () => (s = (s * 9301 + 49297) % 233280) / 233280
+}
+
 /** An outline as points (x across, y along the road away from the camera), lumpy unless `square`. */
 function holeOutline(width: number, length: number, square: boolean, seed: number): THREE.Vector2[] {
   if (square) {
     const w = width / 2
     return [new THREE.Vector2(-w, 0), new THREE.Vector2(w, 0), new THREE.Vector2(w, length), new THREE.Vector2(-w, length)]
   }
-  let s = seed * 9301 + 49297
-  const rand = () => ((s = (s * 9301 + 49297) % 233280) / 233280)
-  return Array.from({ length: 11 }, (_, i) => {
-    const angle = (i / 11) * Math.PI * 2
-    const wobble = 0.82 + rand() * 0.18
+  const rand = holeRandom(seed)
+  // Jagged: every other point bites in, so the rim reads as broken rather than round.
+  return Array.from({ length: 14 }, (_, i) => {
+    const angle = (i / 14) * Math.PI * 2
+    const wobble = i % 2 ? 0.76 + rand() * 0.1 : 0.92 + rand() * 0.1
     return new THREE.Vector2((Math.cos(angle) * width * wobble) / 2, length / 2 + (Math.sin(angle) * length * wobble) / 2)
   })
 }
@@ -416,7 +535,24 @@ export function buildHole(theme: ThemeId, length: number, seed: number): THREE.G
   const width = theme === 'factory' ? CONFIG.laneWidth * 0.96 : HOLE_WIDTH
   const outline = holeOutline(width, length, square, seed)
   group.add(flatShape(outline, 1.1, HOLE.ink, 0.035))
+  // Junkyard craters and factory gaps glow along a seam inside the rim, like something hot below.
+  if (theme === 'junkyard' || theme === 'factory') group.add(flatShape(outline, 1.05, HOLE.seam, 0.0375))
   group.add(flatShape(outline, 1, HOLE.inside, 0.04))
+  if (!square) {
+    // Short cracks radiating from the rim into the road: thin ink wedges from a few of the points that stick out.
+    const rand = holeRandom(seed + 17)
+    const middle = new THREE.Vector2(0, length / 2)
+    outline.forEach((p, i) => {
+      if (i % 2 || rand() < 0.45) return
+      const out = p.clone().sub(middle).normalize()
+      const across = new THREE.Vector2(-out.y, out.x).multiplyScalar(0.05)
+      const reach = 0.22 + rand() * 0.25
+      const bend = across.clone().multiplyScalar((rand() - 0.5) * 4)
+      group.add(
+        flatShape([p.clone().add(across), p.clone().sub(across), p.clone().addScaledVector(out, reach).add(bend)], 1, HOLE.ink, 0.036)
+      )
+    })
+  }
   // The far wall: the inside face the camera looks down onto, a band across the back.
   const wall = outline.map((p) => new THREE.Vector2(p.x * 0.92, length - (length - p.y) * 0.28))
   group.add(flatShape(wall, 1, HOLE.wall, 0.045))

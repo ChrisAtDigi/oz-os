@@ -72,6 +72,29 @@ export function lumpGeometry(radius: number): THREE.BufferGeometry {
   return cached(`lump:${radius}`, () => new THREE.IcosahedronGeometry(radius, 0))
 }
 
+/** A flat rectangle lying on the ground, `w` across and `d` along the road, facing up. */
+export function groundGeometry(w: number, d: number): THREE.BufferGeometry {
+  return cached(`ground:${w}:${d}`, () => new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2))
+}
+
+/** Anisotropic filtering at most this strong: enough for a road seen at a slant, cheap on phones. */
+const MAX_ANISOTROPY = 4
+
+/**
+ * A texture drawn once in code on a `size` x `size` canvas (a power of two, so
+ * it mipmaps and repeats), wrapping both ways. Whoever makes it disposes it.
+ */
+export function canvasTexture(size: number, draw: (ctx: CanvasRenderingContext2D) => void): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = size
+  draw(canvas.getContext('2d')!)
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping
+  texture.anisotropy = MAX_ANISOTROPY
+  return texture
+}
+
 /** A cel-shaded material: flat facets, lit in hard bands. */
 export function flatMaterial(colour: number): THREE.MeshToonMaterial {
   return new THREE.MeshToonMaterial({ color: colour, gradientMap: lightBands() })
@@ -102,7 +125,8 @@ export function addOutlines(root: THREE.Object3D, thickness = OUTLINE): void {
   const meshes: THREE.Mesh[] = []
   root.traverse((child) => {
     const mesh = child as THREE.Mesh
-    if (mesh.isMesh && mesh.material instanceof THREE.MeshToonMaterial) meshes.push(mesh)
+    // Flat ground pieces (a verge with a torn edge) are inked in their texture instead.
+    if (mesh.isMesh && mesh.material instanceof THREE.MeshToonMaterial && !mesh.userData.noOutline) meshes.push(mesh)
   })
   const size = new THREE.Vector3()
   for (const mesh of meshes) {
