@@ -103,3 +103,45 @@
 .handle_sw { bottom: 0; left: 0;   width: 12px; height: 12px; cursor: nesw-resize; }
 .handle_nw { top: 0;    left: 0;   width: 12px; height: 12px; cursor: nwse-resize; }
 .handle_se { bottom: 0; right: 0;  width: 12px; height: 12px; cursor: nwse-resize; }
+
+/* ---------- Soft Clay: raised cards, depth shows focus ---------- */
+
+[data-vibe='clay'] .window {
+  box-shadow: var(--shadow-soft);
+  transition: box-shadow var(--dur-fast) var(--ease-out);
+}
+
+[data-vibe='clay'] .window.focused {
+  box-shadow: var(--shadow-strong);
+}
+
+[data-vibe='clay'] .window.maximized {
+  box-shadow: none;
+}
+
+[data-vibe='clay'] .titleBar {
+  background: transparent;
+  border-bottom: none;
+}
+
+[data-vibe='clay'] .ctrl {
+  width: 13px;
+  height: 13px;
+  background: color-mix(in srgb, var(--color-muted) 40%, var(--color-panel-solid));
+  box-shadow: var(--clay-raised-sm, 0 1px 2px rgba(0, 0, 0, 0.3));
+  opacity: 1;
+  transition: background var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
+}
+
+[data-vibe='clay'] .ctrl:hover {
+  filter: none;
+  background: var(--color-muted);
+}
+
+[data-vibe='clay'] .close:hover {
+  background: var(--color-accent);
+}
+
+[data-vibe='clay'] .ctrl:active {
+  box-shadow: var(--vibe-control-shadow);
+}

@@ -3,7 +3,7 @@ import { AnimatePresence } from 'framer-motion'
 import { ControlCenterDropdown } from '../ControlCenter/ControlCenterDropdown'
 import { launchPrototype } from '../launch'
 import { useTheme } from '../../themes/ThemeProvider'
-import { themes } from '../../themes/tokens'
+import { themeById } from '../../themes/tokens'
 import { useThemeStore } from '../../stores/themeStore'
 import { Clock } from './Clock'
 import styles from './TopSystemBar.module.css'
@@ -15,9 +15,9 @@ export function TopSystemBar() {
   const triggerRef = useRef<HTMLButtonElement>(null)
   const close = useCallback(() => setControlOpen(false), [])
 
-  const { themeId } = useTheme()
+  const { activeThemeId } = useTheme()
   const custom = useThemeStore((s) => s.customVars)
-  const themeLabel = custom ? 'Custom' : (themes.find((t) => t.id === themeId)?.label ?? '')
+  const themeLabel = custom ? 'Custom' : (themeById(activeThemeId)?.label ?? '')
 
   return (
     <>

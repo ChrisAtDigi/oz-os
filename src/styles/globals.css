@@ -39,6 +39,27 @@
 }
 
 /*
+ * Theme switch cross-fade. ThemeProvider sets data-theme-switching for one
+ * slow duration after a theme or light/dark change. Comes before the reduced
+ * motion rule below, which wins and makes the switch instant.
+ */
+:root[data-theme-switching] *,
+:root[data-theme-switching] *::before,
+:root[data-theme-switching] *::after {
+  transition:
+    background-color var(--dur-slow) var(--ease-in-out),
+    border-color var(--dur-slow) var(--ease-in-out),
+    box-shadow var(--dur-slow) var(--ease-in-out),
+    color var(--dur-slow) var(--ease-in-out) !important;
+}
+
+/* Soft Clay: shadows alone are not a visible focus state. */
+:root[data-vibe='clay'] :focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
+
+/*
  * Reduced motion safety net. Set by MotionProvider when the system asks for
  * reduced motion or it is forced on from the tuning panel. Anything animated
  * in plain CSS becomes an instant change.
@@ -56,4 +77,4 @@
 
 /* Typography helpers */
 .text-muted { color: var(--color-muted); }
-.text-accent { color: var(--color-accent); }
+.text-accent { color: var(--color-accent-text, var(--color-accent)); }

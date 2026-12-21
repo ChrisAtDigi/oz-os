@@ -308,10 +308,21 @@ The desktop can show a live background behind the windows. Settings → Appearan
 
 The top-right button opens quick settings for things OZ really has, replacing the old mock-up (pretend Wi-Fi, Bluetooth and made-up CPU figures). The button shows the current theme. Settings → Appearance keeps the full pages.
 
-- **Theme:** five colour dots, one click to switch.
+- **Theme:** one colour dot per theme, one click to switch. Appearance (Light / Dark / System) appears under it for a theme that comes in both.
 - **Vibe:** GNOME / Tiles / macOS.
 - **Background:** Gradient or Fluid grid, and "Stir with cursor" when the background is live.
 - **Reduce motion:** the same switch as the tuning panel. When the operating system already asks for less motion it shows on and locked, with a note saying why.
 - **Brightness:** 30–100%, a black layer over the whole screen that lets clicks through. Saved as `oz-os-display`.
 - **Footer:** the measured frame rate (counted only while the panel is open), the number of open windows, and a link to Settings.
 - **Behaviour:** the button opens and closes it, Escape closes it and returns focus to the button, and clicking elsewhere closes it. The switches are real switches for keyboard and screen readers.
+
+### 12.6 Ember Clay theme and Soft Clay vibe
+
+Added at the owner's request from `os-themes.md` (a soft-UI "Weekly Stats" concept). Every surface is the page colour, shaped by a light highlight and a soft shadow; one ember orange is kept for data and state.
+
+- **Two palettes, one choice:** `ember-clay` (light) and `ember-clay-dark` in `src/themes/tokens.ts`, linked by `pair`. Pickers show one Ember Clay swatch. Appearance (`light`, `dark` or `system`, saved with the theme) picks which one is shown; `system` follows `prefers-color-scheme` live. Themes without a pair ignore it. `resolveThemeId` in tokens.ts does the choosing and is tested.
+- **New variables:** the clay themes add `--color-accent-text` (an orange dark enough for text: 5.0:1 on clay), `--color-on-accent` (text on an orange fill), `--clay-raised`, `--clay-raised-sm`, `--clay-pressed`, `--clay-track`, `--liquid-*` and tooltip colours. Text that used the accent colour now reads `var(--color-accent-text, var(--color-accent))`, so other themes are unchanged.
+- **Switching cleanly:** the theme and vibe providers remove variables the previous theme or vibe set that the new one does not, so clay shadows never linger. `color-scheme` follows the theme's mode. Theme changes cross-fade colours and shadows over the slow duration; reduced motion makes them instant.
+- **Soft Clay vibe (`clay`):** windows are raised cards with no title-bar line, and the focused window gets the deeper shadow; the top bar floats 8px in as a raised pill; the dock is a raised pill whose icons sink into a pressed well when pressed; Control Center and Settings use pressed tracks with a raised selected pill. Clay controls get a 2px accent focus ring, since shadows alone do not show focus. With other themes it falls back to their own shadows.
+- **Picking Ember Clay** from another theme switches the vibe to Soft Clay; it can be changed back.
+- **Not built yet** (described in `os-themes.md`): the liquid-bar motion card, the phone layout (one window at a time, bottom-sheet Control Center, tab-bar dock), liquid-tube sliders, and orange dye for the fluid grid under Ember Clay.

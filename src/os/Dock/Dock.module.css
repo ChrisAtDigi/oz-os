@@ -71,3 +71,37 @@
   margin: 0 4px;
   background: var(--color-border);
 }
+
+/* ---------- Soft Clay: raised pill, icons in pressed wells on hover ---------- */
+
+[data-vibe='clay'] .dockWrapper {
+  bottom: 14px;
+}
+
+[data-vibe='clay'] .dock {
+  gap: 10px;
+  padding: 10px 16px;
+  align-items: center;
+  box-shadow: var(--vibe-panel-shadow, var(--shadow-strong));
+}
+
+[data-vibe='clay'] .item {
+  border-radius: 50%;
+  transition: box-shadow var(--dur-fast) ease, transform var(--dur-fast) ease;
+}
+
+[data-vibe='clay'] .item:hover {
+  background: transparent;
+  box-shadow: var(--clay-raised-sm, var(--shadow-soft));
+}
+
+[data-vibe='clay'] .item:active {
+  box-shadow: var(--vibe-control-shadow);
+  transform: scale(0.96);
+}
+
+[data-vibe='clay'] .indicator {
+  bottom: -7px;
+  width: 5px;
+  height: 5px;
+}

@@ -1,4 +1,4 @@
-export type VibeId = 'gnome' | 'tiles' | 'macos'
+export type VibeId = 'gnome' | 'tiles' | 'macos' | 'clay'
 
 export interface VibeConfig {
   id: VibeId
@@ -48,6 +48,23 @@ export const vibes: VibeConfig[] = [
       '--vibe-window-radius': 'var(--radius-xl)',
       '--vibe-dock-style': 'frosted',
       '--vibe-topbar-height': '28px',
+      '--vibe-dock-height': '64px',
+    },
+  },
+  {
+    id: 'clay',
+    label: 'Soft Clay',
+    description: 'Soft UI: same-colour surfaces shaped by light and shadow',
+    vars: {
+      '--vibe-panel-blur': '0px',
+      '--vibe-panel-bg': 'var(--color-panel-solid)',
+      '--vibe-panel-border': '1px solid var(--color-border)',
+      '--vibe-panel-shadow': 'var(--clay-raised, var(--shadow-soft))',
+      '--vibe-control-shadow': 'var(--clay-pressed, inset 0 1px 3px rgba(0,0,0,0.2))',
+      '--vibe-window-radius': 'var(--radius-xl)',
+      '--vibe-dock-style': 'clay',
+      // The bar itself is 36px, floating 8px in from the screen edge.
+      '--vibe-topbar-height': '52px',
       '--vibe-dock-height': '64px',
     },
   },
