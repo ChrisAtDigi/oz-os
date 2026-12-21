@@ -52,6 +52,37 @@ export function parseEntries(text: string, level: 1 | 2, sa?: true): BankWord[] 
 }
 
 const LEVEL_1 = `
+AH|Sigh of relief
+AM|I ___, you are
+AN|A, before a vowel
+AS|Like
+AT|___ home, not out
+BE|Exist
+BY|Next to
+DO|Carry out
+GO|Leave
+HE|That man
+HI|Hello
+IF|Supposing
+IN|Not out
+IS|Equals
+IT|Chaser in tag
+MA|Mum, for short
+ME|Myself
+MY|Belonging to me
+NO|Opposite of yes
+OF|Made from
+OH|Cry of surprise
+ON|Not off
+OR|Either's partner
+OW|Cry of pain
+OX|Yoked farm beast
+PA|Dad, informally
+SO|Very
+TO|In the direction of
+UP|Not down
+US|You and me
+WE|You and I
 ACE|Top card|Winning serve
 ACT|Perform on stage|Part of a play
 ADD|Sum up|Plus
