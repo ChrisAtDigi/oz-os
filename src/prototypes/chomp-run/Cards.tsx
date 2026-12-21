@@ -70,7 +70,7 @@ export function Cards({ card, focused, onStart, onProceed, onResume, onBuy }: Pr
             Run
           </h1>
           <p>
-            Roll through the maze collecting coins. Find the green stairwell before the timer runs out and the corridors cave in. After every
+            Roll through the maze collecting coins. Find the purple portal door before the timer runs out and the corridors cave in. After every
             second level, spend your coins at the Stairwell Shop.
           </p>
           <div className={styles.eyebrow}>Controls</div>

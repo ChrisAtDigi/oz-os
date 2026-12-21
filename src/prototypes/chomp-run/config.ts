@@ -49,7 +49,7 @@ export interface Ability {
 
 export const ABIL: Record<AbilityKind, Ability> = {
   fireball: { name: 'Fire', cd: 8, color: '#ff7a2a' },
-  seek: { name: 'Seek', cd: 30, color: '#5dff9a' },
+  seek: { name: 'Seek', cd: 30, color: '#c07bff' },
   shell: { name: 'Shell', cd: 20, color: '#7ff0ff' },
 }
 
@@ -63,6 +63,6 @@ export const COLOURS = {
   fog: 0x0d0b14,
   gold: '#ffc83d',
   danger: '#ff3d6e',
-  exit: '#5dff9a',
+  exit: '#c07bff',
   ink: '#f4efe6',
 }

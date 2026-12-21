@@ -127,6 +127,7 @@ interface Rock {
 
 interface Fireball {
   g: THREE.Group
+  flame: THREE.Sprite
   dx: number
   dz: number
   life: number
@@ -323,7 +324,7 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
     door.position.set(dx, 0, dz)
     door.rotation.y = yaw
     // r128 gave 1.5 with a soft linear fade over 8; this inverse-square light lights the same cells.
-    const sl = new THREE.PointLight(0x5dff9a, 12, 8, 2)
+    const sl = new THREE.PointLight(0xa45cff, 14, 8, 2)
     sl.position.set(stairs.tx * T + fx0 * 0.2, 1.1, stairs.ty * T + fz0 * 0.2)
     lg.add(door, sl)
     fx.clear()
@@ -611,10 +612,11 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
   function shootFireball() {
     const d = DIRS[player.dir]
     const g = new THREE.Group()
-    g.add(new THREE.Mesh(A.fbGeo, A.fbMat), new THREE.Mesh(A.fbGlowGeo, A.fbGlow))
+    const flame = fx.flame()
+    g.add(flame)
     g.position.set(player.x + d[0] * 0.7, 0.65, player.z + d[1] * 0.7)
     scene.add(g)
-    fireballs.push({ g, dx: d[0], dz: d[1], life: 2.5 })
+    fireballs.push({ g, flame, dx: d[0], dz: d[1], life: 2.5 })
   }
   function updateFireballs(dt: number) {
     for (let i = fireballs.length - 1; i >= 0; i--) {
@@ -636,6 +638,7 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
       if (done) {
         if (f.life > 0 && !open(Math.round(p.x / T), Math.round(p.z / T))) fx.spawn('boom', p.x - f.dx * 0.6, 0.7, p.z - f.dz * 0.6, 0.6)
         scene.remove(f.g)
+        fx.dropFlame(f.flame)
         fireballs.splice(i, 1)
       }
     }
@@ -649,7 +652,10 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
     } else fbLight.intensity = 0
   }
   function clearFireballs() {
-    for (const f of fireballs) scene.remove(f.g)
+    for (const f of fireballs) {
+      scene.remove(f.g)
+      fx.dropFlame(f.flame)
+    }
     fireballs = []
     syncFireballLight()
   }
@@ -823,7 +829,7 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
       if (d < 0.95) {
         c.alive = false
         addCoins(1)
-        fx.spawn('sparkle', c.x, 0.65, c.z, 0.4, COLOURS.gold)
+        fx.spawn('pop', c.x, 0.65, c.z, 0.7)
         continue
       }
       if (d < magR) {

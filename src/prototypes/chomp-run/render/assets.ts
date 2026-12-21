@@ -77,8 +77,6 @@ export function createAssets() {
     floorMat: new THREE.MeshStandardMaterial({ roughness: 1, emissive: 0xffffff, emissiveIntensity: 0 }),
     coinMat: new THREE.MeshStandardMaterial({ color: 0xffc83d, metalness: 0.5, roughness: 0.35, emissive: 0x7a4a00, emissiveIntensity: 0.7 }),
     rockMat: new THREE.MeshStandardMaterial({ color: 0x5a4a44, roughness: 1, flatShading: true }),
-    fbMat: new THREE.MeshBasicMaterial({ color: 0xffd27a }),
-    fbGlow: glowMat(0xff5a1a, 0.55),
     wallGeo: new THREE.BoxGeometry(T, WH, T),
     capGeo: new THREE.BoxGeometry(T, 0.07, T),
     coinGeo,
@@ -86,8 +84,6 @@ export function createAssets() {
     torGeo: new THREE.TorusGeometry(0.3, 0.09, 10, 24),
     ringGeo,
     rockGeo: new THREE.DodecahedronGeometry(0.2, 0),
-    fbGeo: new THREE.SphereGeometry(0.2, 14, 10),
-    fbGlowGeo: new THREE.SphereGeometry(0.42, 14, 10),
   }
 
   const mobKit = createMobKit()

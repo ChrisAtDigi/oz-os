@@ -7,13 +7,18 @@ import { DOOR } from './doorway'
  * effects animation over a 3D film. Every drawing is made here in code when
  * the game opens, so there are no image files.
  *
- *  - boom: a fireball hit. A white flash, an orange blast, then smoke.
- *  - poof: a mob munched. A puff of cloud with stars flying out.
+ * The look follows cel-shaded effects animation: flat tones with a lit side and
+ * a shaded side, soft glows, and no outlines.
+ *
+ *  - pop: a coin collected. A cyan energy flash that rings out and crackles away.
+ *  - boom: a fireball hit. A white flash, a fire billow, then smoke that breaks apart.
+ *  - poof: a mob munched. Grey smoke bursting up from the floor and curling apart.
  *  - zap: lightning. Crackling bolts from a point, for a shield or shell hit.
- *  - sparkle: a power-up picked up. A ring and stars, tinted the power-up's colour.
- *  - portal: the stairwell doorway. A swirling green gateway filling the stone arch, looping for the whole level.
+ *  - sparkle: a power-up picked up. A glowing ring and stars, tinted the power-up's colour.
+ *  - flame: the fireball itself, a round orb of fire with molten patches swirling inside.
+ *  - portal: the stairwell doorway. A swirling purple gateway filling the stone arch, looping for the whole level.
  */
-export type EffectKind = 'boom' | 'poof' | 'zap' | 'sparkle'
+export type EffectKind = 'pop' | 'boom' | 'poof' | 'zap' | 'sparkle'
 
 const FPS = 12
 const INK = '#1a1424'
@@ -36,52 +41,6 @@ function wobble(seed: number) {
 }
 
 type Puff = { x: number; y: number; r: number }
-
-/** A cartoon cloud: circles with an ink outline, a shade tone and a lit tone up and to the left. Fractions of the canvas. */
-function cloud(g: CanvasRenderingContext2D, puffs: Puff[], light: string, shade: string, line = 0.035) {
-  const w = g.canvas.width
-  const pass = (fill: string, grow: number, dx: number, dy: number, k: number) => {
-    g.fillStyle = fill
-    g.beginPath()
-    for (const p of puffs) {
-      const r = Math.max(0, p.r * k + grow) * w
-      const cx = (p.x + dx * p.r) * w
-      const cy = (p.y + dy * p.r) * w
-      g.moveTo(cx + r, cy)
-      g.arc(cx, cy, r, 0, Math.PI * 2)
-    }
-    g.fill()
-  }
-  pass(INK, line, 0, 0, 1)
-  pass(shade, 0, 0, 0, 1)
-  pass(light, 0, -0.16, -0.2, 0.74)
-}
-
-/** A spiky star burst with an ink outline. */
-function burst(g: CanvasRenderingContext2D, cx: number, cy: number, points: number, inner: number, outer: number, fill: string, seed: number, line = 0.03) {
-  const w = g.canvas.width
-  const r = wobble(seed)
-  const path = () => {
-    g.beginPath()
-    for (let i = 0; i < points * 2; i++) {
-      const a = (i / (points * 2)) * Math.PI * 2 - Math.PI / 2
-      const rad = (i % 2 ? inner : outer * (0.8 + r() * 0.35)) * w
-      const x = cx * w + Math.cos(a) * rad
-      const y = cy * w + Math.sin(a) * rad
-      if (i) g.lineTo(x, y)
-      else g.moveTo(x, y)
-    }
-    g.closePath()
-  }
-  g.lineJoin = 'round'
-  path()
-  g.lineWidth = line * w * 2
-  g.strokeStyle = INK
-  g.stroke()
-  path()
-  g.fillStyle = fill
-  g.fill()
-}
 
 /** A small four-point twinkle. */
 function twinkle(g: CanvasRenderingContext2D, x: number, y: number, s: number, fill: string, ink = true) {
@@ -106,7 +65,7 @@ function twinkle(g: CanvasRenderingContext2D, x: number, y: number, s: number, f
   g.fill()
 }
 
-/** A jagged bolt from (x0,y0) to (x1,y1), drawn as ink, glow and a white core. */
+/** A jagged bolt from (x0,y0) to (x1,y1), drawn as a soft glow, a coloured body and a white core. */
 function bolt(g: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number, seed: number, width: number, glow: string) {
   const w = g.canvas.width
   const r = wobble(seed)
@@ -129,73 +88,284 @@ function bolt(g: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y
     pts.forEach(([x, y], i) => (i ? g.lineTo(x * w, y * w) : g.moveTo(x * w, y * w)))
     g.stroke()
   }
-  stroke(INK, width + 0.03)
-  stroke(glow, width + 0.012)
+  glowing(g, glow, 0.05, () => stroke(glow, width + 0.012))
   stroke('#ffffff', width * 0.45)
 }
 
+/** Run `draw` with a soft glow of `color` around everything it paints. */
+function glowing(g: CanvasRenderingContext2D, color: string, blur: number, draw: () => void) {
+  g.save()
+  g.shadowColor = color
+  g.shadowBlur = blur * g.canvas.width
+  draw()
+  g.restore()
+}
+
+/**
+ * A cel-shaded billow with no outline, the way the reference explosions and
+ * smoke are painted: a dark shade showing low and right, the body, and a lit
+ * cap up and to the left. Fractions of the canvas.
+ */
+function billow(g: CanvasRenderingContext2D, puffs: Puff[], shade: string, body: string, light: string) {
+  const w = g.canvas.width
+  const pass = (fill: string, dx: number, dy: number, k: number) => {
+    g.fillStyle = fill
+    g.beginPath()
+    for (const p of puffs) {
+      const r = Math.max(0, p.r * k) * w
+      const cx = (p.x + dx * p.r) * w
+      const cy = (p.y + dy * p.r) * w
+      g.moveTo(cx + r, cy)
+      g.arc(cx, cy, r, 0, Math.PI * 2)
+    }
+    g.fill()
+  }
+  pass(shade, 0.06, 0.08, 1)
+  pass(body, -0.07, -0.09, 0.86)
+  pass(light, -0.24, -0.3, 0.5)
+}
+
+/** Bite holes out of what is drawn, so smoke breaks up as it fades. `k` is how far gone it is, 0..1. */
+function breakUp(g: CanvasRenderingContext2D, k: number, seed: number, cx = 0.5, cy = 0.5, spread = 0.36) {
+  const w = g.canvas.width
+  const r = wobble(seed)
+  g.save()
+  g.globalCompositeOperation = 'destination-out'
+  g.beginPath()
+  for (let i = 0; i < 14; i++) {
+    const a = r() * Math.PI * 2
+    const d = r() * spread
+    const rad = (0.03 + r() * 0.07) * (0.4 + k * 1.4) * w
+    const x = (cx + Math.cos(a) * d) * w
+    const y = (cy + Math.sin(a) * d) * w
+    g.moveTo(x + rad, y)
+    g.arc(x, y, rad, 0, Math.PI * 2)
+  }
+  g.fill()
+  g.restore()
+}
+
+/** A spiky star with no outline (a flash). */
+function star(g: CanvasRenderingContext2D, cx: number, cy: number, points: number, inner: number, outer: number, fill: string, seed: number) {
+  const w = g.canvas.width
+  const r = wobble(seed)
+  g.beginPath()
+  for (let i = 0; i < points * 2; i++) {
+    const a = (i / (points * 2)) * Math.PI * 2 - Math.PI / 2
+    const rad = (i % 2 ? inner : outer * (0.6 + r() * 0.6)) * w
+    const x = cx * w + Math.cos(a) * rad
+    const y = cy * w + Math.sin(a) * rad
+    if (i) g.lineTo(x, y)
+    else g.moveTo(x, y)
+  }
+  g.closePath()
+  g.fillStyle = fill
+  g.fill()
+}
+
+/** A thin pointed shard from radius r0 outward along angle `a`. */
+function spike(g: CanvasRenderingContext2D, cx: number, cy: number, a: number, r0: number, len: number, width: number) {
+  const w = g.canvas.width
+  const bx = cx + Math.cos(a) * r0
+  const by = cy + Math.sin(a) * r0
+  const nx = -Math.sin(a) * width
+  const ny = Math.cos(a) * width
+  g.beginPath()
+  g.moveTo((bx + nx) * w, (by + ny) * w)
+  g.lineTo((cx + Math.cos(a) * (r0 + len)) * w, (cy + Math.sin(a) * (r0 + len)) * w)
+  g.lineTo((bx - nx) * w, (by - ny) * w)
+  g.closePath()
+  g.fill()
+}
+
+/** A crackling jagged arc round (cx, cy), like electricity tracing a ring. */
+function crackle(g: CanvasRenderingContext2D, cx: number, cy: number, rad: number, a0: number, a1: number, seed: number, width: number) {
+  const w = g.canvas.width
+  const r = wobble(seed)
+  const steps = Math.max(3, Math.round((a1 - a0) * 6))
+  g.beginPath()
+  for (let i = 0; i <= steps; i++) {
+    const a = a0 + ((a1 - a0) * i) / steps
+    const rr = rad + (r() - 0.5) * 0.05
+    const x = (cx + Math.cos(a) * rr) * w
+    const y = (cy + Math.sin(a) * rr) * w
+    if (i) g.lineTo(x, y)
+    else g.moveTo(x, y)
+  }
+  g.lineWidth = width * w
+  g.lineJoin = 'miter'
+  g.lineCap = 'round'
+  g.stroke()
+}
+
+/** Bright specks scattered round a ring. */
+function specks(g: CanvasRenderingContext2D, n: number, r0: number, r1: number, size: number, fill: string, seed: number) {
+  const w = g.canvas.width
+  const r = wobble(seed)
+  g.fillStyle = fill
+  g.beginPath()
+  for (let i = 0; i < n; i++) {
+    const a = r() * Math.PI * 2
+    const d = r0 + r() * (r1 - r0)
+    const s = size * (0.5 + r()) * w
+    const x = (0.5 + Math.cos(a) * d) * w
+    const y = (0.5 + Math.sin(a) * d) * w
+    g.moveTo(x + s, y)
+    g.arc(x, y, s, 0, Math.PI * 2)
+  }
+  g.fill()
+}
+
+const CYAN = '#7ff3ff'
+const CYAN_GLOW = '#2fd8ff'
+
 const SPECS: Record<EffectKind, Spec> = {
-  boom: {
-    px: 256,
-    size: 2.6,
-    frames: 10,
+  pop: {
+    // a coin collected: an energy flash that rings out and crackles away
+    px: 192,
+    size: 1.5,
+    frames: 6,
     draw: (g, f) => {
+      const c = 0.5
+      g.fillStyle = CYAN
+      g.strokeStyle = CYAN
       if (f === 0) {
-        burst(g, 0.5, 0.5, 10, 0.1, 0.32, '#fffbe0', 3)
+        glowing(g, CYAN_GLOW, 0.12, () => {
+          g.fillStyle = '#c8fbff'
+          g.beginPath()
+          g.arc(96, 96, 0.13 * 192, 0, Math.PI * 2)
+          g.fill()
+          g.fillStyle = CYAN
+          spike(g, c, c, -2.3, 0.08, 0.34, 0.035)
+          spike(g, c, c, 0.05, 0.08, 0.22, 0.03)
+          spike(g, c, c, 1.9, 0.08, 0.1, 0.02)
+        })
+        g.fillStyle = '#ffffff'
+        g.beginPath()
+        g.arc(96, 96, 0.075 * 192, 0, Math.PI * 2)
+        g.fill()
         return
       }
       if (f === 1) {
-        burst(g, 0.5, 0.5, 12, 0.16, 0.44, '#ffe14a', 5)
-        burst(g, 0.5, 0.5, 8, 0.08, 0.2, '#ffffff', 7, 0.015)
+        glowing(g, CYAN_GLOW, 0.08, () => {
+          g.lineWidth = 0.035 * 192
+          g.beginPath()
+          g.arc(96, 96, 0.27 * 192, 0, Math.PI * 2)
+          g.stroke()
+          for (let i = 0; i < 9; i++) spike(g, c, c, (i / 9) * Math.PI * 2 + 0.3, 0.27, 0.05 + (i % 3) * 0.045, 0.022)
+        })
+        return
+      }
+      if (f === 2) {
+        glowing(g, CYAN_GLOW, 0.06, () => {
+          g.strokeStyle = '#e8fdff'
+          for (let i = 0; i < 5; i++) crackle(g, c, c, 0.33, (i / 5) * Math.PI * 2, (i / 5) * Math.PI * 2 + 0.85, 300 + i, 0.014)
+          g.fillStyle = CYAN
+          for (let i = 0; i < 7; i++) spike(g, c, c, (i / 7) * Math.PI * 2 + 0.6, 0.38, 0.07, 0.018)
+          specks(g, 10, 0.2, 0.45, 0.009, CYAN, 31)
+        })
+        return
+      }
+      if (f === 3) {
+        glowing(g, CYAN_GLOW, 0.04, () => {
+          g.strokeStyle = '#e8fdff'
+          for (let i = 0; i < 3; i++) crackle(g, c, c, 0.37, (i / 3) * Math.PI * 2 + 0.5, (i / 3) * Math.PI * 2 + 1.1, 320 + i, 0.01)
+          specks(g, 12, 0.3, 0.48, 0.008, CYAN, 41)
+        })
+        return
+      }
+      g.globalAlpha = f === 4 ? 0.7 : 0.35
+      g.strokeStyle = '#d8fbff'
+      crackle(g, c, c, 0.4, 2.2, 2.7, 340 + f, 0.008)
+      specks(g, 8, 0.36, 0.5, 0.007, CYAN, 51 + f)
+      g.globalAlpha = 1
+    },
+  },
+  boom: {
+    // a fireball hit: a white flash, a fire billow that darkens to smoke and breaks apart
+    px: 256,
+    size: 2.8,
+    frames: 10,
+    draw: (g, f) => {
+      if (f === 0) {
+        glowing(g, '#ffe680', 0.1, () => star(g, 0.5, 0.55, 9, 0.06, 0.3, '#fff8d8', 3))
+        star(g, 0.5, 0.55, 6, 0.04, 0.12, '#ffffff', 5)
         return
       }
       const r = wobble(40 + f)
-      const k = (f - 2) / 7 // 0..1 over the rest of the effect
+      const k = (f - 1) / 8 // 0..1 over the rest of the effect
+      const tones: [string, string, string][] = [
+        ['#ff9a1a', '#ffd23a', '#fff6b0'],
+        ['#e0461a', '#ff8a1a', '#ffd23a'],
+        ['#c22a1a', '#ff6a1a', '#ffb03a'],
+        ['#7a1a14', '#c8361a', '#ff7a2a'],
+        ['#3e2420', '#6e3a26', '#a2582e'],
+        ['#2e2426', '#4a3a36', '#6a5248'],
+        ['#2a2428', '#403638', '#5a4a46'],
+        ['#2a2628', '#3a3436', '#4e4644'],
+        ['#2a2628', '#36302f', '#46403e'],
+      ]
+      const [shade, body, light] = tones[f - 1]
+      const grow = Math.min(1, k * 2.4)
       const puffs: Puff[] = []
-      for (let i = 0; i < 7; i++) {
-        const a = (i / 7) * Math.PI * 2 + r() * 0.4
-        const d = 0.12 + k * 0.18
-        puffs.push({ x: 0.5 + Math.cos(a) * d, y: 0.52 + Math.sin(a) * d - k * 0.12, r: (0.2 - k * 0.12) * (0.8 + r() * 0.4) })
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + r() * 0.5
+        const d = 0.06 + grow * 0.16 + k * 0.05
+        puffs.push({ x: 0.5 + Math.cos(a) * d, y: 0.56 + Math.sin(a) * d * 0.8 - k * 0.14, r: (0.1 + grow * 0.1 - k * 0.07) * (0.8 + r() * 0.4) })
       }
-      puffs.push({ x: 0.5, y: 0.5 - k * 0.12, r: 0.24 - k * 0.15 })
-      // flame tongues behind the blast while it's hot
-      if (f < 5) burst(g, 0.5, 0.5, 9, 0.24, 0.47 - (f - 2) * 0.04, f < 4 ? '#ff5a1a' : '#d8401a', 11 + f)
-      if (f < 5) cloud(g, puffs, '#ffd23a', '#ff7a1a')
-      else if (f < 7) cloud(g, puffs, '#c9b8b0', '#7a6660')
-      else cloud(g, puffs, '#8f8796', '#5a5260', 0.025)
-      // flying debris specks for the first beats
-      if (f < 6)
-        for (let i = 0; i < 6; i++) {
-          const a = (i / 6) * Math.PI * 2 + 0.3
-          const d = 0.24 + k * 0.32
-          g.fillStyle = INK
-          g.fillRect((0.5 + Math.cos(a) * d) * 256 - 5, (0.5 + Math.sin(a) * d) * 256 - 5, 10, 10)
-          g.fillStyle = '#ffb02a'
-          g.fillRect((0.5 + Math.cos(a) * d) * 256 - 3, (0.5 + Math.sin(a) * d) * 256 - 3, 6, 6)
-        }
+      puffs.push({ x: 0.5, y: 0.55 - k * 0.14, r: 0.12 + grow * 0.1 - k * 0.08 })
+      if (f >= 7) g.globalAlpha = 1 - (f - 6) * 0.25
+      billow(g, puffs, shade, body, light)
+      if (f >= 5) breakUp(g, (f - 4) / 5, 90 + f, 0.5, 0.5 - k * 0.14, 0.32)
+      g.globalAlpha = 1
+      // embers flying out while it's hot
+      if (f < 5)
+        glowing(g, '#ffb02a', 0.03, () => {
+          g.fillStyle = '#ffe07a'
+          for (let i = 0; i < 7; i++) spike(g, 0.5, 0.55, (i / 7) * Math.PI * 2 + 0.4, 0.22 + k * 0.5, 0.06, 0.012)
+        })
     },
   },
   poof: {
+    // a mob munched: grey smoke bursting up from the floor, curling apart
     px: 256,
-    size: 2,
+    size: 2.2,
     frames: 8,
     draw: (g, f) => {
-      const k = f / 7
+      const shade = '#45454e'
+      const body = '#6c6c78'
+      const light = '#9898a6'
+      if (f === 0) {
+        // petals fanning up from the floor
+        const w = g.canvas.width
+        for (const [a, len] of [[-2.4, 0.16], [-1.9, 0.2], [-1.57, 0.14], [-1.2, 0.2], [-0.7, 0.16]] as const) {
+          for (const [fill, k] of [[shade, 1], [body, 0.7]] as const) {
+            g.save()
+            g.translate(0.5 * w, 0.66 * w)
+            g.rotate(a + Math.PI / 2)
+            g.fillStyle = fill
+            g.beginPath()
+            g.ellipse(0, -len * 0.5 * w, 0.05 * k * w, len * 0.5 * k * w, 0, 0, Math.PI * 2)
+            g.fill()
+            g.restore()
+          }
+        }
+        return
+      }
       const r = wobble(70 + f)
+      const k = (f - 1) / 6
       const puffs: Puff[] = []
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2
-        const d = 0.06 + k * 0.24
-        puffs.push({ x: 0.5 + Math.cos(a) * d, y: 0.55 + Math.sin(a) * d * 0.7 - k * 0.06, r: (0.13 - k * 0.085) * (0.85 + r() * 0.3) })
+      const n = 7
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + r() * 0.4
+        const d = 0.08 + k * 0.2
+        puffs.push({ x: 0.5 + Math.cos(a) * d * 1.2, y: 0.58 + Math.sin(a) * d * 0.6 - k * 0.12, r: (0.1 + (1 - Math.abs(k - 0.3)) * 0.04 - k * 0.05) * (0.75 + r() * 0.5) })
       }
-      if (f < 2) puffs.push({ x: 0.5, y: 0.55, r: 0.16 })
-      cloud(g, puffs, '#ffffff', '#c6bdd8')
-      for (let i = 0; i < 5; i++) {
-        const a = (i / 5) * Math.PI * 2 - Math.PI / 2
-        const d = 0.18 + k * 0.28
-        const s = 0.07 * (1 - k * 0.7)
-        if (s > 0.01) twinkle(g, 0.5 + Math.cos(a) * d, 0.5 + Math.sin(a) * d, s, '#ffd23a')
-      }
+      if (f < 4) puffs.push({ x: 0.46, y: 0.56 - k * 0.12, r: 0.14 - k * 0.04 })
+      if (f >= 5) g.globalAlpha = 1 - (f - 4) * 0.25
+      billow(g, puffs, shade, body, light)
+      if (f >= 3) breakUp(g, (f - 2) / 5, 140 + f, 0.5, 0.58 - k * 0.12, 0.3)
+      g.globalAlpha = 1
     },
   },
   zap: {
@@ -205,20 +375,19 @@ const SPECS: Record<EffectKind, Spec> = {
     draw: (g, f) => {
       const n = f < 2 ? 6 : f < 5 ? 5 : 3
       const reach = f < 2 ? 0.42 : 0.46 - (f - 2) * 0.03
+      if (f >= 5) g.globalAlpha = 0.6
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2 + f * 0.9
         bolt(g, 0.5, 0.5, 0.5 + Math.cos(a) * reach, 0.5 + Math.sin(a) * reach, 100 + f * 13 + i, f < 4 ? 0.03 : 0.02, '#5fe3ff')
       }
-      if (f < 4) {
-        g.fillStyle = INK
-        g.beginPath()
-        g.arc(128, 128, 30 - f * 4, 0, Math.PI * 2)
-        g.fill()
-        g.fillStyle = '#d8fbff'
-        g.beginPath()
-        g.arc(128, 128, 24 - f * 4, 0, Math.PI * 2)
-        g.fill()
-      }
+      g.globalAlpha = 1
+      if (f < 4)
+        glowing(g, '#5fe3ff', 0.08, () => {
+          g.fillStyle = '#d8fbff'
+          g.beginPath()
+          g.arc(128, 128, 26 - f * 5, 0, Math.PI * 2)
+          g.fill()
+        })
     },
   },
   sparkle: {
@@ -229,25 +398,95 @@ const SPECS: Record<EffectKind, Spec> = {
     draw: (g, f) => {
       const k = f / 8
       const ring = 0.12 + k * 0.3
-      g.lineWidth = (0.07 - k * 0.055) * 256
-      if (g.lineWidth > 1) {
-        g.strokeStyle = INK
-        g.beginPath()
-        g.arc(128, 128, ring * 256, 0, Math.PI * 2)
-        g.stroke()
-        g.lineWidth *= 0.55
-        g.strokeStyle = '#ffffff'
-        g.stroke()
-      }
-      for (let i = 0; i < 7; i++) {
-        const a = (i / 7) * Math.PI * 2 - Math.PI / 2 + k * 0.6
-        const d = 0.1 + k * 0.34
-        const s = 0.13 * (1 - k * 0.75)
-        if (s > 0.015) twinkle(g, 0.5 + Math.cos(a) * d, 0.5 + Math.sin(a) * d, s, i % 2 ? '#ffffff' : '#e8e8e8')
-      }
-      if (f < 3) twinkle(g, 0.5, 0.5, 0.28 - f * 0.07, '#ffffff')
+      const lw = (0.05 - k * 0.04) * 256
+      glowing(g, '#ffffff', 0.05, () => {
+        if (lw > 1) {
+          g.lineWidth = lw
+          g.strokeStyle = '#ffffff'
+          g.beginPath()
+          g.arc(128, 128, ring * 256, 0, Math.PI * 2)
+          g.stroke()
+        }
+        for (let i = 0; i < 7; i++) {
+          const a = (i / 7) * Math.PI * 2 - Math.PI / 2 + k * 0.6
+          const d = 0.1 + k * 0.34
+          const s = 0.13 * (1 - k * 0.75)
+          if (s > 0.015) twinkle(g, 0.5 + Math.cos(a) * d, 0.5 + Math.sin(a) * d, s, i % 2 ? '#ffffff' : '#ececec', false)
+        }
+        if (f < 3) twinkle(g, 0.5, 0.5, 0.28 - f * 0.07, '#ffffff', false)
+      })
     },
   },
+}
+
+const FLAME_FRAMES = 8
+
+/**
+ * One frame of the fireball: a round orb of fire with a pale-yellow glowing
+ * shell, molten orange patches swirling inside it, and a small flame flicking
+ * off the top. The patches turn a full cycle over the loop so the frames join up.
+ */
+function drawFlame(g: CanvasRenderingContext2D, f: number) {
+  const w = g.canvas.width
+  const c = w / 2
+  const t = (f / FLAME_FRAMES) * Math.PI * 2
+  const R = w * 0.3
+  const edge = (a: number) => R * (1 + 0.06 * Math.sin(a * 5 + t) + 0.04 * Math.sin(a * 3 - t * 2))
+  // the orange glow round it
+  const halo = g.createRadialGradient(c, c, R * 0.6, c, c, w * 0.5)
+  halo.addColorStop(0, 'rgba(255,150,40,0.65)')
+  halo.addColorStop(1, 'rgba(255,70,10,0)')
+  g.fillStyle = halo
+  g.fillRect(0, 0, w, w)
+  // the shell, with its lumpy edge and a flick of flame on top
+  g.fillStyle = '#fff0a0'
+  g.beginPath()
+  for (let i = 0; i <= 48; i++) {
+    const a = (i / 48) * Math.PI * 2
+    const rr = edge(a)
+    const x = c + Math.cos(a) * rr
+    const y = c + Math.sin(a) * rr
+    if (i) g.lineTo(x, y)
+    else g.moveTo(x, y)
+  }
+  g.closePath()
+  g.fill()
+  const lean = Math.sin(t) * 0.35
+  g.beginPath()
+  g.moveTo(c - R * 0.28, c - R * 0.86)
+  g.quadraticCurveTo(c + Math.sin(lean) * R * 0.3, c - R * 1.55, c + Math.sin(lean) * R * 0.75, c - R * (1.35 + 0.1 * Math.cos(t * 2)))
+  g.quadraticCurveTo(c + R * 0.2, c - R * 1.05, c + R * 0.3, c - R * 0.86)
+  g.closePath()
+  g.fill()
+  // molten patches swirling inside
+  g.save()
+  g.beginPath()
+  g.arc(c, c, R * 0.74, 0, Math.PI * 2)
+  g.clip()
+  g.fillStyle = '#ff8a1a'
+  for (let k = 0; k < 3; k++) {
+    const a0 = t + (k / 3) * Math.PI * 2
+    const d = R * (0.2 + 0.1 * Math.sin(t * 2 + k))
+    const px = c + Math.cos(a0) * d
+    const py = c + Math.sin(a0) * d
+    const pr = R * (0.44 + 0.07 * Math.sin(t + k * 2))
+    g.beginPath()
+    for (let i = 0; i <= 24; i++) {
+      const a = (i / 24) * Math.PI * 2
+      const rr = pr * (1 + 0.25 * Math.sin(a * 3 + t * 2 + k))
+      const x = px + Math.cos(a) * rr
+      const y = py + Math.sin(a) * rr * 0.85
+      if (i) g.lineTo(x, y)
+      else g.moveTo(x, y)
+    }
+    g.closePath()
+    g.fill()
+  }
+  g.fillStyle = '#e8561a'
+  g.beginPath()
+  g.arc(c + Math.cos(t + 1) * R * 0.15, c + Math.sin(t + 1) * R * 0.15, R * 0.16, 0, Math.PI * 2)
+  g.fill()
+  g.restore()
 }
 
 const PORTAL_FRAMES = 8
@@ -270,7 +509,7 @@ function archPath(g: CanvasRenderingContext2D, inset: number) {
   g.closePath()
 }
 
-/** One frame of the doorway's portal: a deep green swirl turning inward, glowing at the eye, with motes. */
+/** One frame of the doorway's portal: a deep purple swirl turning inward, glowing at the eye, with motes. */
 function drawPortal(g: CanvasRenderingContext2D, f: number) {
   const w = g.canvas.width
   const h = g.canvas.height
@@ -280,13 +519,13 @@ function drawPortal(g: CanvasRenderingContext2D, f: number) {
   archPath(g, 0)
   g.clip()
   const bg = g.createRadialGradient(cx, cy, 0, cx, cy, h * 0.62)
-  bg.addColorStop(0, '#e6fff4')
-  bg.addColorStop(0.16, '#57f0b4')
-  bg.addColorStop(0.45, '#0f7a5e')
-  bg.addColorStop(1, '#042019')
+  bg.addColorStop(0, '#fbeaff')
+  bg.addColorStop(0.16, '#c98bff')
+  bg.addColorStop(0.45, '#5a1f9e')
+  bg.addColorStop(1, '#1a0636')
   g.fillStyle = bg
   g.fillRect(0, 0, w, h)
-  // spiral arms, alternately green and cyan; a quarter turn per loop so the frames join up
+  // spiral arms, alternately violet and magenta; a quarter turn per loop so the frames join up
   const turn = (f / PORTAL_FRAMES) * ((Math.PI * 2) / PORTAL_ARMS)
   const reach = h * 0.62
   for (let arm = 0; arm < PORTAL_ARMS; arm++) {
@@ -307,22 +546,22 @@ function drawPortal(g: CanvasRenderingContext2D, f: number) {
     g.lineJoin = 'round'
     path()
     g.lineWidth = w * 0.13
-    g.strokeStyle = 'rgba(4,32,25,0.55)'
+    g.strokeStyle = 'rgba(26,6,54,0.55)'
     g.stroke()
     path()
     g.lineWidth = w * 0.075
-    g.strokeStyle = arm % 2 ? '#38e6ff' : '#2fe08a'
+    g.strokeStyle = arm % 2 ? '#ff6bf0' : '#9b5cff'
     g.stroke()
     path()
     g.lineWidth = w * 0.026
-    g.strokeStyle = '#dcfff0'
+    g.strokeStyle = '#f6e4ff'
     g.stroke()
   }
   // the bright eye
   const eye = g.createRadialGradient(cx, cy, 0, cx, cy, w * 0.16)
   eye.addColorStop(0, 'rgba(255,255,255,1)')
-  eye.addColorStop(0.5, 'rgba(220,255,240,0.8)')
-  eye.addColorStop(1, 'rgba(120,255,200,0)')
+  eye.addColorStop(0.5, 'rgba(240,215,255,0.8)')
+  eye.addColorStop(1, 'rgba(180,110,255,0)')
   g.fillStyle = eye
   g.beginPath()
   g.arc(cx, cy, w * 0.16, 0, Math.PI * 2)
@@ -331,13 +570,13 @@ function drawPortal(g: CanvasRenderingContext2D, f: number) {
   for (let i = 0; i < 7; i++) {
     const a = (i / 7) * Math.PI * 2 - turn * 1.5
     const rad = 0.3 + ((i * 3) % 5) * 0.03
-    twinkle(g, 0.5 + Math.cos(a) * rad, cy / w + Math.sin(a) * rad * 1.15, 0.03, '#e6fff4', false)
+    twinkle(g, 0.5 + Math.cos(a) * rad, cy / w + Math.sin(a) * rad * 1.15, 0.03, '#fbeaff', false)
   }
   g.restore()
   // an ink rim just inside the stones
   archPath(g, w * 0.012)
   g.lineWidth = w * 0.03
-  g.strokeStyle = INK
+  g.strokeStyle = '#1a0636'
   g.stroke()
 }
 
@@ -357,6 +596,9 @@ export interface Effects {
   spawn(kind: EffectKind, x: number, y: number, z: number, scale?: number, tint?: string): void
   /** Fill the stairwell doorway standing at (x, z), facing `yaw`, with the looping portal (replacing any earlier one). */
   portal(x: number, z: number, yaw: number): void
+  /** A looping flame card for a fireball to carry; hand it back with `dropFlame` when the fireball is gone. */
+  flame(): THREE.Sprite
+  dropFlame(sprite: THREE.Sprite): void
   update(dt: number): void
   clear(): void
   setReduced(on: boolean): void
@@ -385,6 +627,10 @@ export function createEffects(scene: THREE.Scene): Effects {
   let reduced = false
   let portalCard: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> | null = null
   let portalAge = 0
+  const flameFrames = Array.from({ length: FLAME_FRAMES }, (_, f) => frameTex(128, (g) => drawFlame(g, f)))
+  const flames = new Set<THREE.Sprite>()
+  const spareFlames: THREE.Sprite[] = []
+  let flameAge = 0
 
   const newSprite = () =>
     new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, depthTest: true, fog: false }))
@@ -427,7 +673,33 @@ export function createEffects(scene: THREE.Scene): Effects {
       portalAge = 0
     },
 
+    flame() {
+      const sprite = spareFlames.pop() ?? newSprite()
+      sprite.material.map = flameFrames[0]
+      sprite.material.needsUpdate = true
+      sprite.scale.set(1.1, 1.1, 1)
+      sprite.position.set(0, 0, 0)
+      sprite.renderOrder = 9
+      flames.add(sprite)
+      return sprite
+    },
+
+    dropFlame(sprite) {
+      if (!flames.delete(sprite)) return
+      sprite.removeFromParent()
+      spareFlames.push(sprite)
+    },
+
     update(dt) {
+      if (flames.size && !reduced) {
+        flameAge += dt
+        const map = flameFrames[Math.floor(flameAge * FPS * 1.25) % FLAME_FRAMES]
+        for (const f of flames)
+          if (f.material.map !== map) {
+            f.material.map = map
+            f.material.needsUpdate = true
+          }
+      }
       for (let i = live.length - 1; i >= 0; i--) {
         const e = live[i]
         e.age += dt
@@ -480,6 +752,10 @@ export function createEffects(scene: THREE.Scene): Effects {
       spare.length = 0
       for (const list of Object.values(frames)) for (const t of list) t.dispose()
       for (const t of portalFrames) t.dispose()
+      for (const f of [...flames, ...spareFlames]) f.material.dispose()
+      flames.clear()
+      spareFlames.length = 0
+      for (const t of flameFrames) t.dispose()
     },
   }
 }
