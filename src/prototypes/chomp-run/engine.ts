@@ -326,7 +326,7 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
     door.position.set(dx, 0, dz)
     door.rotation.y = yaw
     // r128 gave 1.5 with a soft linear fade over 8; this inverse-square light lights the same cells.
-    const sl = new THREE.PointLight(0xa45cff, 14, 8, 2)
+    const sl = new THREE.PointLight(0xff4fd8, 14, 8, 2)
     sl.position.set(stairs.tx * T + fx0 * 0.2, 1.1, stairs.ty * T + fz0 * 0.2)
     lg.add(door, sl)
     fx.clear()

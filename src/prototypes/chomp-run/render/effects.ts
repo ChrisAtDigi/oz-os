@@ -16,7 +16,7 @@ import { DOOR } from './doorway'
  *  - zap: lightning. Crackling bolts from a point, for a shield or shell hit.
  *  - sparkle: a power-up picked up. A glowing ring and stars, tinted the power-up's colour.
  *  - flame: the fireball itself, a round orb of fire with molten patches swirling inside.
- *  - portal: the stairwell doorway. A swirling purple gateway filling the stone arch, looping for the whole level.
+ *  - portal: the stairwell doorway. A glowing magenta gateway filling the stone arch, looping for the whole level.
  */
 export type EffectKind = 'pop' | 'boom' | 'poof' | 'zap' | 'sparkle'
 
@@ -490,7 +490,6 @@ function drawFlame(g: CanvasRenderingContext2D, f: number) {
 }
 
 const PORTAL_FRAMES = 8
-const PORTAL_ARMS = 4
 /** The portal card: as wide as the doorway's opening, from the threshold to the top of the arch. */
 const PORTAL_W = DOOR.halfWidth * 2 + 0.06
 const PORTAL_BASE = 0.16
@@ -509,74 +508,90 @@ function archPath(g: CanvasRenderingContext2D, inset: number) {
   g.closePath()
 }
 
-/** One frame of the doorway's portal: a deep purple swirl turning inward, glowing at the eye, with motes. */
+/**
+ * One frame of the doorway's portal, after the magenta gateway reference: a
+ * hot-pink body that brightens to a glowing rim, dark plum holes drifting
+ * through it, and white four-point sparkles flaring and fading. Every motion
+ * completes a whole cycle over the loop so the frames join up.
+ */
 function drawPortal(g: CanvasRenderingContext2D, f: number) {
   const w = g.canvas.width
   const h = g.canvas.height
-  const cx = w / 2
-  const cy = h * 0.5
+  const t = (f / PORTAL_FRAMES) * Math.PI * 2
   g.save()
   archPath(g, 0)
   g.clip()
-  const bg = g.createRadialGradient(cx, cy, 0, cx, cy, h * 0.62)
-  bg.addColorStop(0, '#fbeaff')
-  bg.addColorStop(0.16, '#c98bff')
-  bg.addColorStop(0.45, '#5a1f9e')
-  bg.addColorStop(1, '#1a0636')
+  // the body: deeper in the middle, brighter towards the edges
+  const bg = g.createRadialGradient(w / 2, h * 0.55, 0, w / 2, h * 0.55, h * 0.62)
+  bg.addColorStop(0, '#b0108e')
+  bg.addColorStop(0.6, '#e02cc0')
+  bg.addColorStop(1, '#ff7fe6')
   g.fillStyle = bg
   g.fillRect(0, 0, w, h)
-  // spiral arms, alternately violet and magenta; a quarter turn per loop so the frames join up
-  const turn = (f / PORTAL_FRAMES) * ((Math.PI * 2) / PORTAL_ARMS)
-  const reach = h * 0.62
-  for (let arm = 0; arm < PORTAL_ARMS; arm++) {
-    const base = (arm / PORTAL_ARMS) * Math.PI * 2 + turn
-    const path = () => {
-      g.beginPath()
-      for (let i = 0; i <= 32; i++) {
-        const t = i / 32
-        const a = base + t * Math.PI * 1.8
-        const rr = reach * (1 - t) ** 1.25
-        const x = cx + Math.cos(a) * rr
-        const y = cy + Math.sin(a) * rr
-        if (i) g.lineTo(x, y)
-        else g.moveTo(x, y)
-      }
+  // dark holes drifting in slow loops, each with a soft pink edge
+  const holes: [number, number, number, number][] = [
+    [0.3, 0.32, 0.13, 0],
+    [0.68, 0.3, 0.1, 1.3],
+    [0.5, 0.52, 0.15, 2.4],
+    [0.25, 0.68, 0.12, 3.6],
+    [0.74, 0.66, 0.13, 4.5],
+    [0.5, 0.86, 0.11, 5.4],
+  ]
+  const blob = (x: number, y: number, r: number, ph: number) => {
+    g.beginPath()
+    for (let i = 0; i <= 28; i++) {
+      const a = (i / 28) * Math.PI * 2
+      const rr = r * (1 + 0.22 * Math.sin(a * 3 + ph + t) + 0.12 * Math.sin(a * 5 - ph))
+      const px = x + Math.cos(a) * rr
+      const py = y + Math.sin(a) * rr * 0.9
+      if (i) g.lineTo(px, py)
+      else g.moveTo(px, py)
     }
-    g.lineCap = 'round'
-    g.lineJoin = 'round'
-    path()
-    g.lineWidth = w * 0.13
-    g.strokeStyle = 'rgba(26,6,54,0.55)'
-    g.stroke()
-    path()
-    g.lineWidth = w * 0.075
-    g.strokeStyle = arm % 2 ? '#ff6bf0' : '#9b5cff'
-    g.stroke()
-    path()
-    g.lineWidth = w * 0.026
-    g.strokeStyle = '#f6e4ff'
+    g.closePath()
+    g.fill()
+  }
+  for (const [hx, hy, hr, ph] of holes) {
+    const x = (hx + Math.cos(t + ph) * 0.05) * w
+    const y = hy * h + Math.sin(t + ph) * 0.04 * w
+    const r = hr * w * (1 + 0.15 * Math.sin(t * 2 + ph))
+    g.fillStyle = 'rgba(255,150,235,0.3)'
+    blob(x, y, r * 1.28, ph)
+    g.fillStyle = 'rgba(58,10,60,0.82)'
+    blob(x, y, r, ph)
+  }
+  // pale streaks swirling across, like light through the gateway
+  g.strokeStyle = 'rgba(255,205,250,0.4)'
+  g.lineCap = 'round'
+  for (let i = 0; i < 3; i++) {
+    const a0 = t + (i / 3) * Math.PI * 2
+    g.lineWidth = w * (0.05 - i * 0.012)
+    g.beginPath()
+    g.ellipse(w / 2, h * 0.55, w * (0.26 + i * 0.07), h * (0.2 + i * 0.05), i * 0.7, a0, a0 + 1.4)
     g.stroke()
   }
-  // the bright eye
-  const eye = g.createRadialGradient(cx, cy, 0, cx, cy, w * 0.16)
-  eye.addColorStop(0, 'rgba(255,255,255,1)')
-  eye.addColorStop(0.5, 'rgba(240,215,255,0.8)')
-  eye.addColorStop(1, 'rgba(180,110,255,0)')
-  g.fillStyle = eye
-  g.beginPath()
-  g.arc(cx, cy, w * 0.16, 0, Math.PI * 2)
-  g.fill()
-  // motes drifting inward round the swirl
-  for (let i = 0; i < 7; i++) {
-    const a = (i / 7) * Math.PI * 2 - turn * 1.5
-    const rad = 0.3 + ((i * 3) % 5) * 0.03
-    twinkle(g, 0.5 + Math.cos(a) * rad, cy / w + Math.sin(a) * rad * 1.15, 0.03, '#fbeaff', false)
-  }
+  // the bright inner rim glow
+  g.lineJoin = 'round'
+  glowing(g, '#ff9cf0', 0.08, () => {
+    archPath(g, w * 0.03)
+    g.lineWidth = w * 0.07
+    g.strokeStyle = 'rgba(255,150,240,0.8)'
+    g.stroke()
+  })
   g.restore()
-  // an ink rim just inside the stones
+  // sparkles flaring in turn
+  glowing(g, '#ffffff', 0.03, () => {
+    for (let i = 0; i < 7; i++) {
+      const life = (Math.sin(t + (i / 7) * Math.PI * 2) + 1) / 2
+      if (life < 0.25) continue
+      const x = 0.18 + ((i * 0.37) % 0.64)
+      const y = (0.22 + ((i * 0.53) % 0.68)) * (h / w)
+      twinkle(g, x, y, 0.025 + life * 0.05, '#ffffff', false)
+    }
+  })
+  // a bright rim line just inside the stones
   archPath(g, w * 0.012)
-  g.lineWidth = w * 0.03
-  g.strokeStyle = '#1a0636'
+  g.lineWidth = w * 0.025
+  g.strokeStyle = '#ffd0f6'
   g.stroke()
 }
 
