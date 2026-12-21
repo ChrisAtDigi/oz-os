@@ -29,7 +29,6 @@ It is for the owner first, played mostly on a phone in portrait, and also on des
 - Live racing (needs a server; OZ has none).
 - The owner's own photos (a later phase; the picture slot is designed for it).
 - An Afrikaans edition, a kids' version, make-your-own puzzles.
-- Bent arrows anywhere but the edge row and column (5.2).
 
 **Anti-goals**
 - **Copying a real magazine's puzzle:** the format is generic; never use a publication's name, layout, clues or pictures.
@@ -73,10 +72,10 @@ It is for the owner first, played mostly on a phone in portrait, and also on des
 ### 5.2 Grid rules
 
 - Cells are **letter**, **clue** or **picture**. A picture covers a 3 × 3 block.
-- **Row 0 and column 0 are never letters** (they are clue squares or picture), so every answer has a square before it. The **corner square** (0,0) is a plain title square showing the puzzle's code, unless a picture covers it.
+- **The corner square** (0,0) is always a clue square (or covered by a picture). Any other square, edges included, may be a letter. (Corrected 21 December during the build: an earlier version kept row 0 and column 0 free of letters, which made a legal Small grid impossible; real arrow-words put letters on the edges.)
 - An **answer** is every maximal run of 2 or more letter squares, across or down. Single letters in one direction are fine if the square is in an answer the other way. **Every letter square is in at least one answer.**
-- **Every answer has exactly one clue.** Inside the grid the clue sits in the square immediately before the answer: to the left for across, above for down. A clue square holds at most two clues: one pointing right (across) and one pointing down. **A clue square with no answer to point at is not allowed.**
-- **Bent arrows on the edges only** (designer's call, after the builder check): a clue in row 0 may point down into row 1 and then run **across** from there; a clue in column 0 may point right into column 1 and then run **down** from there. Without these, row 1 and column 1 could never hold clue squares, and every grid would need one unbroken word the full width and height. A bent clue still counts as that clue square's one "down" or one "right" clue.
+- **Every answer has exactly one clue**, in one of two places: the square immediately before it (to the left for across, above for down) with a straight arrow, or the square beside its first letter on the other side with a bent arrow (above it for an across answer, "down then across"; to the left of it for a down answer, "right then down"). A clue square holds at most two clues: one pointing right (across) and one pointing down. **A clue square with no answer to point at is not allowed.**
+- **Bent arrows anywhere** (designer's call, after the builder check, widened during the build): they are how answers start on the top row and left column, and they let clue squares sit next to each other. A bent clue counts as that clue square's one "down" clue ("down then across") or one "right" clue ("right then down").
 - **A picture clues exactly one answer**, which starts beside or below the block and runs away from it. Any other run that would start against a picture edge must instead start after a clue square.
 - **No answer appears twice** in a grid.
 - **Pictures per size:** Small has one, Medium has two.

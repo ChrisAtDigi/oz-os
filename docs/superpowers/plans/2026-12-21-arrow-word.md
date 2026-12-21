@@ -102,13 +102,12 @@ src/prototypes/arrow-word/
   export const SIZES: Record<Size, { cols: number; rows: number; pictures: number }> =
     { small: { cols: 9, rows: 13, pictures: 1 }, medium: { cols: 11, rows: 15, pictures: 2 } }
   export type Dir = 'across' | 'down'
-  /** How the arrow is drawn: straight right/down, or bent (edge only). */
+  /** How the arrow is drawn: straight right/down, or bent. */
   export type Arrow = 'right' | 'down' | 'down-then-across' | 'right-then-down'
   export type Cell =
     | { kind: 'letter'; solution: string }
     | { kind: 'clue'; answerIds: number[] }          // 1 or 2
     | { kind: 'picture'; pictureId: string; top: number; left: number } // every cell of the 3×3 block
-    | { kind: 'title' }                              // the corner, when no picture covers it
   export interface Answer {
     id: number; row: number; col: number; dir: Dir; length: number
     word: string; clue: string; lengths: number[]     // lengths: [n] or e.g. [3,3]
@@ -120,10 +119,10 @@ src/prototypes/arrow-word/
 - Produces (fixed.ts): `export const FIXED: Record<Size, Puzzle[]>` (one hand-made Small and one hand-made Medium in this task; Task 3 adds more).
 
 The rules (spec 5.2), each one a check in `checkPuzzle`:
-1. Row 0 and column 0 hold no letter cells; (0,0) is `title` or `picture`.
+1. (0,0) is a `clue` or `picture` cell. Any other cell, edges included, may be a letter.
 2. Every maximal run of ≥2 letters, across or down, is exactly one `Answer` with matching `row/col/dir/length`, and every `Answer` is such a run; `word` matches the cells' solutions; `lengths` sums to `length`.
 3. Every letter cell is in at least one answer.
-4. An answer's `from` is legal: straight `right` from the clue cell directly left (across) / `down` from directly above (down); `down-then-across` only from a clue cell in row 0 at (0,c) to an across answer starting (1,c); `right-then-down` only from a clue cell in column 0 at (r,0) to a down answer starting (r,1); `picture` only to an answer starting directly right of the block's middle row and running across, or directly below the block's middle column and running down.
+4. An answer's `from` is legal: straight `right` from the clue cell directly left (across) / `down` from directly above (down); `down-then-across` from the clue cell directly above an across answer's first square; `right-then-down` from the clue cell directly left of a down answer's first square; `picture` only to an answer starting directly right of the block's middle row and running across, or directly below the block's middle column and running down.
 5. A clue cell holds 1 or 2 answers, at most one using a "right"-type arrow (`right`, `right-then-down`) and at most one using a "down"-type arrow (`down`, `down-then-across`); every id in `answerIds` points back to it.
 6. Each picture block is 3×3 and complete, clues exactly one answer, and the number of blocks equals `SIZES[size].pictures`.
 7. No answer word appears twice.
@@ -148,7 +147,7 @@ The rules (spec 5.2), each one a check in `checkPuzzle`:
   - `export function tryMake(size: Size, sa: boolean, seed: number): Puzzle | null` — the maker without the fallback (for tests and tuning).
   - `export const MAKER = { density: number; tries: number; stepBudget: number }` — tuned constants.
 
-Approach (spec 5.3 and section 4): frame (row 0 / col 0 clue cells, corner title) → place picture block(s) at seeded positions that leave the edges legal → place interior clue cells to `MAKER.density` (seeded), avoiding 2×2 clumps of clue cells and runs longer than 9 → resolve the pattern (find runs; assign each run its clue: straight from the cell before, bent from the edge, or the picture) and reject any pattern with an orphan letter or an empty clue cell → fill by backtracking: slots ordered most-constrained first, candidates from a length+position index (`Map<string, string[]>` keyed `${len}:${pos}:${letter}`), seeded shuffle, SA words tried first when `sa`, level-2 words excluded for Small, no repeats, stop after `stepBudget` steps → pick each answer's clue with the seed → `checkPuzzle` must be `[]`. On failure, raise density slightly and retry up to `MAKER.tries`; then fall back to `FIXED[size][seed % FIXED[size].length]` (with `sa`/`seed` set from the request).
+Approach (spec 5.3 and section 4): frame (corner clue cell) → place picture block(s) at seeded positions that leave the edges legal → place interior clue cells to `MAKER.density` (seeded), avoiding 2×2 clumps of clue cells and runs longer than 9 → resolve the pattern (find runs; assign each run its clue: straight from the cell before, bent from the cell beside the first letter, or the picture) and reject any pattern with an orphan letter or an empty clue cell → fill by backtracking: slots ordered most-constrained first, candidates from a length+position index (`Map<string, string[]>` keyed `${len}:${pos}:${letter}`), seeded shuffle, SA words tried first when `sa`, level-2 words excluded for Small, no repeats, stop after `stepBudget` steps → pick each answer's clue with the seed → `checkPuzzle` must be `[]`. On failure, raise density slightly and retry up to `MAKER.tries`; then fall back to `FIXED[size][seed % FIXED[size].length]` (with `sa`/`seed` set from the request).
 
 - [ ] **Step 1: Write the failing tests** in `core/maker.test.ts`:
   - `makePuzzle('small', false, 42)` deep-equals a second call with the same arguments; seed 43 differs.
@@ -237,7 +236,7 @@ Approach (spec 5.3 and section 4): frame (row 0 / col 0 clue cells, corner title
   ```
 
 Behaviour (spec 5.5, 5.6):
-- `tapCell` on a letter: select it, across first if it is in an across answer, else down; tapping the selected square again switches direction if it is in answers both ways. On a clue cell: select its first answer (cursor on its first empty square, else its first square); again cycles to its second answer. On a picture cell: select the picture's answer. On the title cell: nothing.
+- `tapCell` on a letter: select it, across first if it is in an across answer, else down; tapping the selected square again switches direction if it is in answers both ways. On a clue cell: select its first answer (cursor on its first empty square, else its first square); again cycles to its second answer. On a picture cell: select the picture's answer.
 - `type` (A–Z only, case-insensitive; anything else ignored): ignored before a cursor or after `done`; ignored on a revealed square, which just advances; writes, clears that square's `wrong`, sets `started`, then moves to the next empty square **later in the active answer**; if none, the next square; at the last square, stays.
 - `backspace`: if the square has a non-revealed letter, clear it; else step back one square in the answer and clear that (unless revealed). Never leaves the answer.
 - `move`: arrow keys; skips over non-letter cells in that direction; stops at the edge; sets `dir` to the axis moved along when that square is in an answer that way.
@@ -265,7 +264,7 @@ Behaviour (spec 5.5, 5.6):
 
 Screens (spec 5.1): **Title** (Small / Medium buttons, "South African words" `role="switch"`, "Enter a code" field with a one-line error from `parseCode`, "Continue" only when a valid in-progress save matches, best time per size and streak + clean solves) → **Playing** (TopBar: timer `m:ss` with tabular figures, hints used, menu with code + Copy, New puzzle, Pause; Board; ClueBar: arrow, clue text, `(n)` or `(3,3)`; Keyboard: three rows Q–P, A–L, ⇄ Z–M ⌫, each key a `<button>` at least 32 px wide on a 360 px wide window, plus a hint row: Letter, Word, Check) → **Finish** (time, hints, streak, clean solves, best for size, the result line `S-ZEBRA-4821 · 3:12 · 1 hint` / `… · 2 hints` / `… · no hints` with Copy, New puzzle, Back to start).
 
-- Board: CSS grid of `<button>` cells sized `min(floor(width / cols), floor(available height / rows))`; letter cells show the entry, a corner dot for `revealed`, a strike mark plus colour for `wrong`; clue cells show 1 or 2 clues (wrapped with `wrapClue`, font as large as fits, at least 7 px, otherwise cut with "…") with a drawn CSS/SVG arrow per `Answer.from.arrow`; picture blocks render one placeholder (a soft panel showing the picture id) spanning 3×3 until Task 7; the title cell shows the code. Selected square: `--color-accent`; active answer: `--color-accent-soft`; clue cells: `--color-surface`.
+- Board: CSS grid of `<button>` cells sized `min(floor(width / cols), floor(available height / rows))`; letter cells show the entry, a corner dot for `revealed`, a strike mark plus colour for `wrong`; clue cells show 1 or 2 clues (wrapped with `wrapClue`, font as large as fits, at least 7 px, otherwise cut with "…") with a drawn CSS/SVG arrow per `Answer.from.arrow`; picture blocks render one placeholder (a soft panel showing the picture id) spanning 3×3 until Task 7. Selected square: `--color-accent`; active answer: `--color-accent-soft`; clue cells: `--color-surface`.
 - Keys: A–Z, Backspace, arrows, Space/Tab = switch direction, only when `frame.focused` and no Ctrl/Meta/Alt; `preventDefault` on handled keys.
 - New puzzle seed: `Math.floor(Math.random() * 1_000_000)` in the shell. Finish: `saveBestTime`, `recordSolve(localDay)` with `localDay` from `new Date()` formatted `YYYY-MM-DD` in local time, `addClean()` when `hints === 0`, clear the in-progress save.
 - Save in progress (`saveInProgress`) after each entry change and every 5 s of play; drop it on finish.
