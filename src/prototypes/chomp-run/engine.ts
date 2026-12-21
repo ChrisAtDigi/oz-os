@@ -521,6 +521,8 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
     const el = hud.toast
     el.textContent = text
     el.style.setProperty('--c', color || COLOURS.ink)
+    // The HUD styles hits as a red warning plate and rewards as loot notices.
+    el.dataset.tone = color === COLOURS.danger ? 'warn' : color === COLOURS.gold ? 'loot' : 'sys'
     toastAnim?.cancel()
     if (typeof el.animate !== 'function') return
     toastAnim = el.animate(

@@ -6,6 +6,7 @@ import type { PrototypeProps } from '../manifest'
 import { Cards } from './Cards'
 import { ABIL, ABIL_KINDS, PU, TIMED, type AbilityKind, type TimedKind } from './config'
 import { createChompRun, type Card, type ChompRun as Game, type HudEls, type InputKind } from './engine'
+import { Glyph } from './hudParts'
 import styles from './chomp.module.css'
 
 const MOVE_KEYS: Record<string, InputKind> = {
@@ -168,14 +169,17 @@ export function ChompRun(_props: PrototypeProps) {
         <>
           <div ref={(el) => void (el && (els.current.vig = el))} className={styles.vig} />
           <div ref={(el) => void (el && (els.current.fade = el))} className={styles.fade} />
+          <div className={styles.scan} aria-hidden="true" />
           <div className={styles.hud}>
-            <div>
+            <div className={styles.stat}>
+              <span ref={(el) => void (el && (els.current.lvl = el))} className={styles.tag}>
+                Level 1
+              </span>
               <div className={styles.coins}>
                 <span className={styles.coinIco} />
                 <span ref={(el) => void (el && (els.current.coins = el))}>0</span>
               </div>
               <div className={styles.meta}>
-                <span ref={(el) => void (el && (els.current.lvl = el))}>Level 1</span>
                 <span ref={(el) => void (el && (els.current.lives = el))} className={styles.lives} />
                 <span ref={(el) => void (el && (els.current.shield = el))} className={styles.gear} hidden>
                   Shield
@@ -187,6 +191,13 @@ export function ChompRun(_props: PrototypeProps) {
               <button className={styles.pause} type="button" onClick={() => game.current?.pause()}>
                 Pause
               </button>
+              <div className={styles.warn} aria-hidden="true">
+                <Glyph tone="warn" />
+                <div>
+                  <strong>Warning</strong>
+                  <small>Collapse imminent</small>
+                </div>
+              </div>
             </div>
             <div className={styles.miniWrap}>
               <canvas ref={(el) => void (el && (els.current.mini = el))} className={styles.mini} />
@@ -204,7 +215,7 @@ export function ChompRun(_props: PrototypeProps) {
               ))}
             </div>
             <div className={styles.abilities}>
-              {ABIL_KINDS.map((k) => (
+              {ABIL_KINDS.map((k, i) => (
                 <button
                   key={k}
                   ref={abilRef(k)}
@@ -214,6 +225,7 @@ export function ChompRun(_props: PrototypeProps) {
                   hidden
                   onClick={() => game.current?.cast(k)}
                 >
+                  <small aria-hidden="true">{i + 1}</small>
                   <span>{ABIL[k].name}</span>
                 </button>
               ))}
