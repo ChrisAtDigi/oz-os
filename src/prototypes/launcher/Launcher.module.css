@@ -134,7 +134,7 @@
   font-size: 10px;
   font-weight: 600;
   padding: 1px 6px;
-  color: var(--color-accent);
+  color: var(--color-accent-text, var(--color-accent));
   background: var(--color-accent-soft);
   border-radius: var(--radius-pill);
 }

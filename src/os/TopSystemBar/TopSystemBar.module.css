@@ -98,3 +98,39 @@
   background: var(--color-accent);
   box-shadow: 0 0 0 1px var(--color-border);
 }
+
+/* ---------- Soft Clay: a raised strip floating in from the edges ---------- */
+
+[data-vibe='clay'] .bar {
+  top: 8px;
+  left: 8px;
+  right: 8px;
+  height: calc(var(--vibe-topbar-height, 52px) - 16px);
+  border-radius: var(--radius-pill);
+  border-bottom: none;
+  border: var(--vibe-panel-border);
+  box-shadow: var(--vibe-panel-shadow, var(--shadow-soft));
+  padding: 0 8px 0 14px;
+}
+
+[data-vibe='clay'] .clockTime {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+[data-vibe='clay'] .sysIcon {
+  border-radius: var(--radius-pill);
+  padding: 4px 10px;
+  box-shadow: var(--clay-raised-sm, none);
+}
+
+[data-vibe='clay'] .sysIcon:hover {
+  background: transparent;
+}
+
+[data-vibe='clay'] .sysIconOpen,
+[data-vibe='clay'] .sysIcon:active {
+  background: transparent;
+  box-shadow: var(--vibe-control-shadow);
+}

@@ -44,7 +44,7 @@
 }
 
 .tick {
-  color: var(--color-accent);
+  color: var(--color-accent-text, var(--color-accent));
 }
 
 /* Keeps its line even when empty, so the field does not jump. */

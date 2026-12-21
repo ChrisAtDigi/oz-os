@@ -3,7 +3,7 @@ import { motion } from 'framer-motion'
 import { useOnClickOutside } from '../../hooks/useOnClickOutside'
 import { useMotion, useMotionStore, useSystemReducedMotion } from '../../motion'
 import { useTheme } from '../../themes/ThemeProvider'
-import { themes } from '../../themes/tokens'
+import { familyOf, themeById, themeFamilies, type Appearance } from '../../themes/tokens'
 import { useVibe } from '../../vibes/VibeProvider'
 import { vibes, type VibeId } from '../../vibes/types'
 import { useThemeStore } from '../../stores/themeStore'
@@ -21,7 +21,12 @@ interface Props {
   triggerRef: RefObject<HTMLButtonElement | null>
 }
 
-const VIBE_SHORT: Record<VibeId, string> = { gnome: 'GNOME', tiles: 'Tiles', macos: 'macOS' }
+const VIBE_SHORT: Record<VibeId, string> = { gnome: 'GNOME', tiles: 'Tiles', macos: 'macOS', clay: 'Clay' }
+const APPEARANCES: { id: Appearance; label: string }[] = [
+  { id: 'light', label: 'Light' },
+  { id: 'dark', label: 'Dark' },
+  { id: 'system', label: 'System' },
+]
 const WALLPAPER_SHORT: Record<WallpaperId, string> = { theme: 'Gradient', 'fluid-grid': 'Fluid grid' }
 
 export function ControlCenterDropdown({ id, onClose, triggerRef }: Props) {
@@ -59,6 +64,7 @@ export function ControlCenterDropdown({ id, onClose, triggerRef }: Props) {
       exit={{ opacity: 0, scale: tokens.popScale, transition: t.exit }}
     >
       <ThemeRow />
+      <AppearanceRow />
       <VibeRow />
       <BackgroundRow />
 
@@ -88,15 +94,16 @@ export function ControlCenterDropdown({ id, onClose, triggerRef }: Props) {
 /* ---------- Rows ---------- */
 
 function ThemeRow() {
-  const { themeId, setTheme } = useTheme()
+  const { themeId, activeThemeId, setTheme } = useTheme()
   const custom = useThemeStore((s) => s.customVars)
-  const current = custom ? 'Custom' : (themes.find((th) => th.id === themeId)?.label ?? '')
+  const current = custom ? 'Custom' : (themeById(activeThemeId)?.label ?? '')
+  const family = familyOf(themeId)
 
   return (
     <Row label="Theme" value={current}>
       <div className={styles.swatches} role="radiogroup" aria-label="Colour theme">
-        {themes.map((th) => {
-          const selected = !custom && th.id === themeId
+        {themeFamilies.map((th) => {
+          const selected = !custom && th.id === family
           return (
             <button
               key={th.id}
@@ -113,6 +120,17 @@ function ThemeRow() {
           )
         })}
       </div>
+    </Row>
+  )
+}
+
+/** Light / Dark / System, shown only for a theme that comes in both. */
+function AppearanceRow() {
+  const { themeId, appearance, setAppearance } = useTheme()
+  if (!themeById(themeId)?.pair) return null
+  return (
+    <Row label="Appearance">
+      <Segmented label="Appearance" value={appearance} options={APPEARANCES} onChange={setAppearance} />
     </Row>
   )
 }

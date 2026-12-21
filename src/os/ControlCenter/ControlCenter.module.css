@@ -113,7 +113,7 @@
 .segmentOn,
 .segmentOn:hover {
   background: var(--color-accent);
-  color: var(--color-bg);
+  color: var(--color-on-accent, var(--color-bg));
 }
 
 /* ---------- Switches ---------- */
@@ -213,11 +213,64 @@
 
 .link {
   font-size: 11px;
-  color: var(--color-accent);
+  color: var(--color-accent-text, var(--color-accent));
   padding: 2px 4px;
   border-radius: var(--radius-sm);
 }
 
 .link:hover {
   text-decoration: underline;
+}
+
+/* ---------- Soft Clay: pressed tracks, raised selections ---------- */
+
+[data-vibe='clay'] .panel {
+  gap: 14px;
+  padding: 16px;
+}
+
+[data-vibe='clay'] .segmented {
+  border: none;
+  background: var(--clay-track, var(--color-surface));
+  box-shadow: var(--vibe-control-shadow);
+  padding: 4px;
+  gap: 4px;
+  border-radius: var(--radius-pill);
+}
+
+[data-vibe='clay'] .segment {
+  border-radius: var(--radius-pill);
+}
+
+[data-vibe='clay'] .segmentOn,
+[data-vibe='clay'] .segmentOn:hover {
+  background: var(--color-panel-solid);
+  color: var(--color-accent-text, var(--color-text));
+  box-shadow: var(--clay-raised-sm, var(--shadow-soft));
+}
+
+[data-vibe='clay'] .switch {
+  border: none;
+  background: var(--clay-track, var(--color-surface));
+  box-shadow: var(--vibe-control-shadow);
+}
+
+[data-vibe='clay'] .switchOn {
+  background: var(--color-accent);
+}
+
+[data-vibe='clay'] .swatch {
+  border: none;
+  box-shadow: var(--clay-raised-sm, none);
+}
+
+[data-vibe='clay'] .swatchOn {
+  box-shadow: var(--vibe-control-shadow), 0 0 0 2px var(--color-accent);
+}
+
+[data-vibe='clay'] .stat {
+  background: var(--clay-track, var(--color-surface));
+  box-shadow: var(--vibe-control-shadow);
+  border-radius: var(--radius-pill);
+  padding: 3px 8px;
 }

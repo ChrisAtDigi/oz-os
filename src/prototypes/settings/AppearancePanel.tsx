@@ -1,15 +1,22 @@
 import type { ReactElement } from 'react'
 import { useTheme } from '../../themes/ThemeProvider'
 import { useVibe } from '../../vibes/VibeProvider'
-import { themes } from '../../themes/tokens'
+import { familyOf, themeById, themeFamilies, type Appearance } from '../../themes/tokens'
 import { vibes } from '../../vibes/types'
 import { useThemeStore } from '../../stores/themeStore'
 import { useWallpaperStore, wallpapers, type WallpaperId } from '../../stores/wallpaperStore'
 import { FluidGridPreview } from '../../effects/fluid-grid/FluidGridPreview'
 import styles from './AppearancePanel.module.css'
 
+const APPEARANCES: { id: Appearance; label: string }[] = [
+  { id: 'light', label: 'Light' },
+  { id: 'dark', label: 'Dark' },
+  { id: 'system', label: 'System' },
+]
+
 export function AppearancePanel() {
-  const { themeId, setTheme } = useTheme()
+  const { themeId, setTheme, appearance, setAppearance } = useTheme()
+  const paired = !!themeById(themeId)?.pair
   const { vibeId, setVibe } = useVibe()
   const custom = useThemeStore((s) => s.customVars)
 
@@ -46,10 +53,10 @@ export function AppearancePanel() {
           {custom && " A custom palette from the Colour Tool is active; pick a theme to clear it."}
         </p>
         <div className={styles.themeGrid}>
-          {themes.map((t) => (
+          {themeFamilies.map((t) => (
             <button
               key={t.id}
-              className={`${styles.themeCard} ${!custom && themeId === t.id ? styles.selected : ''}`}
+              className={`${styles.themeCard} ${!custom && familyOf(themeId) === t.id ? styles.selected : ''}`}
               onClick={() => setTheme(t.id)}
             >
               <ThemeSwatch vars={t.vars} />
@@ -58,6 +65,27 @@ export function AppearancePanel() {
           ))}
         </div>
       </section>
+
+      {paired && (
+        <section className={styles.section}>
+          <h3 className={styles.sectionTitle}>Appearance</h3>
+          <p className={styles.sectionDesc}>This theme comes in light and dark. System follows your device.</p>
+          <div className={styles.appearance} role="radiogroup" aria-label="Appearance">
+            {APPEARANCES.map((a) => (
+              <button
+                key={a.id}
+                type="button"
+                role="radio"
+                aria-checked={appearance === a.id}
+                className={`${styles.appearanceOption} ${appearance === a.id ? styles.appearanceOn : ''}`}
+                onClick={() => setAppearance(a.id)}
+              >
+                {a.label}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       <div className={styles.divider} />
 
@@ -134,6 +162,23 @@ function VibePreview({ vibeId, active }: { vibeId: string; active: boolean }) {
         <rect x="4" y="14" width="34" height="26" rx="5" fill="#3d2a70" stroke="#7B2FFF" strokeWidth="1.5" />
         <rect x="42" y="14" width="34" height="26" rx="5" fill="#3d2a70" stroke="#7B2FFF" strokeWidth="1.5" />
         <rect x="20" y="41" width="40" height="6" rx="3" fill="#3d2a70" stroke="#7B2FFF" strokeWidth="1.5" />
+      </svg>
+    ),
+    clay: (
+      <svg width="80" height="48" viewBox="0 0 80 48">
+        <defs>
+          <filter id="clay-shadow" x="-20%" y="-20%" width="140%" height="140%">
+            <feDropShadow dx="-1.2" dy="-1.2" stdDeviation="1.2" floodColor="#ffffff" floodOpacity="0.9" />
+            <feDropShadow dx="1.4" dy="1.4" stdDeviation="1.4" floodColor="#9aa59d" floodOpacity="0.8" />
+          </filter>
+        </defs>
+        <rect width="80" height="48" rx="4" fill="#E0E5E1" />
+        <rect x="4" y="3" width="72" height="5" rx="2.5" fill="#E0E5E1" filter="url(#clay-shadow)" />
+        <rect x="8" y="12" width="64" height="26" rx="7" fill="#E0E5E1" filter="url(#clay-shadow)" />
+        <rect x="14" y="26" width="4" height="8" rx="2" fill="#FF6B3E" />
+        <rect x="21" y="22" width="4" height="12" rx="2" fill="#FF6B3E" />
+        <rect x="28" y="28" width="4" height="6" rx="2" fill="#FDB79C" />
+        <rect x="24" y="41" width="32" height="5" rx="2.5" fill="#E0E5E1" filter="url(#clay-shadow)" />
       </svg>
     ),
     macos: (
