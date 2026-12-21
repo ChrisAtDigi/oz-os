@@ -1,6 +1,7 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactElement } from 'react'
 import type { PlayState } from './core/play'
 import type { Answer, Arrow, Puzzle } from './core/types'
+import { PICTURE_ART, pictureLabel } from './pictures'
 import { fitClue } from './shell'
 import styles from './arrowWord.module.css'
 
@@ -92,6 +93,8 @@ export const Board = memo(function Board({ puzzle, entries, revealed, wrong, cur
         if (cell.kind === 'picture') {
           if (cell.top !== r || cell.left !== c) return
           const on = activeAnswer?.from.kind === 'picture' && activeAnswer.from.pictureId === cell.pictureId
+          const answer = puzzle.answers.find((a) => a.from.kind === 'picture' && a.from.pictureId === cell.pictureId)
+          const Art = PICTURE_ART[cell.pictureId]
           cells.push(
             <button
               key={`${r},${c}`}
@@ -102,9 +105,9 @@ export const Board = memo(function Board({ puzzle, entries, revealed, wrong, cur
               style={{ gridRow: `${r + 1} / span 3`, gridColumn: `${c + 1} / span 3` }}
               onMouseDown={keepFocus}
               onClick={() => onTap(r, c)}
-              aria-label={`Picture clue: ${cell.pictureId}`}
+              aria-label={answer ? pictureLabel(answer.lengths) : 'Picture clue'}
             >
-              <span className={styles.pictureLabel}>{cell.pictureId}</span>
+              {Art && <Art size={size * 3 + GAP * 2} />}
             </button>,
           )
           return
