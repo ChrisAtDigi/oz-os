@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { T, TAU, WH } from '../config'
+import { createCoinKit } from './coin'
 import { createMobKit } from './mobs'
 import type { Painter, Theme } from './themes'
 
@@ -65,8 +66,6 @@ export function createAssets() {
     g.arc(96, 48, 5, 0, TAU)
     g.fill()
   })
-  const coinGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.07, 18)
-  coinGeo.rotateX(Math.PI / 2)
   const ringGeo = new THREE.RingGeometry(0.45, 0.62, 28)
   ringGeo.rotateX(-Math.PI / 2)
 
@@ -75,11 +74,9 @@ export function createAssets() {
     wallMat: new THREE.MeshStandardMaterial({ roughness: 0.9, transparent: true, opacity: 1, emissive: 0xffffff, emissiveIntensity: 0 }),
     capMat: new THREE.MeshStandardMaterial({ color: 0xff9a4a, emissive: 0xff6a1a, emissiveIntensity: 0.35, transparent: true, opacity: 1 }),
     floorMat: new THREE.MeshStandardMaterial({ roughness: 1, emissive: 0xffffff, emissiveIntensity: 0 }),
-    coinMat: new THREE.MeshStandardMaterial({ color: 0xffc83d, metalness: 0.5, roughness: 0.35, emissive: 0x7a4a00, emissiveIntensity: 0.7 }),
     rockMat: new THREE.MeshStandardMaterial({ color: 0x5a4a44, roughness: 1, flatShading: true }),
     wallGeo: new THREE.BoxGeometry(T, WH, T),
     capGeo: new THREE.BoxGeometry(T, 0.07, T),
-    coinGeo,
     octGeo: new THREE.OctahedronGeometry(0.34),
     torGeo: new THREE.TorusGeometry(0.3, 0.09, 10, 24),
     ringGeo,
@@ -87,6 +84,7 @@ export function createAssets() {
   }
 
   const mobKit = createMobKit()
+  const coinKit = createCoinKit()
 
   // Theme textures are drawn the first time a floor needs them, then kept.
   const made = new Map<Painter, { map: THREE.CanvasTexture; glow: THREE.CanvasTexture | null }>()
@@ -117,13 +115,14 @@ export function createAssets() {
   const dispose = () => {
     for (const v of Object.values(assets)) v.dispose()
     mobKit.dispose()
+    coinKit.dispose()
     for (const t of made.values()) {
       t.map.dispose()
       t.glow?.dispose()
     }
   }
 
-  return { ...assets, mobKit, applyTheme, floorRepeat: () => floorRepeat, dispose }
+  return { ...assets, mobKit, coinKit, applyTheme, floorRepeat: () => floorRepeat, dispose }
 }
 
 export type Assets = ReturnType<typeof createAssets>

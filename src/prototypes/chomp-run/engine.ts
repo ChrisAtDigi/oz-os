@@ -212,6 +212,8 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
   let n = 0
   let coins: Coin[] = []
   let coinMesh: THREE.InstancedMesh | null = null
+  let coinGlow: THREE.InstancedMesh | null = null
+  const glowBack = new THREE.Vector3()
   let pickups: Pickup[] = []
   let mobs: Mob[] = []
   let rocks: Rock[] = []
@@ -387,9 +389,11 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
     // coins
     coins = []
     for (const f of floors) if (!used.has(`${f.tx},${f.ty}`) && Math.random() < 0.72) coins.push({ x: f.tx * T, z: f.ty * T, alive: true, ph: Math.random() * TAU })
-    coinMesh = new THREE.InstancedMesh(A.coinGeo, A.coinMat, Math.max(1, coins.length))
-    coinMesh.frustumCulled = false
-    lg.add(coinMesh)
+    coinMesh = new THREE.InstancedMesh(A.coinKit.geo, A.coinKit.mats, Math.max(1, coins.length))
+    coinGlow = new THREE.InstancedMesh(A.coinKit.glowGeo, A.coinKit.glowMat, Math.max(1, coins.length))
+    coinMesh.frustumCulled = coinGlow.frustumCulled = false
+    coinGlow.renderOrder = 2
+    lg.add(coinMesh, coinGlow)
 
     // player
     Object.assign(player, { tx: 1, ty: 1, x: T, z: T, target: null, queue: null, queueT: 0 })
@@ -896,16 +900,25 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
   function updateCommon(dt: number) {
     const time = performance.now() / 1000
     fx.update(dt)
-    if (coinMesh) {
+    if (coinMesh && coinGlow) {
       const cm = coinMesh
+      const gm = coinGlow
+      camera.getWorldDirection(glowBack).multiplyScalar(0.34)
       coins.forEach((c, i) => {
         tmp.position.set(c.x, 0.75 + Math.sin(time * 2 + c.ph) * 0.06, c.z)
         tmp.rotation.set(0, time * 2.6 + c.ph, 0)
         tmp.scale.setScalar(c.alive ? 1 : 0)
         tmp.updateMatrix()
         cm.setMatrixAt(i, tmp.matrix)
+        // the glow always faces the camera, so it reads even when the coin is edge-on,
+        // and sits just behind the coin so it never lights the coin's own face
+        tmp.quaternion.copy(camera.quaternion)
+        tmp.position.add(glowBack)
+        tmp.updateMatrix()
+        gm.setMatrixAt(i, tmp.matrix)
       })
       cm.instanceMatrix.needsUpdate = true
+      gm.instanceMatrix.needsUpdate = true
     }
     for (const u of pickups)
       if (u.alive) {
