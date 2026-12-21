@@ -153,6 +153,29 @@ export const FLUID_PALETTE: RGB[] = [
 
 const BASE_COLOUR: RGB = [0.62, 0.66, 0.82]
 
+/** What the grid is drawn on. Dark is light on black; light is ink on a page colour. */
+export interface FluidSurface {
+  light: boolean
+  /** Page colour, 0–1 RGB. Used only when light. */
+  background: RGB
+}
+
+export const DARK_SURFACE: FluidSurface = { light: false, background: [0, 0, 0] }
+
+/** Resting dots and ink strength on a light page. */
+const LIGHT_BASE_COLOUR: RGB = [0.32, 0.36, 0.34]
+const LIGHT_BASE = 0.2
+const LIGHT_INK = 0.74
+
+/** Parse #rgb or #rrggbb to 0–1 RGB, or null. */
+export function hexToRgb(hex: string): RGB | null {
+  const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex.trim())
+  if (!m) return null
+  const h = m[1].length === 3 ? m[1].replace(/./g, (c) => c + c) : m[1]
+  const n = parseInt(h, 16)
+  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]
+}
+
 /** A colour from the palette, blended smoothly for a fractional index. */
 export function paletteAt(f: number): RGB {
   const n = FLUID_PALETTE.length
@@ -193,6 +216,7 @@ export class FluidScene {
   private clock = 0
   private width = 0
   private height = 0
+  private surface: FluidSurface = DARK_SURFACE
 
   constructor(canvas: HTMLCanvasElement, overrides: Partial<FluidConfig> = {}) {
     this.config = { ...FLUID_DEFAULTS, ...overrides }
@@ -226,6 +250,11 @@ export class FluidScene {
   pointerLeave(): void {
     this.hovered = false
     this.last = null
+  }
+
+  /** Switch between drawing on black and on a light page. Takes effect on the next draw. */
+  setSurface(surface: FluidSurface): void {
+    this.surface = surface
   }
 
   /** Advance by `dt` seconds and draw. */
@@ -309,10 +338,13 @@ export class FluidScene {
       steps: c.steps,
       outlineFrom: c.outlineFrom,
       circleShare: c.circleShare,
-      base: c.base,
+      base: this.surface.light ? LIGHT_BASE : c.base,
       minSize: c.minSize,
       maxSize: c.maxSize,
-      baseColor: BASE_COLOUR,
+      baseColor: this.surface.light ? LIGHT_BASE_COLOUR : BASE_COLOUR,
+      light: this.surface.light,
+      background: this.surface.background,
+      ink: LIGHT_INK,
       glow: p ? c.glow * hover : 0,
       glowRadius: c.glowRadius,
       glowX: p ? p.x * this.width : 0,

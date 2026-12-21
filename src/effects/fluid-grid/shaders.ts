@@ -169,6 +169,9 @@ uniform float uGlow;
 uniform float uGlowRadius;
 uniform vec2 uGlowPoint;
 uniform vec3 uGlowColor;
+uniform vec3 uBackground;
+uniform float uLight;
+uniform float uInk;
 
 float hash(vec2 p) {
   return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -197,7 +200,11 @@ void main() {
   float aa = 0.75;
 
   float baseSize = halfCell * uMinSize;
-  vec3 col = uBaseColor * uBase * (1.0 - smoothstep(baseSize - aa, baseSize + aa, r));
+  float baseMask = 1.0 - smoothstep(baseSize - aa, baseSize + aa, r);
+  // Dark: light added onto black. Light: ink laid over the page colour.
+  vec3 col = uLight > 0.5
+    ? mix(uBackground, uBaseColor, uBase * baseMask)
+    : uBaseColor * uBase * baseMask;
 
   if (level > 0.0) {
     vec3 hue = d > 0.0001 ? dye / d : uGlowColor;
@@ -214,8 +221,15 @@ void main() {
     } else {
       shape = 1.0 - smoothstep(s - aa, s + aa, r);
     }
-    vec3 tint = mix(hue, vec3(1.0), 0.05 * level * level * level);
-    col = max(col, tint * shape * (0.2 + 0.8 * level) * uBrightness);
+    if (uLight > 0.5) {
+      // Darken the hue so pale colours (cyan, lime, amber) still read on a light page.
+      vec3 ink = hue * uInk;
+      float a = clamp(shape * (0.35 + 0.65 * level) * uBrightness, 0.0, 1.0);
+      col = mix(col, ink, a);
+    } else {
+      vec3 tint = mix(hue, vec3(1.0), 0.05 * level * level * level);
+      col = max(col, tint * shape * (0.2 + 0.8 * level) * uBrightness);
+    }
   }
   o = vec4(col, 1.0);
 }

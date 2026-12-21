@@ -1,5 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
-import { useFluidScene, type FluidConfig } from '../../effects/fluid-grid'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { DARK_SURFACE, hexToRgb, useFluidScene, type FluidConfig, type FluidSurface } from '../../effects/fluid-grid'
+import { useTheme } from '../../themes/ThemeProvider'
+import { themeById } from '../../themes/tokens'
+import { useThemeStore } from '../../stores/themeStore'
 import { useReducedMotion } from '../../motion'
 import { useWindowStore } from '../../stores/windowStore'
 import styles from './wallpaper.module.css'
@@ -24,6 +27,18 @@ export default function FluidWallpaper({ interactive }: { interactive: boolean }
   // A maximised window hides the whole desktop, so there is nothing to animate.
   const covered = useWindowStore((s) => s.windows.some((w) => w.state === 'maximized'))
 
+  // Follow the theme: on a light theme (or a theme's light appearance) the
+  // grid becomes ink on the theme's own page colour.
+  const { activeThemeId } = useTheme()
+  const customVars = useThemeStore((s) => s.customVars)
+  const theme = themeById(activeThemeId)
+  const pageColour = customVars?.['--color-bg'] ?? theme?.vars['--color-bg'] ?? ''
+  const light = theme?.mode === 'light'
+  const surface = useMemo<FluidSurface>(() => {
+    const rgb = light ? hexToRgb(pageColour) : null
+    return rgb ? { light: true, background: rgb } : DARK_SURFACE
+  }, [light, pageColour])
+
   useEffect(() => {
     const el = host.current
     if (!el) return
@@ -41,6 +56,7 @@ export default function FluidWallpaper({ interactive }: { interactive: boolean }
     reduced,
     overrides: WALLPAPER,
     canvasClassName: styles.canvas,
+    surface,
   })
 
   // Windows sit above the background, so listen on the window and keep only
@@ -83,5 +99,13 @@ export default function FluidWallpaper({ interactive }: { interactive: boolean }
     }
   }, [interactive, reduced, scene])
 
-  return <div ref={host} className={styles.fluid} data-oz-wallpaper aria-hidden="true" />
+  return (
+    <div
+      ref={host}
+      className={styles.fluid}
+      style={surface.light ? { background: pageColour } : undefined}
+      data-oz-wallpaper
+      aria-hidden="true"
+    />
+  )
 }

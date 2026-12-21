@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { useFrameLoop } from '../../hero/useFrameLoop'
-import { FluidScene, type FluidConfig } from './scene'
+import { DARK_SURFACE, FluidScene, type FluidConfig, type FluidSurface } from './scene'
 
 interface Options {
   /** Size of the host in CSS px. */
@@ -14,6 +14,8 @@ interface Options {
   overrides?: Partial<FluidConfig>
   /** Class for the canvas the hook adds to the host. */
   canvasClassName?: string
+  /** Draw on black (default) or as ink on a light page. Can change at any time. */
+  surface?: FluidSurface
 }
 
 /**
@@ -25,6 +27,9 @@ export function useFluidScene(host: RefObject<HTMLElement | null>, options: Opti
   const { width, height, active, reduced, canvasClassName } = options
   const scene = useRef<FluidScene | null>(null)
   const overrides = useRef(options.overrides)
+  const surface = options.surface ?? DARK_SURFACE
+  const surfaceRef = useRef(surface)
+  surfaceRef.current = surface
   const [failed, setFailed] = useState(false)
 
   useEffect(() => {
@@ -37,6 +42,7 @@ export function useFluidScene(host: RefObject<HTMLElement | null>, options: Opti
     let made: FluidScene | null = null
     try {
       made = new FluidScene(canvas, overrides.current)
+      made.setSurface(surfaceRef.current)
     } catch (err) {
       console.warn('[fluid-grid]', err)
       setFailed(true)
@@ -57,6 +63,16 @@ export function useFluidScene(host: RefObject<HTMLElement | null>, options: Opti
     if (reduced) s.still()
     else s.draw()
   }, [width, height, reduced])
+
+  // Light or dark changed: redraw now, so a paused or still background follows too.
+  const [r, g, b] = surface.background
+  useEffect(() => {
+    const s = scene.current
+    if (!s) return
+    s.setSurface({ light: surface.light, background: [r, g, b] })
+    s.draw()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [surface.light, r, g, b])
 
   useFrameLoop((dt) => scene.current?.frame(dt), active && !reduced && !failed)
 
