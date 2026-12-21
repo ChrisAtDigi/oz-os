@@ -27,21 +27,26 @@ function canvasTex(
   return tx
 }
 
-/** A theme painter's colour map, and its light map when the theme glows. */
+/** A theme painter's colour map, its light map when the theme glows, and its normal map when it is bumpy. */
 function paintTex(p: Painter) {
   const s = p.size
   const rgb = new Uint8ClampedArray(new ArrayBuffer(s * s * 4))
   const glow = p.glows ? new Uint8ClampedArray(new ArrayBuffer(s * s * 4)) : null
-  p.paint(rgb, glow, s)
+  const nrm = p.bumpy ? new Uint8ClampedArray(new ArrayBuffer(s * s * 4)) : null
+  p.paint(rgb, glow, s, nrm)
   const make = (px: Uint8ClampedArray<ArrayBuffer>, srgb: boolean) =>
     canvasTex(s, s, (g) => g.putImageData(new ImageData(px, s, s), 0, 0), true, srgb)
-  return { map: make(rgb, true), glow: glow ? make(glow, true) : null }
+  // a normal map holds directions, not colours, so it is not sRGB
+  return { map: make(rgb, true), glow: glow ? make(glow, true) : null, normal: nrm ? make(nrm, false) : null }
 }
 
-function setMap(m: THREE.MeshStandardMaterial, map: THREE.Texture, glow: THREE.Texture | null, strength: number) {
-  m.map = map
-  m.emissiveMap = glow
-  m.emissiveIntensity = glow ? strength : 0
+type ThemeTex = ReturnType<typeof paintTex>
+
+function setMap(m: THREE.MeshStandardMaterial, t: ThemeTex, strength: number) {
+  m.map = t.map
+  m.emissiveMap = t.glow
+  m.emissiveIntensity = t.glow ? strength : 0
+  m.normalMap = t.normal
   m.needsUpdate = true
 }
 
@@ -91,7 +96,7 @@ export function createAssets() {
   const boxKit = createBoxKit()
 
   // Theme textures are drawn the first time a floor needs them, then kept.
-  const made = new Map<Painter, { map: THREE.CanvasTexture; glow: THREE.CanvasTexture | null }>()
+  const made = new Map<Painter, ThemeTex>()
   const texFor = (p: Painter) => {
     let t = made.get(p)
     if (!t) {
@@ -109,8 +114,9 @@ export function createAssets() {
     floorRepeat = cells
     f.map.repeat.set(cells, cells)
     if (f.glow) f.glow.repeat.set(cells, cells)
-    setMap(assets.wallMat, w.map, w.glow, 0.9)
-    setMap(assets.floorMat, f.map, f.glow, 0.7)
+    if (f.normal) f.normal.repeat.set(cells, cells)
+    setMap(assets.wallMat, w, 0.9)
+    setMap(assets.floorMat, f, 0.7)
     assets.capMat.color.setHex(theme.cap.color)
     assets.capMat.emissive.setHex(theme.cap.emissive)
     assets.capMat.emissiveIntensity = theme.cap.glow
@@ -126,6 +132,7 @@ export function createAssets() {
     for (const t of made.values()) {
       t.map.dispose()
       t.glow?.dispose()
+      t.normal?.dispose()
     }
   }
 

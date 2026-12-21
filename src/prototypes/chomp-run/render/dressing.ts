@@ -20,6 +20,8 @@ const MIX: Record<string, Mix> = {
   ice: { icicles: 9, crystals: 6, rocks: 3, scratch: 2 },
   lava: { scratch: 4, rocks: 10 },
   clay: { dry: 12, rocks: 8, scratch: 3 },
+  // the padded room is kept tidy: only a few claw marks in the padding
+  padded: { scratch: 4 },
 }
 const ROCK_COLOR: Record<string, number> = { stone: 0x8a8580, grove: 0x9a7448, ice: 0xb8cfe0, lava: 0x4a3430, clay: 0xb0824e }
 

@@ -20,8 +20,17 @@ export interface Theme {
   fog: number
 }
 
-/** Draws colour into `rgb` and, optionally, light into `glow` (both w×h×4 RGBA). */
-export type Painter = { size: number; paint: (rgb: Uint8ClampedArray, glow: Uint8ClampedArray | null, s: number) => void; glows?: boolean }
+/**
+ * Draws colour into `rgb` and, optionally, light into `glow` and surface direction into `nrm`
+ * (a normal map: x, y, z stored as 128 + 127·v). All three are w×h×4 RGBA.
+ */
+export type Painter = {
+  size: number
+  paint: (rgb: Uint8ClampedArray, glow: Uint8ClampedArray | null, s: number, nrm?: Uint8ClampedArray | null) => void
+  glows?: boolean
+  /** Paints a normal map too, so the surface catches the light. */
+  bumpy?: boolean
+}
 
 // ---------- small helpers ----------
 
@@ -460,6 +469,109 @@ const crackedEarth: Painter = {
   }),
 }
 
+// ---------- padding ----------
+
+/**
+ * Quilted padding on a diamond grid. Height is 1 at the middle of each puff and drops into the
+ * stitched seams between them; `tufted` adds a deep button at every seam crossing, with creases
+ * fanning out from it like buttoned upholstery. Colour, shading and the normal map all come from
+ * the same height, so the puffs light up and the seams sit in shadow.
+ */
+function padding(opts: {
+  /** Diamonds across the tile, along each diagonal. */
+  diamonds: number
+  tufted: boolean
+  body: RGB
+  seam: RGB
+  button: RGB
+  /** How strongly the normal map tilts. */
+  depth: number
+  seed: number
+}): Painter['paint'] {
+  return (rgb, glow, s, nrm) => {
+    const P = s / opts.diamonds // diamond period in rotated (u, v) space
+    const grain = noise(opts.seed, 16)
+    const btnR = P * 0.085
+    const H = new Float32Array(s * s)
+    const btn = new Float32Array(s * s) // 0..1: how much of a button this pixel is
+    for (let y = 0; y < s; y++)
+      for (let x = 0; x < s; x++) {
+        const u = x + y
+        const v = x - y + s * 4
+        const a = (u % P) / P
+        const b = (v % P) / P
+        const sa = Math.sin(Math.PI * a)
+        const sb = Math.sin(Math.PI * b)
+        // soft pillow; the seams dip, crossings dip further
+        let h = Math.pow(sa * sb, 0.45) * 0.75 + Math.min(sa, sb) * 0.25
+        if (opts.tufted) {
+          // distance to the nearest crossing, in pixels
+          const da = Math.min(a, 1 - a) * P
+          const db = Math.min(b, 1 - b) * P
+          const d = Math.hypot(da, db) / Math.SQRT2
+          // creases fanning out of the button
+          const ang = Math.atan2(db, da)
+          const fan = Math.exp(-d / (P * 0.22)) * (0.5 + 0.5 * Math.cos(ang * 10))
+          h -= fan * 0.18
+          if (d < btnR) {
+            const t = 1 - d / btnR
+            btn[y * s + x] = Math.min(1, t * 3)
+            h = Math.max(h, 0.05 + Math.sqrt(t) * 0.22)
+          }
+        }
+        H[y * s + x] = h
+      }
+    const at = (x: number, y: number) => H[((y + s) % s) * s + ((x + s) % s)]
+    for (let y = 0; y < s; y++)
+      for (let x = 0; x < s; x++) {
+        const i = (y * s + x) * 4
+        const h = H[y * s + x]
+        const dx = (at(x + 1, y) - at(x - 1, y)) * opts.depth
+        const dy = (at(x, y + 1) - at(x, y - 1)) * opts.depth
+        const g = 0.94 + grain(x / s, y / s) * 0.12
+        const k = (0.5 + 0.55 * h) * g
+        const bt = btn[y * s + x]
+        // seams shade smoothly into the puffs, buttons blend in over both
+        const st = Math.min(1, Math.max(0, (h - 0.15) / 0.4))
+        const sm = st * st * (3 - 2 * st)
+        const lerp = (p: RGB, q: RGB, t: number): RGB => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t]
+        const base = lerp(opts.seam, opts.body, sm)
+        const mix = (c: RGB): RGB => lerp(base, c, bt)
+        // light from the upper left, from the slope, for a soft leather sheen
+        const sheen = Math.max(0, -dx - dy) * 0.6
+        const c = mix(opts.button)
+        put(rgb, i, [c[0] + sheen * 60, c[1] + sheen * 50, c[2] + sheen * 70], k)
+        // a faint violet glow of its own, so the warm lamp cannot turn the padding pink
+        if (glow) put(glow, i, [c[0] * 0.55, c[1] * 0.35, c[2] * 0.9], k * 0.32)
+        if (nrm) {
+          const nx = -dx
+          const ny = dy // canvas rows run down, texture v runs up
+          const len = Math.hypot(nx, ny, 1)
+          nrm[i] = 128 + (127 * nx) / len
+          nrm[i + 1] = 128 + (127 * ny) / len
+          nrm[i + 2] = 128 + 127 / len
+          nrm[i + 3] = 255
+        }
+      }
+  }
+}
+
+/** Button-tufted padding on the walls, like a quilted headboard. */
+const paddedWall: Painter = {
+  size: 256,
+  bumpy: true,
+  glows: true,
+  paint: padding({ diamonds: 2, tufted: true, body: [150, 82, 214], seam: [92, 44, 150], button: [64, 28, 104], depth: 9, seed: 83 }),
+}
+
+/** Plain quilted diamonds underfoot, a shade deeper. */
+const paddedFloor: Painter = {
+  size: 128,
+  bumpy: true,
+  glows: true,
+  paint: padding({ diamonds: 2, tufted: false, body: [112, 60, 176], seam: [70, 34, 122], button: [64, 28, 104], depth: 5, seed: 89 }),
+}
+
 // ---------- the themes ----------
 
 export const THEMES: Record<string, Theme> = {
@@ -503,10 +615,18 @@ export const THEMES: Record<string, Theme> = {
     cap: { color: 0xffd27a, emissive: 0xb86a1a, glow: 0.25 },
     fog: 0x140c10,
   },
+  padded: {
+    id: 'padded',
+    name: 'Padded Room',
+    wall: paddedWall,
+    floor: paddedFloor,
+    cap: { color: 0xe8d4ff, emissive: 0x8a5ad0, glow: 0.3 },
+    fog: 0x120a1c,
+  },
 }
 
-/** Floor 1 is stone; then grove, ice, lava, clay, and round again. */
-export const THEME_ORDER = ['stone', 'grove', 'ice', 'lava', 'clay'] as const
+/** Floor 1 is stone; then grove, ice, lava, clay, the padded room, and round again. */
+export const THEME_ORDER = ['stone', 'grove', 'ice', 'lava', 'clay', 'padded'] as const
 
 export function themeForLevel(level: number): Theme {
   const i = (Math.max(1, Math.floor(level)) - 1) % THEME_ORDER.length
