@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { T, TAU, WH } from '../config'
 import { createCoinKit } from './coin'
+import { createDecorKit } from './decor'
 import { createMobKit } from './mobs'
 import type { Painter, Theme } from './themes'
 
@@ -85,6 +86,7 @@ export function createAssets() {
 
   const mobKit = createMobKit()
   const coinKit = createCoinKit()
+  const decorKit = createDecorKit()
 
   // Theme textures are drawn the first time a floor needs them, then kept.
   const made = new Map<Painter, { map: THREE.CanvasTexture; glow: THREE.CanvasTexture | null }>()
@@ -116,13 +118,14 @@ export function createAssets() {
     for (const v of Object.values(assets)) v.dispose()
     mobKit.dispose()
     coinKit.dispose()
+    decorKit.dispose()
     for (const t of made.values()) {
       t.map.dispose()
       t.glow?.dispose()
     }
   }
 
-  return { ...assets, mobKit, coinKit, applyTheme, floorRepeat: () => floorRepeat, dispose }
+  return { ...assets, mobKit, coinKit, decorKit, applyTheme, floorRepeat: () => floorRepeat, dispose }
 }
 
 export type Assets = ReturnType<typeof createAssets>

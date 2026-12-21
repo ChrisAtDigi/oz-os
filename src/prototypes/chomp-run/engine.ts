@@ -19,6 +19,7 @@ import {
 import { bfs, genMaze, isOpen, neighbour, shuffle, type Cell, type Grid } from './maze'
 import { themeForLevel } from './render/themes'
 import { createAssets } from './render/assets'
+import { buildDecor } from './render/decor'
 import { buildDoorway } from './render/doorway'
 import { createEffects } from './render/effects'
 import { buildMob, mobMix, MOB_KINDS, poseMob, type MobKind, type MobParts } from './render/mobs'
@@ -219,6 +220,7 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
   let rocks: Rock[] = []
   let stairs: Cell = { tx: 1, ty: 1 }
   let levelGroup: THREE.Group | null = null
+  let decor: THREE.Group | null = null
   let timeLeft = 0
   let t = 0
   let invuln = 0
@@ -331,6 +333,16 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
     lg.add(door, sl)
     fx.clear()
     fx.portal(dx, dz, yaw)
+
+    // torches along the corridors, and on lava floors molten streams down the walls
+    decor = buildDecor(A.decorKit, {
+      grid,
+      n,
+      themeId: theme.id,
+      skip: [{ tx: 1, ty: 1 }, stairs],
+      door: { x: dx, z: dz, yaw },
+    })
+    lg.add(decor)
 
     const used = new Set([`1,1`, `${stairs.tx},${stairs.ty}`])
 
@@ -900,6 +912,7 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
   function updateCommon(dt: number) {
     const time = performance.now() / 1000
     fx.update(dt)
+    A.decorKit.update(dt, reduce)
     if (coinMesh && coinGlow) {
       const cm = coinMesh
       const gm = coinGlow
@@ -943,6 +956,8 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
     A.wallMat.opacity += (targetOp - A.wallMat.opacity) * Math.min(1, dt * 8)
     A.capMat.opacity = A.wallMat.opacity
     A.wallMat.depthWrite = A.capMat.depthWrite = A.wallMat.opacity > 0.95
+    // wall dressing hangs on the walls, so it goes when they fade
+    if (decor) decor.visible = A.wallMat.opacity > 0.6
 
     for (let i = rocks.length - 1; i >= 0; i--) {
       const r = rocks[i]
