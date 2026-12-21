@@ -67,8 +67,8 @@ describe('makePuzzle', () => {
     })
   }
 
-  it('Small puzzles use no level-2 words', () => {
-    for (const p of [...made.small.filter((x) => !x.fixed), ...smallSa.filter((x) => !x.fixed)]) {
+  it('Small puzzles use no level-2 words, made or fixed fallback', () => {
+    for (const p of [...made.small, ...smallSa, ...FIXED.small]) {
       for (const a of p.answers) expect(LEVEL_2.has(a.word), `seed ${p.seed}: ${a.word}`).toBe(false)
     }
   })
