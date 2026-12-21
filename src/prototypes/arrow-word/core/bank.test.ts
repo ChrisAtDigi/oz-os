@@ -72,6 +72,20 @@ describe('clues', () => {
     }
   })
 
+  it('no two words of the same length share an identical clue', () => {
+    const seen = new Map<string, string>()
+    const clashes: string[] = []
+    for (const w of ALL) {
+      for (const c of w.clues) {
+        const key = `${w.word.length}:${c.toLowerCase()}`
+        const other = seen.get(key)
+        if (other && other !== w.word) clashes.push(`${other}/${w.word}: ${c}`)
+        else seen.set(key, w.word)
+      }
+    }
+    expect(clashes).toEqual([])
+  })
+
   it('no clue contains its own answer', () => {
     for (const w of ALL) {
       for (const c of w.clues) {

@@ -167,7 +167,7 @@ MAD|Crazy
 MAN|Adult male
 MAP|Guide to places
 MAT|Floor covering
-MAY|Spring month
+MAY|Fifth month
 MIX|Stir together
 MOP|Floor cleaner
 MUD|Wet dirt
@@ -296,7 +296,7 @@ BASE|Bottom
 BATH|Tub soak
 BEAK|Bird's mouth
 BEAM|Ray of light
-BEAN|Baked ___
+BEAN|Runner ___
 BEAR|Honey eater
 BEAT|Drum's pulse
 BELL|Ringing object
@@ -401,7 +401,7 @@ EAST|Sunrise direction
 EASY|Simple
 EDGE|Rim
 ELSE|Otherwise
-EVEN|Level
+EVEN|Not odd
 EVER|At any time
 EXIT|Way out
 FACE|Front of the head
@@ -552,7 +552,7 @@ LOAD|Cargo
 LOAF|Bread block
 LOAN|Borrowed money
 LOCK|Key's partner
-LONG|Not short
+LONG|Lengthy
 LOOK|See
 LOOP|Circle of string
 LOSE|Not win
@@ -708,7 +708,7 @@ SEED|Plant starter
 SEEK|Look for
 SEEM|Appear
 SELL|Offer for money
-SEND|Post
+SEND|Dispatch
 SHED|Garden hut
 SHIP|Big boat
 SHOE|Foot cover
@@ -777,7 +777,7 @@ THAN|Compared to
 THAT|Not this
 THEM|Those people
 THEN|Next
-THEY|Those people
+THEY|Pronoun for a group
 THIN|Slender
 THIS|Not that
 TICK|Check mark
@@ -1066,7 +1066,7 @@ PLAIN|Simple
 PLANE|Aircraft
 PLANT|Green grower
 POINT|Sharp tip
-POWER|Strength
+POWER|Plug supply
 PRICE|Cost
 PRIDE|Lion group
 PRIZE|Reward
@@ -1077,7 +1077,7 @@ QUIET|Silent
 RADIO|Broadcast receiver
 RAISE|Lift
 RANCH|Cattle farm
-RAPID|Fast
+RAPID|Speedy
 REACH|Stretch to
 READY|Prepared
 RIVER|Flowing water
@@ -1091,7 +1091,7 @@ SCARF|Neck warmer
 SCENE|View
 SCOUT|Look ahead
 SHAPE|Circle or square
-SHARE|Split
+SHARE|Divide up
 SHARK|Toothy ocean swimmer
 SHEEP|Woolly grazer
 SHEET|Bed cover
@@ -1113,7 +1113,7 @@ SMOKE|Fire's grey cloud
 SNAKE|Slithering reptile
 SOLID|Firm
 SOUND|Noise
-SOUTH|Compass point
+SOUTH|Opposite of north
 SPACE|Final frontier
 SPARE|Extra
 SPEAK|Talk
