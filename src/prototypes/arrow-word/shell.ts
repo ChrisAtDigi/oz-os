@@ -1,4 +1,5 @@
 import { wrapClue } from './core/bank'
+import { parseCode, type CodeParts } from './core/codes'
 import { newPlay, type PlayState } from './core/play'
 import { hashAnswers, type InProgress, type Streak } from './core/saves'
 import type { Puzzle } from './core/types'
@@ -59,6 +60,12 @@ export function saveOf(s: PlayState, code: string): InProgress {
     revealed: s.revealed,
     answersHash: hashAnswers(s.puzzle),
   }
+}
+
+/** The puzzle a save is for, or null if its code no longer reads (then the save should be dropped). */
+export function saveParts(save: InProgress): CodeParts | null {
+  const r = parseCode(save.code)
+  return r.ok ? r.parts : null
 }
 
 const fits = (g: unknown[][], p: Puzzle) => g.length === p.rows && g.every((row) => row.length === p.cols)

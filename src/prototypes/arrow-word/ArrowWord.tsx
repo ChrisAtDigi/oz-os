@@ -19,12 +19,11 @@ import {
   saveBestTime,
   saveInProgress,
   saveSa,
-  type InProgress,
 } from './core/saves'
 import type { Puzzle, Size } from './core/types'
 import { Finish, type FinishStats } from './Finish'
 import { Keyboard } from './Keyboard'
-import { localDay, restorePlay, saveOf, shownStreak, tickMs } from './shell'
+import { localDay, restorePlay, saveOf, saveParts, shownStreak, tickMs } from './shell'
 import { Title } from './Title'
 import { TopBar } from './TopBar'
 import styles from './arrowWord.module.css'
@@ -70,12 +69,6 @@ const KEY_MOVES: Record<string, { dr: -1 | 0 | 1; dc: -1 | 0 | 1 }> = {
   ArrowRight: { dr: 0, dc: 1 },
 }
 
-/** The in-progress save's code, if it is one we can load. */
-function continuable(): string | null {
-  const save = loadInProgress()
-  return save && parseCode(save.code).ok ? save.code : null
-}
-
 /** Arrow Word: a crossword with the clues in the grid, played on its own keyboard or the real one. */
 export function ArrowWord(_props: PrototypeProps) {
   const frame = useWindowFrame()
@@ -86,8 +79,10 @@ export function ArrowWord(_props: PrototypeProps) {
   const [sa, setSa] = useState(loadSa)
   const [parts, setParts] = useState<CodeParts | null>(null)
   const [game, setGame] = useState<PlayState | null>(null)
-  /** What is being made: the parts, and the save to continue from, if any. */
-  const [pending, setPending] = useState<{ parts: CodeParts; save?: InProgress } | null>(null)
+  /** The puzzle being made for a new game. */
+  const [pending, setPending] = useState<CodeParts | null>(null)
+  /** The game in progress, checked and ready: Continue shows only when this is set. */
+  const [resumable, setResumable] = useState<{ parts: CodeParts; play: PlayState; code: string } | null>(null)
   const [finish, setFinish] = useState<FinishStats | null>(null)
   const [pageHidden, setPageHidden] = useState(() => document.hidden)
   /** Bumped to re-read the title's saves (bests, streak, Continue). */
@@ -121,37 +116,55 @@ export function ArrowWord(_props: PrototypeProps) {
     if (ms > 0) dispatch({ type: 'tick', ms })
   }, frame.visible && !pageHidden && screen === 'playing')
 
+  /** Start playing `s`, the puzzle for `p`, and save it as the game in progress. */
+  const enterPlay = useCallback((p: CodeParts, s0: PlayState) => {
+    const s = withFirstAnswer(s0)
+    saveInProgress(saveOf(s, toCode(p)))
+    saved.current = s
+    setParts(p)
+    setGame(s)
+    setPending(null)
+    setResumable(null)
+    setFinish(null)
+    setScreen('playing')
+  }, [])
+
   // Make the pending puzzle, after the "Making your puzzle…" screen has painted.
   useEffect(() => {
     if (screen !== 'making' || !pending) return
     let cancelled = false
-    void buildPuzzle(pending.parts).then((puzzle) => {
-      if (cancelled) return
-      let s: PlayState | null
-      if (pending.save) {
-        s = restorePlay(puzzle, pending.save)
-        if (!s) {
-          // A game update changed this puzzle, or the save doesn't fit it: drop it quietly.
-          saveInProgress(null)
-          setPending(null)
-          setTitleVersion((v) => v + 1)
-          setScreen('title')
-          return
-        }
-      } else s = newPlay(puzzle)
-      s = withFirstAnswer(s)
-      saveInProgress(saveOf(s, toCode(pending.parts)))
-      saved.current = s
-      setParts(pending.parts)
-      setGame(s)
-      setPending(null)
-      setFinish(null)
-      setScreen('playing')
+    void buildPuzzle(pending).then((puzzle) => {
+      if (!cancelled) enterPlay(pending, newPlay(puzzle))
     })
     return () => {
       cancelled = true
     }
-  }, [screen, pending])
+  }, [screen, pending, enterPlay])
+
+  // On the title, check the game in progress before offering Continue: its code must read, and
+  // the remade puzzle must match it (a game update may have changed it). Otherwise drop it quietly.
+  // Leaving the title, or starting another puzzle, cancels a check still running.
+  useEffect(() => {
+    setResumable(null)
+    if (screen !== 'title') return
+    const save = loadInProgress()
+    if (!save) return
+    const p = saveParts(save)
+    if (!p) {
+      saveInProgress(null)
+      return
+    }
+    let cancelled = false
+    void buildPuzzle(p).then((puzzle) => {
+      if (cancelled) return
+      const s = restorePlay(puzzle, save)
+      if (s) setResumable({ parts: p, play: s, code: save.code })
+      else saveInProgress(null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [screen, titleVersion])
 
   // Save as you go: after each change to the grid or hints, and every few seconds of play.
   useEffect(() => {
@@ -198,8 +211,8 @@ export function ArrowWord(_props: PrototypeProps) {
     setScreen('finish')
   }, [game?.done, screen, parts, game])
 
-  const start = (p: CodeParts, save?: InProgress) => {
-    setPending({ parts: p, save })
+  const start = (p: CodeParts) => {
+    setPending(p)
     setScreen('making')
   }
 
@@ -251,7 +264,6 @@ export function ArrowWord(_props: PrototypeProps) {
       best: { small: loadBestTime('small'), medium: loadBestTime('medium') } as Record<Size, number | null>,
       streak: shownStreak(loadStreak(), new Date()),
       clean: loadClean(),
-      continueCode: continuable(),
     }),
     // Re-read whenever the title is shown again.
     [titleVersion],
@@ -299,7 +311,7 @@ export function ArrowWord(_props: PrototypeProps) {
           best={titleData.best}
           streak={titleData.streak}
           clean={titleData.clean}
-          continueCode={titleData.continueCode}
+          continueCode={resumable?.code ?? null}
           onSa={(on) => {
             setSa(on)
             saveSa(on)
@@ -312,10 +324,7 @@ export function ArrowWord(_props: PrototypeProps) {
             return null
           }}
           onContinue={() => {
-            const save = loadInProgress()
-            const r = save ? parseCode(save.code) : null
-            if (save && r?.ok) start(r.parts, save)
-            else toTitle()
+            if (resumable) enterPlay(resumable.parts, resumable.play)
           }}
         />
       )}

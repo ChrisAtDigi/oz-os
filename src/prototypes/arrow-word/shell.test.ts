@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { hashAnswers, type InProgress } from './core/saves'
 import { legalFixture } from './core/testPuzzles'
-import { fitClue, formatTime, localDay, restorePlay, resultLine, saveOf, shownStreak, tickMs } from './shell'
+import { fitClue, formatTime, localDay, restorePlay, resultLine, saveOf, saveParts, shownStreak, tickMs } from './shell'
 import { newPlay, play } from './core/play'
 
 describe('formatTime', () => {
@@ -143,5 +143,17 @@ describe('fitClue', () => {
     expect(fit.size).toBe(7)
     expect(fit.lines.length).toBe(1)
     expect(fit.lines[0].endsWith('…')).toBe(true)
+  })
+})
+
+describe('saveParts', () => {
+  const save = (code: string) => ({ ...saveOf(newPlay(legalFixture()), code) })
+  it('reads the parts of a save whose code is good', () => {
+    expect(saveParts(save('S-ZEBRA-4821'))).toEqual({ size: 'small', sa: false, seed: 4821 })
+    expect(saveParts(save('M-PANDA-0007-SA'))).toEqual({ size: 'medium', sa: true, seed: 10_007 })
+  })
+  it('is null for a code that no longer parses', () => {
+    expect(saveParts(save('S-NOTAWORD-4821'))).toBeNull()
+    expect(saveParts(save(''))).toBeNull()
   })
 })
