@@ -377,7 +377,7 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
     mobs = []
     const mcount = Math.min(8, 2 + level)
     const mc = shuffle(floors.filter((f) => f.d >= 9 &&  !(f.tx === stairs.tx && f.ty === stairs.ty)))
-    const kinds = mobMix(level, Math.min(mcount, mc.length), Math.random)
+    const kinds = mobMix(level, Math.min(mcount, mc.length), Math.random, theme.id)
     for (let k = 0; k < kinds.length; k++) {
       const f = mc[k]
       const mm = makeMob(kinds[k])
@@ -578,7 +578,7 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
     const prize = 25 * MOB_KINDS[m.kind].score
     addCoins(prize)
     stats.kills++
-    toast(msg || (m.kind === 'boss' ? `Boss munched! +${prize}` : `Munched! +${prize}`), COLOURS.gold)
+    toast(msg || (m.kind === 'boss' ? `Boss munched! +${prize}` : m.kind === 'golem' ? `Golem smashed! +${prize}` : `Munched! +${prize}`), COLOURS.gold)
   }
 
   function applyPickup(type: PowerUpKind) {
