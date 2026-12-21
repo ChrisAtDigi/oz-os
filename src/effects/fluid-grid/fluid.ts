@@ -39,6 +39,11 @@ export interface GridLook {
   glowX: number
   glowY: number
   glowColor: [number, number, number]
+  /** Draw dark ink on `background` instead of light on black. */
+  light: boolean
+  background: [number, number, number]
+  /** How much the hue is darkened for ink in light mode (1 = not at all). */
+  ink: number
 }
 
 interface Target {
@@ -310,6 +315,9 @@ export class FluidGrid {
       .f('uGlowRadius', Math.max(1, look.glowRadius * k))
       .f('uGlowPoint', look.glowX * k, look.glowY * k)
       .f('uGlowColor', ...look.glowColor)
+      .f('uLight', look.light ? 1 : 0)
+      .f('uBackground', ...look.background)
+      .f('uInk', look.ink)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     gl.viewport(0, 0, this.canvas.width, this.canvas.height)
     gl.bindVertexArray(this.vao)

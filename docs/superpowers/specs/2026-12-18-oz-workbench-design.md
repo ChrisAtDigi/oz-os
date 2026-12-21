@@ -301,6 +301,7 @@ The desktop can show a live background behind the windows. Settings → Appearan
 
 - **Shared engine:** the fluid grid lives in `src/effects/fluid-grid/` (solver, shaders, `FluidScene`, the `useFluidScene` hook and an SVG preview). The 5.10 hero and the desktop background both use it; the background overrides a few values to sit a little calmer behind windows.
 - **Cursor:** it reacts only when the pointer is over empty desktop, never over a window, the dock or the top bar.
+- **Light themes:** on a light theme, or a theme's light appearance, the grid draws as darker ink on the theme's own page colour instead of light on black, and it switches live with Light / Dark / System. The 5.10 hero always stays dark.
 - **Cost:** the background's code loads only when it is chosen. It stops drawing while any window is maximised, and requestAnimationFrame stops it in a hidden tab. Reduced motion gives one still frame.
 - **Adding another:** add an id to `wallpapers` in `src/stores/wallpaperStore.ts`, render it in `src/os/Desktop.tsx`, and give it a thumbnail in the Appearance panel.
 
@@ -325,4 +326,4 @@ Added at the owner's request from `os-themes.md` (a soft-UI "Weekly Stats" conce
 - **Switching cleanly:** the theme and vibe providers remove variables the previous theme or vibe set that the new one does not, so clay shadows never linger. `color-scheme` follows the theme's mode. Theme changes cross-fade colours and shadows over the slow duration; reduced motion makes them instant.
 - **Soft Clay vibe (`clay`):** windows are raised cards with no title-bar line, and the focused window gets the deeper shadow; the top bar floats 8px in as a raised pill; the dock is a raised pill whose icons sink into a pressed well when pressed; Control Center and Settings use pressed tracks with a raised selected pill. Clay controls get a 2px accent focus ring, since shadows alone do not show focus. With other themes it falls back to their own shadows.
 - **Picking Ember Clay** from another theme switches the vibe to Soft Clay; it can be changed back.
-- **Not built yet** (described in `os-themes.md`): the liquid-bar motion card, the phone layout (one window at a time, bottom-sheet Control Center, tab-bar dock), liquid-tube sliders, and orange dye for the fluid grid under Ember Clay.
+- **Not built yet** (described in `os-themes.md`): the liquid-bar motion card, the phone layout (one window at a time, bottom-sheet Control Center, tab-bar dock), liquid-tube sliders, and orange dye for the fluid grid under Ember Clay. (The fluid background does follow light and dark; see 12.4.)
