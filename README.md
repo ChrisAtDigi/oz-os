@@ -46,6 +46,10 @@ Open a card's focus view (⤢) to tune its own values. To add a card, create a f
 - [UI-motion-prototypes-spec.md](UI-motion-prototypes-spec.md) says what each card shows
 - [docs/superpowers/specs/2026-12-18-oz-workbench-design.md](docs/superpowers/specs/2026-12-18-oz-workbench-design.md) covers the design, the build order and what changed during the build
 
+## Design system
+
+[docs/design-system/](docs/design-system/README.md) is the reference for building with OZ's look and behaviour, in this repo or another project: themes and the token contract, colour, UI elements, UX laws, motion and effects, plus generated `tokens.css` and `tokens.json`.
+
 ## Motion rules
 
 - Use the tokens. Do not write a literal duration or easing curve in a component.
@@ -58,6 +62,7 @@ Open a card's focus view (⤢) to tune its own values. To add a card, create a f
 |---|---|
 | `npm run dev` | Start the dev server |
 | `npm run build` | Type-check and build for production |
+| `npm run tokens` | Regenerate `docs/design-system/tokens.css` and `tokens.json` from the code |
 | `npm test` | Run unit tests |
 
 ## Optional: Coinlayer key
