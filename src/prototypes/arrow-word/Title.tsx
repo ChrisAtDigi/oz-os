@@ -10,6 +10,8 @@ interface TitleProps {
   clean: number
   /** The code of the puzzle in progress, if it can be continued. */
   continueCode: string | null
+  /** A one-line message, such as a puzzle that couldn't be made. */
+  notice?: string | null
   onSa: (on: boolean) => void
   onPlay: (size: Size) => void
   /** Load a typed code; returns the one-line reason it can't, or null. */
@@ -18,7 +20,7 @@ interface TitleProps {
 }
 
 /** The opening screen: Small or Medium, the South African switch, a code, Continue, bests and streak. */
-export function Title({ sa, best, streak, clean, continueCode, onSa, onPlay, onCode, onContinue }: TitleProps) {
+export function Title({ sa, best, streak, clean, continueCode, notice, onSa, onPlay, onCode, onContinue }: TitleProps) {
   const [code, setCode] = useState('')
   const [error, setError] = useState<string | null>(null)
 
@@ -31,6 +33,12 @@ export function Title({ sa, best, streak, clean, continueCode, onSa, onPlay, onC
     <div className={styles.screen}>
       <div className={styles.panel}>
         <h1 className={styles.title}>Arrow Word</h1>
+
+        {notice && (
+          <p className={styles.notice} role="alert">
+            {notice}
+          </p>
+        )}
 
         {continueCode && (
           <button type="button" className={styles.button} onClick={onContinue}>

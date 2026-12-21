@@ -64,7 +64,24 @@
 
 .menuWrap {
   position: relative;
+}
+
+.iconButton svg {
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+}
+
+/* Full screen: the game fills the screen on its own background. */
+.root:fullscreen {
+  width: 100%;
+  height: 100%;
+}
+
+.topButtons {
   margin-left: auto;
+  display: flex;
+  gap: 6px;
 }
 
 .iconButton {
@@ -121,6 +138,7 @@
 /* Board */
 
 .boardHost {
+  position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
@@ -128,10 +146,53 @@
   justify-content: center;
 }
 
+/* The scrolling window onto the grid. Auto margins centre a grid that fits, and let a zoomed one scroll to every edge. */
+.boardView {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  overflow: auto;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+}
+
+.boardView::-webkit-scrollbar {
+  display: none;
+}
+
+/* Zoomable: the game handles every touch (one finger pans, two pinch). */
+.boardView[data-zoomable='true'] {
+  touch-action: none;
+}
+
 .board {
+  flex: none;
+  margin: auto;
   display: grid;
   background: var(--lines);
   border: 1px solid var(--lines);
+}
+
+.zoomSlot,
+.zoomButtons {
+  display: flex;
+  gap: 6px;
+}
+
+.iconButton:disabled {
+  opacity: 0.4;
+  cursor: default !important;
+}
+
+/* The empty grid shown while a puzzle is being made. */
+.outline {
+  flex: none;
+  box-sizing: border-box;
+  border: 1px solid var(--lines);
+  background-image:
+    linear-gradient(to right, var(--color-border) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--color-border) 1px, transparent 1px);
+  background-position: -1px -1px;
 }
 
 .letter,
@@ -579,8 +640,22 @@
 }
 
 .making {
+  flex: none;
+  margin: 8px 0 12px;
   font-size: 18px;
   font-weight: 600;
+  text-align: center;
+}
+
+.topBarSpacer {
+  flex: none;
+  height: 38px;
+}
+
+.notice {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--wrong);
 }
 
 /* Finish */

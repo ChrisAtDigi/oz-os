@@ -2,8 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent }
 import { useFrameLoop } from '../../hero/useFrameLoop'
 import { useReducedMotion } from '../../motion'
 import { useWindowFrame } from '../../os/WindowManager/WindowContext'
+import { useWindowStore } from '../../stores/windowStore'
 import type { PrototypeProps } from '../manifest'
-import { Board } from './Board'
+import { Board, GridOutline } from './Board'
 import { ClueBar } from './ClueBar'
 import { parseCode, toCode, type CodeParts } from './core/codes'
 import { makePuzzle } from './core/maker'
@@ -20,9 +21,10 @@ import {
   saveInProgress,
   saveSa,
 } from './core/saves'
-import type { Puzzle, Size } from './core/types'
+import { SIZES, type Size } from './core/types'
 import { Finish, type FinishStats } from './Finish'
 import { Keyboard } from './Keyboard'
+import { createMaker, type Maker, type WorkerLike } from './makerClient'
 import { localDay, restorePlay, saveOf, saveParts, shownStreak, tickMs } from './shell'
 import { Title } from './Title'
 import { TopBar } from './TopBar'
@@ -36,15 +38,35 @@ const SAVE_EVERY_MS = 5_000
 /** A new puzzle's seed: any of the million a code can name. */
 const newSeed = () => Math.floor(Math.random() * 1_000_000)
 
+/** Narrower than this (px), the game opens maximised. */
+const NARROW_PX = 600
+
 /**
- * Make the puzzle for these parts. It can take about a second on Medium, so it
- * waits for a frame first: the "Making your puzzle…" screen paints before the
- * work starts. Kept in this one function so it can move to a worker later.
+ * A puzzle maker for one game. Puzzles are made in a Web Worker (a Medium one can
+ * take about a second); where a worker can't start, on the main thread after a
+ * frame, so the "Setting your puzzle…" screen paints first.
  */
-function buildPuzzle(parts: CodeParts): Promise<Puzzle> {
-  return new Promise((resolve) => {
-    requestAnimationFrame(() => setTimeout(() => resolve(makePuzzle(parts.size, parts.sa, parts.seed)), 0))
+const newMaker = (): Maker =>
+  createMaker({
+    // A real Worker's events carry more than WorkerLike reads.
+    spawn: () => new Worker(new URL('./core/maker.worker.ts', import.meta.url), { type: 'module' }) as unknown as WorkerLike,
+    local: makePuzzle,
+    defer: (fn) => requestAnimationFrame(() => setTimeout(fn, 0)),
   })
+
+/** Full screen, with the older webkit names some browsers still use. */
+type FsDocument = Document & {
+  webkitFullscreenEnabled?: boolean
+  webkitFullscreenElement?: Element | null
+  webkitExitFullscreen?: () => Promise<void> | void
+}
+type FsElement = HTMLElement & { webkitRequestFullscreen?: () => Promise<void> | void }
+const fsDoc = () => document as FsDocument
+const canFullScreen = () => Boolean(fsDoc().fullscreenEnabled || fsDoc().webkitFullscreenEnabled)
+const fullScreenElement = () => fsDoc().fullscreenElement ?? fsDoc().webkitFullscreenElement ?? null
+/** Run a call that may return a promise, ignoring a refusal (the browser may say no). */
+const quietly = (r: Promise<void> | void | undefined) => {
+  if (r instanceof Promise) r.catch(() => {})
 }
 
 async function copyText(text: string): Promise<boolean> {
@@ -87,6 +109,25 @@ export function ArrowWord(_props: PrototypeProps) {
   const [pageHidden, setPageHidden] = useState(() => document.hidden)
   /** Bumped to re-read the title's saves (bests, streak, Continue). */
   const [titleVersion, setTitleVersion] = useState(0)
+  /** A one-line message for the title, after a puzzle couldn't be made. */
+  const [notice, setNotice] = useState<string | null>(null)
+  const [fullScreenOn, setFullScreenOn] = useState(false)
+  /** The top bar's place for the board's zoom buttons. */
+  const [zoomSlot, setZoomSlot] = useState<HTMLDivElement | null>(null)
+
+  // One puzzle maker (and so at most one worker) per game, started when first needed, ended on close.
+  const maker = useRef<Maker | null>(null)
+  const buildPuzzle = useCallback((p: CodeParts, signal: AbortSignal) => {
+    maker.current ??= newMaker()
+    return maker.current.make(p, signal)
+  }, [])
+  useEffect(
+    () => () => {
+      maker.current?.dispose()
+      maker.current = null
+    },
+    [],
+  )
 
   const code = parts ? toCode(parts) : ''
 
@@ -97,6 +138,39 @@ export function ArrowWord(_props: PrototypeProps) {
   latest.current = { game, code }
 
   const dispatch = useCallback((a: PlayAction) => setGame((s) => (s ? play(s, a) : s)), [])
+
+  // On a narrow screen (a phone), open maximised: once, when the game first shows.
+  useEffect(() => {
+    if (window.innerWidth < NARROW_PX && frame.windowId) useWindowStore.getState().setWindowState(frame.windowId, 'maximized')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // Track full screen, however it was left (the button, Escape, or the browser).
+  useEffect(() => {
+    const onChange = () => setFullScreenOn(fullScreenElement() === root.current && root.current !== null)
+    document.addEventListener('fullscreenchange', onChange)
+    document.addEventListener('webkitfullscreenchange', onChange)
+    return () => {
+      document.removeEventListener('fullscreenchange', onChange)
+      document.removeEventListener('webkitfullscreenchange', onChange)
+    }
+  }, [])
+
+  const toggleFullScreen = useCallback(() => {
+    const el = root.current as FsElement | null
+    if (!el) return
+    if (fullScreenElement()) {
+      const d = fsDoc()
+      quietly(d.exitFullscreen ? d.exitFullscreen() : d.webkitExitFullscreen?.())
+    } else {
+      quietly(el.requestFullscreen ? el.requestFullscreen() : el.webkitRequestFullscreen?.())
+    }
+    el.focus({ preventScroll: true })
+  }, [])
+  const fullScreen = useMemo(
+    () => (canFullScreen() ? { on: fullScreenOn, toggle: toggleFullScreen } : null),
+    [fullScreenOn, toggleFullScreen],
+  )
 
   // Hidden time never counts: the page in the background stops the timer.
   useEffect(() => {
@@ -129,17 +203,25 @@ export function ArrowWord(_props: PrototypeProps) {
     setScreen('playing')
   }, [])
 
-  // Make the pending puzzle, after the "Making your puzzle…" screen has painted.
+  // Make the pending puzzle (in the worker) while "Setting your puzzle…" shows.
   useEffect(() => {
     if (screen !== 'making' || !pending) return
-    let cancelled = false
-    void buildPuzzle(pending).then((puzzle) => {
-      if (!cancelled) enterPlay(pending, newPlay(puzzle))
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [screen, pending, enterPlay])
+    const stop = new AbortController()
+    buildPuzzle(pending, stop.signal).then(
+      (puzzle) => {
+        if (!stop.signal.aborted) enterPlay(pending, newPlay(puzzle))
+      },
+      () => {
+        if (stop.signal.aborted) return
+        // Never stick on the waiting screen: back to the title with a short reason.
+        setNotice(`Couldn't set up ${toCode(pending)}. Try another puzzle.`)
+        setPending(null)
+        setTitleVersion((v) => v + 1)
+        setScreen('title')
+      },
+    )
+    return () => stop.abort()
+  }, [screen, pending, enterPlay, buildPuzzle])
 
   // On the title, check the game in progress before offering Continue: its code must read, and
   // the remade puzzle must match it (a game update may have changed it). Otherwise drop it quietly.
@@ -154,17 +236,19 @@ export function ArrowWord(_props: PrototypeProps) {
       saveInProgress(null)
       return
     }
-    let cancelled = false
-    void buildPuzzle(p).then((puzzle) => {
-      if (cancelled) return
-      const s = restorePlay(puzzle, save)
-      if (s) setResumable({ parts: p, play: s, code: save.code })
-      else saveInProgress(null)
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [screen, titleVersion])
+    const stop = new AbortController()
+    buildPuzzle(p, stop.signal).then(
+      (puzzle) => {
+        if (stop.signal.aborted) return
+        const s = restorePlay(puzzle, save)
+        if (s) setResumable({ parts: p, play: s, code: save.code })
+        else saveInProgress(null)
+      },
+      // The puzzle couldn't be remade this time: no Continue, but the save is kept for next time.
+      () => {},
+    )
+    return () => stop.abort()
+  }, [screen, titleVersion, buildPuzzle])
 
   // Save as you go: after each change to the grid or hints, and every few seconds of play.
   useEffect(() => {
@@ -212,6 +296,7 @@ export function ArrowWord(_props: PrototypeProps) {
   }, [game?.done, screen, parts, game])
 
   const start = (p: CodeParts) => {
+    setNotice(null)
     setPending(p)
     setScreen('making')
   }
@@ -283,6 +368,8 @@ export function ArrowWord(_props: PrototypeProps) {
       {showGame && (
         <div className={styles.game} aria-hidden={screen !== 'playing'}>
           <TopBar
+            fullScreen={fullScreen}
+            zoomSlot={setZoomSlot}
             elapsedMs={game.elapsedMs}
             hints={game.hints}
             code={code}
@@ -291,6 +378,7 @@ export function ArrowWord(_props: PrototypeProps) {
             onPause={() => setScreen('paused')}
           />
           <Board
+            key={code}
             puzzle={game.puzzle}
             entries={game.entries}
             revealed={game.revealed}
@@ -299,6 +387,7 @@ export function ArrowWord(_props: PrototypeProps) {
             dir={game.dir}
             activeAnswerId={game.activeAnswerId}
             onTap={onTap}
+            zoomSlot={zoomSlot}
           />
           <ClueBar answer={activeAnswer} notQuite={game.notQuite} />
           <Keyboard {...keys} />
@@ -312,6 +401,7 @@ export function ArrowWord(_props: PrototypeProps) {
           streak={titleData.streak}
           clean={titleData.clean}
           continueCode={resumable?.code ?? null}
+          notice={notice}
           onSa={(on) => {
             setSa(on)
             saveSa(on)
@@ -324,16 +414,19 @@ export function ArrowWord(_props: PrototypeProps) {
             return null
           }}
           onContinue={() => {
-            if (resumable) enterPlay(resumable.parts, resumable.play)
+            if (resumable) {
+              setNotice(null)
+              enterPlay(resumable.parts, resumable.play)
+            }
           }}
         />
       )}
 
-      {screen === 'making' && (
-        <div className={styles.screen} role="status">
-          <div className={styles.panel}>
-            <p className={styles.making}>Making your puzzle…</p>
-          </div>
+      {screen === 'making' && pending && (
+        <div className={styles.game} role="status">
+          <div className={styles.topBarSpacer} />
+          <GridOutline rows={SIZES[pending.size].rows} cols={SIZES[pending.size].cols} />
+          <p className={styles.making}>Setting your puzzle…</p>
         </div>
       )}
 

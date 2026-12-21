@@ -1,7 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import { hashAnswers, type InProgress } from './core/saves'
 import { legalFixture } from './core/testPuzzles'
-import { fitClue, formatTime, localDay, restorePlay, resultLine, saveOf, saveParts, shownStreak, tickMs } from './shell'
+import {
+  clampScale,
+  fitClue,
+  formatTime,
+  isTap,
+  localDay,
+  restorePlay,
+  resultLine,
+  revealScroll,
+  saveOf,
+  saveParts,
+  shownStreak,
+  tickMs,
+} from './shell'
 import { newPlay, play } from './core/play'
 
 describe('formatTime', () => {
@@ -155,5 +168,37 @@ describe('saveParts', () => {
   it('is null for a code that no longer parses', () => {
     expect(saveParts(save('S-NOTAWORD-4821'))).toBeNull()
     expect(saveParts(save(''))).toBeNull()
+  })
+})
+
+describe('zoom helpers', () => {
+  it('clampScale keeps the zoom between 1 and 3', () => {
+    expect(clampScale(0.4)).toBe(1)
+    expect(clampScale(2.2)).toBe(2.2)
+    expect(clampScale(9)).toBe(3)
+    expect(clampScale(Number.NaN)).toBe(1)
+  })
+
+  it('isTap: under 8 px of movement is a tap', () => {
+    expect(isTap(3, 4)).toBe(true)
+    expect(isTap(5, 6)).toBe(true)
+    expect(isTap(6, 6)).toBe(false)
+    expect(isTap(8, 0)).toBe(false)
+  })
+
+  it('revealScroll leaves a span already in view alone', () => {
+    expect(revealScroll(100, 300, 150, 250)).toBe(100)
+  })
+
+  it('revealScroll brings a span in from either side, with a margin', () => {
+    expect(revealScroll(100, 300, 40, 80, 10)).toBe(30)
+    expect(revealScroll(100, 300, 380, 420, 10)).toBe(130)
+  })
+
+  it('revealScroll shows the start of a span longer than the view', () => {
+    expect(revealScroll(0, 100, 150, 400)).toBe(150)
+    expect(revealScroll(0, 100, 150, 400, 0, [160, 180])).toBe(150)
+    // The focus (the cursor's square) must stay in view even then.
+    expect(revealScroll(0, 100, 150, 400, 0, [380, 400])).toBe(300)
   })
 })

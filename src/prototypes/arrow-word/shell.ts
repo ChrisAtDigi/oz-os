@@ -119,3 +119,42 @@ export function fitClue(text: string, w: number, h: number, max: number): { size
   kept[maxLines - 1] = last.slice(0, Math.max(1, chars - 1)) + '…'
   return { size: MIN_CLUE_PX, lines: kept }
 }
+
+/** Board zoom limits: 1 is the whole grid in view. */
+export const MIN_SCALE = 1
+export const MAX_SCALE = 3
+
+/** The zoom, kept between MIN_SCALE and MAX_SCALE (junk becomes 1). */
+export function clampScale(s: number): number {
+  return Number.isFinite(s) ? Math.min(MAX_SCALE, Math.max(MIN_SCALE, s)) : MIN_SCALE
+}
+
+/** A press that moved less than this many px is a tap; more is a pan. */
+export const TAP_SLOP = 8
+
+export function isTap(dx: number, dy: number): boolean {
+  return Math.hypot(dx, dy) < TAP_SLOP
+}
+
+/**
+ * The scroll offset (along one axis) that brings the span [start, end] into a view of `view` px
+ * now scrolled to `scroll`, moving as little as it can. A span longer than the view shows its
+ * start, unless that would hide `focus` (the cursor's square), which is then brought in instead.
+ */
+export function revealScroll(
+  scroll: number,
+  view: number,
+  start: number,
+  end: number,
+  margin = 0,
+  focus?: [number, number],
+): number {
+  if (end - start + 2 * margin > view) {
+    const s = start - margin
+    if (!focus || (focus[0] >= s && focus[1] <= s + view)) return s
+    return revealScroll(scroll, view, focus[0], focus[1], Math.min(margin, Math.max(0, (view - (focus[1] - focus[0])) / 2)))
+  }
+  if (start - margin < scroll) return start - margin
+  if (end + margin > scroll + view) return end + margin - view
+  return scroll
+}
