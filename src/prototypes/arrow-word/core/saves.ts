@@ -163,8 +163,9 @@ export interface InProgress {
 
 /** Remember the game in progress, or forget it with null. */
 export function saveInProgress(p: InProgress | null, storage?: RemovableStore): void {
-  const s = storage ?? defaultStorage()
   try {
+    // Inside the try: with storage blocked, merely reading localStorage throws.
+    const s = storage ?? defaultStorage()
     if (p === null) s.removeItem(KEY.progress)
     else s.setItem(KEY.progress, JSON.stringify(p))
   } catch {

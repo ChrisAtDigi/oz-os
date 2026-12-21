@@ -57,6 +57,28 @@ describe('parseCode', () => {
     expect(parseCode('🦒')).toEqual({ ok: false, reason: "That doesn't look like a puzzle code" })
     expect(parseCode(`S-${W}-4$21`)).toEqual({ ok: false, reason: "That doesn't look like a puzzle code" })
   })
+  it('reads the code out of a pasted result line', () => {
+    expect(parseCode(`S-${W}-4821 · 3:12 · 1 hint`)).toEqual({ ok: true, parts: want })
+    expect(parseCode(`S-${W}-4821 · 12:05 · no hints`)).toEqual({ ok: true, parts: want })
+    const sa: CodeParts = { size: 'medium', sa: true, seed: want.seed }
+    expect(parseCode(`M-${W}-4821-SA · 3:12 · 2 hints`)).toEqual({ ok: true, parts: sa })
+    expect(parseCode(`Beat this! m-${W.toLowerCase()}-4821-sa · 3:12 · 1 hint`)).toEqual({ ok: true, parts: sa })
+    expect(parseCode(`Try S-${W}-4821.`)).toEqual({ ok: true, parts: want })
+    expect(parseCode(`"S-${W}-4821"`)).toEqual({ ok: true, parts: want })
+  })
+  it('forgives non-breaking spaces and en or em dashes from a chat app', () => {
+    for (const t of [`S\u00A0${W}\u00A04821`, `S\u2013${W}\u20134821`, `S\u2014${W}\u20144821`, `S\u2212${W}\u20114821`, `\u202FS-${W}-4821\u00A0`]) {
+      expect(parseCode(t)).toEqual({ ok: true, parts: want })
+    }
+    expect(parseCode(`M\u2013${W}\u20134821\u2013SA`)).toEqual({ ok: true, parts: { size: 'medium', sa: true, seed: want.seed } })
+    expect(parseCode(`S\u2013${W}\u20134821\u00A0· 3:12 · 1 hint`)).toEqual({ ok: true, parts: want })
+  })
+  it('keeps its reasons for text with no code in it', () => {
+    expect(parseCode(`S\u2013${W}\u2013482`)).toEqual({ ok: false, reason: 'End with four digits' })
+    expect(parseCode(`S-NOTAWORD-4821 · 3:12 · 1 hint`)).toEqual({ ok: false, reason: "That doesn't look like a puzzle code" })
+    expect(parseCode('3:12 · 1 hint')).toEqual({ ok: false, reason: "That doesn't look like a puzzle code" })
+    expect(parseCode(`S-${W}-48211 · 3:12`)).toEqual({ ok: false, reason: "That doesn't look like a puzzle code" })
+  })
   it('a bad size letter wins over other problems', () => {
     expect(parseCode('Q-NOTAWORD-1')).toEqual({ ok: false, reason: 'Start with S or M' })
   })

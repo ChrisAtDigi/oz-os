@@ -10,6 +10,8 @@ interface TitleProps {
   clean: number
   /** The code of the puzzle in progress, if it can be continued. */
   continueCode: string | null
+  /** The saved puzzle is still being checked: Continue shows but waits, and new games wait too (they would replace it). */
+  checking?: boolean
   /** A one-line message, such as a puzzle that couldn't be made. */
   notice?: string | null
   onSa: (on: boolean) => void
@@ -20,7 +22,7 @@ interface TitleProps {
 }
 
 /** The opening screen: Small or Medium, the South African switch, a code, Continue, bests and streak. */
-export function Title({ sa, best, streak, clean, continueCode, notice, onSa, onPlay, onCode, onContinue }: TitleProps) {
+export function Title({ sa, best, streak, clean, continueCode, checking = false, notice, onSa, onPlay, onCode, onContinue }: TitleProps) {
   const [code, setCode] = useState('')
   const [error, setError] = useState<string | null>(null)
 
@@ -41,18 +43,18 @@ export function Title({ sa, best, streak, clean, continueCode, notice, onSa, onP
         )}
 
         {continueCode && (
-          <button type="button" className={styles.button} onClick={onContinue}>
-            Continue <span className={styles.buttonNote}>{continueCode}</span>
+          <button type="button" className={styles.button} onClick={onContinue} disabled={checking} aria-busy={checking}>
+            Continue <span className={styles.buttonNote}>{checking ? 'Checking your saved puzzle…' : continueCode}</span>
           </button>
         )}
 
         <div className={styles.sizes}>
-          <button type="button" className={styles.sizeButton} onClick={() => onPlay('small')}>
+          <button type="button" className={styles.sizeButton} onClick={() => onPlay('small')} disabled={checking}>
             <span className={styles.sizeName}>Small</span>
             <span className={styles.sizeNote}>9 × 13</span>
             <span className={styles.sizeNote}>Best {best.small === null ? '–' : formatTime(best.small)}</span>
           </button>
-          <button type="button" className={styles.sizeButton} onClick={() => onPlay('medium')}>
+          <button type="button" className={styles.sizeButton} onClick={() => onPlay('medium')} disabled={checking}>
             <span className={styles.sizeName}>Medium</span>
             <span className={styles.sizeNote}>11 × 15</span>
             <span className={styles.sizeNote}>Best {best.medium === null ? '–' : formatTime(best.medium)}</span>
@@ -86,7 +88,7 @@ export function Title({ sa, best, streak, clean, continueCode, notice, onSa, onP
               aria-invalid={error !== null}
               aria-describedby={error ? 'arrow-word-code-error' : undefined}
             />
-            <button type="submit" className={styles.smallButton}>
+            <button type="submit" className={styles.smallButton} disabled={checking}>
               Play
             </button>
           </div>

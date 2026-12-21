@@ -7,6 +7,7 @@ import {
   formatTime,
   isTap,
   localDay,
+  planResume,
   restorePlay,
   resultLine,
   revealScroll,
@@ -168,6 +169,44 @@ describe('saveParts', () => {
   it('is null for a code that no longer parses', () => {
     expect(saveParts(save('S-NOTAWORD-4821'))).toBeNull()
     expect(saveParts(save(''))).toBeNull()
+  })
+})
+
+describe('planResume', () => {
+  const puzzle = legalFixture()
+  const parts = { size: 'small' as const, sa: false, seed: 4821 }
+  const code = 'S-ZEBRA-4821'
+  const typed = () => {
+    let s = newPlay(puzzle)
+    s = play(s, { type: 'tapCell', row: 3, col: 0 })
+    return play(s, { type: 'type', letter: 'I' })
+  }
+
+  it('offers nothing without a save', () => {
+    expect(planResume(null, { parts, game: typed() })).toEqual({ kind: 'none' })
+  })
+
+  it('drops a save whose code no longer reads', () => {
+    expect(planResume(saveOf(typed(), 'S-NOTAWORD-4821'), { parts: null, game: null })).toEqual({ kind: 'drop' })
+  })
+
+  it('checks a save when no game is in memory (the game just opened)', () => {
+    const save = saveOf(typed(), code)
+    expect(planResume(save, { parts: null, game: null })).toEqual({ kind: 'check', parts, save })
+  })
+
+  it('uses the game in memory when it is the saved one (Pause → Back to start)', () => {
+    const game = typed()
+    const save = saveOf(game, code)
+    expect(planResume(save, { parts, game })).toEqual({ kind: 'ready', parts, play: game, code })
+  })
+
+  it('checks instead when the game in memory is another puzzle, solved, or a different layout', () => {
+    const game = typed()
+    const save = saveOf(game, code)
+    expect(planResume(save, { parts: { ...parts, seed: 4822 }, game }).kind).toBe('check')
+    expect(planResume(save, { parts, game: { ...game, done: true } }).kind).toBe('check')
+    expect(planResume({ ...save, answersHash: 'deadbeef' }, { parts, game }).kind).toBe('check')
   })
 })
 

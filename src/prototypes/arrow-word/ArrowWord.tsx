@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useFrameLoop } from '../../hero/useFrameLoop'
 import { useReducedMotion } from '../../motion'
 import { useWindowFrame } from '../../os/WindowManager/WindowContext'
@@ -25,7 +25,7 @@ import { SIZES, type Size } from './core/types'
 import { Finish, type FinishStats } from './Finish'
 import { Keyboard } from './Keyboard'
 import { createMaker, type Maker, type WorkerLike } from './makerClient'
-import { localDay, restorePlay, saveOf, saveParts, shownStreak, tickMs } from './shell'
+import { localDay, planResume, restorePlay, saveOf, shownStreak, tickMs } from './shell'
 import { Title } from './Title'
 import { TopBar } from './TopBar'
 import styles from './arrowWord.module.css'
@@ -103,8 +103,13 @@ export function ArrowWord(_props: PrototypeProps) {
   const [game, setGame] = useState<PlayState | null>(null)
   /** The puzzle being made for a new game. */
   const [pending, setPending] = useState<CodeParts | null>(null)
-  /** The game in progress, checked and ready: Continue shows only when this is set. */
-  const [resumable, setResumable] = useState<{ parts: CodeParts; play: PlayState; code: string } | null>(null)
+  /**
+   * Continue on the title. 'checking': a save exists and its puzzle is being remade to check it
+   * (Continue shows, disabled, and new games wait). 'ready': checked, Continue works.
+   */
+  const [resumable, setResumable] = useState<
+    { status: 'checking'; code: string } | { status: 'ready'; parts: CodeParts; play: PlayState; code: string } | null
+  >(null)
   const [finish, setFinish] = useState<FinishStats | null>(null)
   const [pageHidden, setPageHidden] = useState(() => document.hidden)
   /** Bumped to re-read the title's saves (bests, streak, Continue). */
@@ -133,9 +138,9 @@ export function ArrowWord(_props: PrototypeProps) {
 
   /** The play last written to the in-progress save. */
   const saved = useRef<PlayState | null>(null)
-  /** The latest game and code, for the save made as the window closes. */
-  const latest = useRef<{ game: PlayState | null; code: string }>({ game: null, code: '' })
-  latest.current = { game, code }
+  /** The latest game, its parts and code: for the save made as the window closes, and the title's Continue. */
+  const latest = useRef<{ game: PlayState | null; parts: CodeParts | null; code: string }>({ game: null, parts: null, code: '' })
+  latest.current = { game, parts, code }
 
   const dispatch = useCallback((a: PlayAction) => setGame((s) => (s ? play(s, a) : s)), [])
 
@@ -223,29 +228,41 @@ export function ArrowWord(_props: PrototypeProps) {
     return () => stop.abort()
   }, [screen, pending, enterPlay, buildPuzzle])
 
-  // On the title, check the game in progress before offering Continue: its code must read, and
-  // the remade puzzle must match it (a game update may have changed it). Otherwise drop it quietly.
-  // Leaving the title, or starting another puzzle, cancels a check still running.
-  useEffect(() => {
+  // On the title, offer the game in progress. The game still in memory (Pause → Back to start) is
+  // used as it is. Otherwise Continue shows straight away but disabled while the puzzle is remade
+  // and checked against the save (a game update may have changed it); a save that fails is dropped
+  // quietly. A layout effect, so the Continue slot is there on the title's first paint and nothing
+  // shifts. Leaving the title, or starting another puzzle, cancels a check still running.
+  useLayoutEffect(() => {
     setResumable(null)
     if (screen !== 'title') return
-    const save = loadInProgress()
-    if (!save) return
-    const p = saveParts(save)
-    if (!p) {
+    const plan = planResume(loadInProgress(), latest.current)
+    if (plan.kind === 'none') return
+    if (plan.kind === 'drop') {
       saveInProgress(null)
       return
     }
+    if (plan.kind === 'ready') {
+      setResumable({ status: 'ready', parts: plan.parts, play: plan.play, code: plan.code })
+      return
+    }
+    const { parts: p, save } = plan
+    setResumable({ status: 'checking', code: save.code })
     const stop = new AbortController()
     buildPuzzle(p, stop.signal).then(
       (puzzle) => {
         if (stop.signal.aborted) return
         const s = restorePlay(puzzle, save)
-        if (s) setResumable({ parts: p, play: s, code: save.code })
-        else saveInProgress(null)
+        if (s) setResumable({ status: 'ready', parts: p, play: s, code: save.code })
+        else {
+          saveInProgress(null)
+          setResumable(null)
+        }
       },
       // The puzzle couldn't be remade this time: no Continue, but the save is kept for next time.
-      () => {},
+      () => {
+        if (!stop.signal.aborted) setResumable(null)
+      },
     )
     return () => stop.abort()
   }, [screen, titleVersion, buildPuzzle])
@@ -307,6 +324,11 @@ export function ArrowWord(_props: PrototypeProps) {
   }
 
   const toTitle = () => {
+    // Bring the save up to date, so the title's Continue can use the game in memory as it is.
+    if (game && parts && !game.done) {
+      saveInProgress(saveOf(game, toCode(parts)))
+      saved.current = game
+    }
     setTitleVersion((v) => v + 1)
     setScreen('title')
   }
@@ -401,20 +423,25 @@ export function ArrowWord(_props: PrototypeProps) {
           streak={titleData.streak}
           clean={titleData.clean}
           continueCode={resumable?.code ?? null}
+          checking={resumable?.status === 'checking'}
           notice={notice}
           onSa={(on) => {
             setSa(on)
             saveSa(on)
           }}
-          onPlay={(size) => start({ size, sa, seed: newSeed() })}
+          onPlay={(size) => {
+            // A new game would replace the save: not while it is still being checked.
+            if (resumable?.status !== 'checking') start({ size, sa, seed: newSeed() })
+          }}
           onCode={(text) => {
+            if (resumable?.status === 'checking') return null
             const r = parseCode(text)
             if (!r.ok) return r.reason
             start(r.parts)
             return null
           }}
           onContinue={() => {
-            if (resumable) {
+            if (resumable?.status === 'ready') {
               setNotice(null)
               enterPlay(resumable.parts, resumable.play)
             }

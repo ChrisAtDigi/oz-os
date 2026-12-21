@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { makePuzzle } from './maker'
 import {
   addClean,
@@ -165,6 +165,47 @@ describe('in progress', () => {
     expect(loadInProgress(s)).toBeNull()
     expect(loadInProgress(broken())).toBeNull()
     expect(() => saveInProgress(sample, broken())).not.toThrow()
+  })
+})
+
+describe('storage the browser refuses to hand out', () => {
+  // Safari's "Block All Cookies": merely reading globalThis.localStorage throws.
+  let original: PropertyDescriptor | undefined
+  beforeEach(() => {
+    original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new Error('SecurityError')
+      },
+    })
+  })
+  afterEach(() => {
+    if (original) Object.defineProperty(globalThis, 'localStorage', original)
+    else delete (globalThis as { localStorage?: unknown }).localStorage
+  })
+
+  it('never throws from any save or load', () => {
+    const sample: InProgress = {
+      code: 'S-ZEBRA-0042',
+      entries: [['A']],
+      elapsedMs: 1,
+      hints: 0,
+      checked: [[false]],
+      revealed: [[false]],
+      answersHash: 'abc123',
+    }
+    expect(() => saveInProgress(sample)).not.toThrow()
+    expect(() => saveInProgress(null)).not.toThrow()
+    expect(loadInProgress()).toBeNull()
+    expect(saveBestTime('small', 5_000)).toBe(5_000)
+    expect(loadBestTime('small')).toBe(5_000)
+    expect(recordSolve('2026-12-21').count).toBe(1)
+    expect(loadStreak().count).toBe(1)
+    expect(addClean()).toBe(1)
+    expect(loadClean()).toBe(1)
+    saveSa(true)
+    expect(loadSa()).toBe(true)
   })
 })
 

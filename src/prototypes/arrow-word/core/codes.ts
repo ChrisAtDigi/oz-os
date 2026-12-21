@@ -34,8 +34,33 @@ export function toCode(p: CodeParts): string {
   return `${SIZE_LETTER[p.size]}-${word}-${digits}${p.sa ? '-SA' : ''}`
 }
 
-/** Read a typed code. Forgiving about case, spaces, dashes and missing separators. */
+/** Unicode spaces (non-breaking, thin, zero-width…) and dashes (en, em, minus…) that chat apps put in. */
+const ODD_SPACES = /[\u00A0\u1680\u2000-\u200B\u202F\u205F\u3000\uFEFF]/g
+const ODD_DASHES = /[\u2010-\u2015\u2212\uFE58\uFE63\uFF0D]/g
+/**
+ * A code inside other text, such as the Finish screen's `S-ZEBRA-4821 · 3:12 · 1 hint`.
+ * (No lookbehind: older iPad Safari can't parse it.)
+ */
+const CODE_IN_TEXT = /(?:^|[^A-Z0-9])([SM])[-\s]*([A-Z]+?)[-\s]*(\d{4})(?:[-\s]*(SA))?(?![A-Z0-9])/g
+
+/**
+ * Read a typed or pasted code. Forgiving about case, spaces, dashes, missing separators,
+ * chat apps' non-breaking spaces and en dashes, and text around the code (a pasted result line).
+ */
 export function parseCode(text: string): ParseResult {
+  const plain = text.replace(ODD_SPACES, ' ').replace(ODD_DASHES, '-')
+  const strict = parseStrict(plain)
+  if (strict.ok) return strict
+  // Not a bare code: pick a code out of the text, else give the strict reason.
+  for (const m of plain.toUpperCase().matchAll(CODE_IN_TEXT)) {
+    const index = CODE_WORDS.indexOf(m[2])
+    if (index < 0) continue
+    return { ok: true, parts: { size: m[1] === 'S' ? 'small' : 'medium', sa: m[4] === 'SA', seed: index * 10_000 + Number(m[3]) } }
+  }
+  return strict
+}
+
+function parseStrict(text: string): ParseResult {
   if (!/^[\x20-\x7E\t\r\n]*$/.test(text)) return { ok: false, reason: NOT_A_CODE }
   const compact = text.toUpperCase().replace(/[-\s]/g, '')
   if (compact === '' || !/^[A-Z0-9]+$/.test(compact)) return { ok: false, reason: NOT_A_CODE }
