@@ -27,7 +27,7 @@ const APPEARANCES: { id: Appearance; label: string }[] = [
   { id: 'dark', label: 'Dark' },
   { id: 'system', label: 'System' },
 ]
-const WALLPAPER_SHORT: Record<WallpaperId, string> = { theme: 'Gradient', 'fluid-grid': 'Fluid grid' }
+const WALLPAPER_SHORT: Record<WallpaperId, string> = { theme: 'Gradient', pulse: 'Pulse', 'fluid-grid': 'Fluid grid' }
 
 export function ControlCenterDropdown({ id, onClose, triggerRef }: Props) {
   const ref = useRef<HTMLDivElement>(null)

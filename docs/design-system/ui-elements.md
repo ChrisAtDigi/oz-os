@@ -125,6 +125,7 @@ Layers, bottom to top: wallpaper (z 0) → workspace with windows (z 1) → dock
 `src/os/Desktop.tsx`, `src/os/wallpapers/`
 
 - The theme's `--wallpaper` is always underneath, so a live background never flashes empty while it loads.
+- The background choices are Gradient (the theme's own), Pulse (colour pulse, [effects.md §3a](effects.md#3a-colour-pulse-desktop-background)) and Fluid grid. Pulse is animated but does not react to the cursor, so it has no "Stir with cursor" switch.
 - Live backgrounds (the fluid grid) load only when chosen, react only to the pointer over bare desktop (not windows, dock or bars), pause while a window is maximised and in a hidden tab, and show a still frame with reduced motion. See [effects.md](effects.md#3-fluid-grid).
 
 ## 9. Brightness dimmer

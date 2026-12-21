@@ -142,6 +142,21 @@ function WallpaperThumb({ id }: { id: WallpaperId }) {
       </div>
     )
   }
+  if (id === 'pulse') {
+    // A still of the pulse: the same theme-colour glows, placed in percentages to suit a thumbnail.
+    return (
+      <div
+        className={styles.wallpaperThumb}
+        style={{
+          background: [
+            'radial-gradient(circle at 10% 5%, color-mix(in oklab, var(--color-secondary) 55%, var(--color-bg)), transparent 65%)',
+            'radial-gradient(circle at 90% 100%, color-mix(in oklab, var(--color-accent) 50%, var(--color-bg)), transparent 65%)',
+            'var(--color-bg)',
+          ].join(', '),
+        }}
+      />
+    )
+  }
   return <div className={styles.wallpaperThumb} style={{ background: 'var(--wallpaper, var(--color-bg))' }} />
 }
 

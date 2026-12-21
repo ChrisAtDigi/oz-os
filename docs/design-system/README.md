@@ -61,4 +61,5 @@ Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-21 | Added the Colour pulse desktop background: slow-breathing glows of the theme's secondary and accent colours, light or dark with the theme ([effects.md §3a](effects.md#3a-colour-pulse-desktop-background)). |
 | 2026-12-21 | Folder created. Covers the shell, seven themes (including Ember Clay light and dark), four vibes, the Control Center, the fluid grid desktop background (light and dark), the hero effects and the Motion Lab. Token files generated from code. |

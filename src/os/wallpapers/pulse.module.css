@@ -1,0 +1,76 @@
+/*
+ * Pulse background: three large soft glows of the theme's colours over its
+ * background. Each colour is mixed toward --color-bg, so a dark theme gets deep
+ * glows and a light theme gets pastel ones. Only transform and opacity animate
+ * (cheap, composited). The cycle lengths are ambient-effect constants, not UI
+ * motion tokens; they are prime-ish so the glows never line up.
+ */
+.pulse {
+  --pulse-a: color-mix(in oklab, var(--color-secondary) 55%, var(--color-bg));
+  --pulse-b: color-mix(in oklab, var(--color-accent) 50%, var(--color-bg));
+  --pulse-c: color-mix(in oklab, var(--color-secondary) 25%, var(--color-accent) 25%);
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  background: var(--color-bg);
+  pointer-events: none;
+}
+
+.glow {
+  position: absolute;
+  width: 120vmax;
+  height: 120vmax;
+  border-radius: 50%;
+  will-change: transform, opacity;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+}
+
+/* Top left: the secondary colour (teal in the reference). */
+.a {
+  left: -60vmax;
+  top: -65vmax;
+  background: radial-gradient(closest-side, var(--pulse-a), transparent);
+  animation-name: driftA;
+  animation-duration: 23s;
+}
+
+/* Bottom right: the accent colour (magenta in the reference). */
+.b {
+  right: -55vmax;
+  bottom: -70vmax;
+  background: radial-gradient(closest-side, var(--pulse-b), transparent);
+  animation-name: driftB;
+  animation-duration: 29s;
+}
+
+/* A faint blend of both, wandering through the middle. */
+.c {
+  left: 10vmax;
+  top: -20vmax;
+  opacity: 0.35;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--pulse-c), var(--color-bg)), transparent);
+  animation-name: driftC;
+  animation-duration: 37s;
+}
+
+.pulse[data-paused] .glow {
+  animation-play-state: paused;
+}
+
+@keyframes driftA {
+  from { transform: translate(0, 0) scale(1); opacity: 0.85; }
+  to { transform: translate(8vmax, 6vmax) scale(1.12); opacity: 1; }
+}
+
+@keyframes driftB {
+  from { transform: translate(0, 0) scale(1.05); opacity: 1; }
+  to { transform: translate(-10vmax, -7vmax) scale(0.92); opacity: 0.7; }
+}
+
+@keyframes driftC {
+  from { transform: translate(0, 0) scale(0.9); opacity: 0.2; }
+  to { transform: translate(-6vmax, 14vmax) scale(1.1); opacity: 0.45; }
+}

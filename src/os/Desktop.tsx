@@ -8,6 +8,7 @@ import styles from './Desktop.module.css'
 
 // Loaded only when chosen, so the default desktop carries no WebGL code.
 const FluidWallpaper = lazy(() => import('./wallpapers/FluidWallpaper'))
+const PulseWallpaper = lazy(() => import('./wallpapers/PulseWallpaper'))
 
 export function Desktop() {
   const wallpaperId = useWallpaperStore((s) => s.wallpaperId)
@@ -18,6 +19,11 @@ export function Desktop() {
     <div className={styles.desktop}>
       {/* The theme gradient is always underneath, so a live background never flashes empty while it loads. */}
       <div className={styles.wallpaper} data-oz-wallpaper />
+      {wallpaperId === 'pulse' && (
+        <Suspense fallback={null}>
+          <PulseWallpaper />
+        </Suspense>
+      )}
       {wallpaperId === 'fluid-grid' && (
         <Suspense fallback={null}>
           <FluidWallpaper interactive={interactive} />

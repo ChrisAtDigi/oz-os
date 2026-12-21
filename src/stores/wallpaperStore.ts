@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
-export type WallpaperId = 'theme' | 'fluid-grid'
+export type WallpaperId = 'theme' | 'pulse' | 'fluid-grid'
 
 export interface WallpaperOption {
   id: WallpaperId
@@ -13,6 +13,7 @@ export interface WallpaperOption {
 
 export const wallpapers: WallpaperOption[] = [
   { id: 'theme', label: 'Theme gradient', description: 'The colour theme’s own background.', live: false },
+  { id: 'pulse', label: 'Colour pulse', description: 'Soft glows of the theme’s colours that slowly breathe.', live: false },
   { id: 'fluid-grid', label: 'Fluid grid', description: 'A live fluid shown through a grid of squares.', live: true },
 ]
 

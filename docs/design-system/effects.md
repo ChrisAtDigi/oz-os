@@ -76,6 +76,16 @@ The **Tuning** prototype changes every token live, has a slow-motion switch (eve
 - **API:** `useFluidScene(hostRef, { width, height, active, reduced, overrides?, surface? })` adds a canvas to the host and returns `{ scene, failed }`. Pass pointer positions as 0–1 coordinates with y up: `scene.pointerMove(x, y)`, `pointerDown`, `pointerLeave`. Every tunable number is in `FLUID_DEFAULTS` (`scene.ts`).
 - **Static preview:** `FluidGridPreview` is an SVG still, for thumbnails.
 
+### 3a. Colour pulse (desktop background)
+
+`src/os/wallpapers/PulseWallpaper.tsx` + `pulse.module.css`: three large soft radial glows over `--color-bg`, slowly drifting, growing and fading. Pure CSS, no canvas.
+
+- **Colours:** the theme's `--color-secondary` (top left) and `--color-accent` (bottom right), each mixed toward `--color-bg` with `color-mix(in oklab, …)`, plus a faint blend of both wandering through the middle. A dark theme gives deep glows on dark; a light theme gives pastel glows on light. It follows theme and appearance changes live.
+- **Timing:** cycles of 23 s, 29 s and 37 s, alternating with ease-in-out, so the glows never line up. These are ambient-effect constants, not UI motion tokens.
+- **Cost:** only `transform` and `opacity` animate. Pauses (`animation-play-state`) while a maximised window covers the desktop; the browser stops it in a hidden tab.
+- **Reduced motion:** the global rule freezes it on a still frame.
+- **Thumbnail:** Settings draws a still version with two percentage-placed gradients.
+
 ---
 
 ## 4. Theme cross-fade
