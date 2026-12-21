@@ -300,7 +300,7 @@ export type DecorKit = ReturnType<typeof createDecorKit>
 
 type Cell = { tx: number; ty: number }
 /** A wall face seen from a floor cell: the cell, and the step (dx, dz) towards the wall. */
-type Face = Cell & { dx: number; dz: number }
+export type Face = Cell & { dx: number; dz: number }
 
 export interface DecorPlan {
   grid: number[][]
@@ -429,5 +429,7 @@ export function buildDecor(kit: DecorKit, plan: DecorPlan): THREE.Group {
     g.add(glow, drip, pool)
     root.add(g)
   }
+  // the faces used here stay bare of other dressing
+  root.userData.busy = new Set([...torches, ...drips].map((f) => `${f.tx},${f.ty},${f.dx},${f.dz}`))
   return root
 }

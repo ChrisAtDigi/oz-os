@@ -113,12 +113,16 @@ function stones(opts: {
   highlight?: number
   speckle?: boolean
   cracks?: number
+  /** Moss growing in the joints and creeping onto the stone edges. */
+  moss?: boolean
 }): Painter['paint'] {
   return (px, glow, s) => {
     const r = rng(opts.seed)
     const st = seeds(s, opts.n, opts.jitter, r)
     const cell = s / opts.n
     const crack = opts.cracks ? noise(opts.seed + 7, 6) : null
+    const mossN = opts.moss ? noise(opts.seed + 13, 8) : null
+    const leafN = opts.moss ? noise(opts.seed + 17, 32) : null
     for (let y = 0; y < s; y++)
       for (let x = 0; x < s; x++) {
         let d1 = Infinity
@@ -144,9 +148,14 @@ function stones(opts: {
         }
         const edge = (Math.sqrt(d2) - Math.sqrt(d1)) / 2
         const i = (y * s + x) * 4
-        if (edge < opts.mortar) {
-          const t = 1 - edge / opts.mortar // 1 at the centre of the joint
-          put(px, i, opts.joint(t))
+        // moss spills out of the joint onto the stone where the noise says so
+        const spill = mossN ? Math.max(0, mossN(x / s, y / s) - 0.45) * 14 : 0
+        if (edge < opts.mortar + spill) {
+          const t = 1 - Math.min(1, edge / (opts.mortar + spill)) // 1 at the centre of the joint
+          let jc = opts.joint(t)
+          // little leaves: brighter flecks in the moss
+          if (leafN && leafN(x / s, y / s) > 0.68) jc = [jc[0] * 1.45, jc[1] * 1.4, jc[2] * 1.2]
+          put(px, i, jc)
           if (glow) {
             const g = opts.jointGlow ? Math.pow(t, 1.5) * opts.jointGlow * 255 : 0
             glow[i] = g
@@ -196,20 +205,21 @@ const stoneWall: Painter = {
   }),
 }
 
-/** Big flat slabs, lighter and warmer than the walls so the corridor reads. */
+/** Big pale flagstones with moss and little leaves growing in the joints. */
 const flagstones: Painter = {
   size: 128,
   paint: stones({
     n: 2,
     jitter: 0.55,
     seed: 23,
-    mortar: 2.4,
+    mortar: 3.4,
     rim: 7,
-    highlight: 0.12,
+    highlight: 0.14,
     speckle: true,
     cracks: 1,
-    body: (t) => [70 + t * 16, 66 + t * 14, 74 + t * 14],
-    joint: (t) => [20 - t * 6, 18 - t * 6, 24 - t * 6],
+    moss: true,
+    body: (t) => [118 + t * 22, 114 + t * 20, 108 + t * 18],
+    joint: (t) => [62 - t * 22, 106 - t * 30, 36 - t * 10],
   }),
 }
 
@@ -271,14 +281,14 @@ const grass: Painter = {
     const big = noise(41, 4)
     const mid = noise(43, 12)
     const r = rng(47)
-    const blades = Array.from({ length: 140 }, () => ({ x: r() * s, y: r() * s, h: 4 + r() * 6, lean: (r() - 0.5) * 0.8, light: r() > 0.5 }))
+    const blades = Array.from({ length: 520 }, () => ({ x: r() * s, y: r() * s, h: 6 + r() * 10, lean: (r() - 0.5) * 1.1, light: r() > 0.45 }))
     for (let y = 0; y < s; y++)
       for (let x = 0; x < s; x++) {
         const i = (y * s + x) * 4
         const b = big(x / s, y / s)
         const m = mid(x / s, y / s)
-        const k = 0.86 + b * 0.18 + (m > 0.62 ? 0.08 : 0) - (m < 0.3 ? 0.07 : 0)
-        put(px, i, [64, 128, 52], k)
+        const k = 0.82 + b * 0.22 + (m > 0.62 ? 0.08 : 0) - (m < 0.3 ? 0.1 : 0)
+        put(px, i, [70, 132, 44], k)
         if (glow) unlit(glow, i)
       }
     // little blades: a thin stroke, dark at the root, light at the tip
@@ -290,7 +300,8 @@ const grass: Painter = {
         const yy = ((y % s) + s) % s
         const i = (yy * s + xx) * 4
         const f = j / bl.h
-        const c: RGB = bl.light ? [120 + f * 60, 186 + f * 40, 84 + f * 20] : [40, 92, 36]
+        // light blades go yellow-green at the tip, like sunlit grass; dark ones stay deep green
+        const c: RGB = bl.light ? [120 + f * 90, 176 + f * 50, 58 + f * 30] : [36 + f * 10, 88 + f * 16, 30]
         put(px, i, c)
       }
   },
@@ -346,11 +357,11 @@ const iceFloor: Painter = {
     n: 3,
     jitter: 0.8,
     seed: 61,
-    mortar: 1.2,
+    mortar: 1.4,
     rim: 5,
     highlight: 0.1,
-    body: (t) => [176 + t * 22, 206 + t * 18, 232],
-    joint: () => [110, 156, 204],
+    body: (t) => [196 + t * 26, 224 + t * 18, 244],
+    joint: (t) => [120 + t * 20, 176 + t * 14, 222],
   }),
 }
 
@@ -388,63 +399,65 @@ const lavaFloor: Painter = {
   }),
 }
 
-/** Terracotta bricks with a bevel, and square clay tiles underfoot. */
-const clayBricks: Painter = {
+/** Sun-bleached plaster flaking off a sandstone wall, with the blocks showing through in patches. */
+const sandstone: Painter = {
   size: 256,
   paint: (px, glow, s) => {
     const rows = 8
     const bh = s / rows
-    const bw = s / 4
+    const bw = s / 3
     const r = rng(79)
     const tone = Array.from({ length: 64 }, () => r())
+    const patch = noise(83, 4)
+    const blotch = noise(89, 12)
     for (let y = 0; y < s; y++)
       for (let x = 0; x < s; x++) {
         const i = (y * s + x) * 4
+        const p = patch(x / s, y / s)
+        const bl = blotch(x / s, y / s)
+        if (p < 0.5) {
+          // plaster: soft blotches, and a darker rim where it breaks off
+          let k = 0.92 + bl * 0.14
+          if (p > 0.44) k -= ((p - 0.44) / 0.06) * 0.22
+          put(px, i, [222, 198, 158], k)
+          if (glow) unlit(glow, i)
+          continue
+        }
         const row = Math.floor(y / bh)
         const off = row % 2 ? bw / 2 : 0
         const xx = (x + off) % s
         const col = Math.floor(xx / bw)
         const u = xx - col * bw
         const v = y - row * bh
-        const gap = 2.5
+        const gap = 3
         if (u < gap || v < gap) {
-          put(px, i, [74, 40, 30])
+          put(px, i, [124, 92, 64])
           if (glow) unlit(glow, i)
           continue
         }
         const t = tone[row * 4 + col]
-        let k = 1
+        let k = 0.95 + bl * 0.1
         const edge = Math.min(u - gap, v - gap, bw - u, bh - v)
-        if (edge < 5) k += (u - gap < 5 || v - gap < 5 ? 0.2 : -0.2) * (1 - edge / 5)
-        put(px, i, [196 + t * 30, 104 + t * 22, 62 + t * 12], k)
+        if (edge < 5) k += (u - gap < 5 || v - gap < 5 ? 0.16 : -0.2) * (1 - edge / 5)
+        put(px, i, [196 + t * 22, 150 + t * 18, 106 + t * 12], k)
         if (glow) unlit(glow, i)
       }
   },
 }
 
-const clayTiles: Painter = {
+/** Sun-baked earth split into plates by dark cracks. */
+const crackedEarth: Painter = {
   size: 128,
-  paint: (px, glow, s) => {
-    const half = s / 2
-    for (let y = 0; y < s; y++)
-      for (let x = 0; x < s; x++) {
-        const i = (y * s + x) * 4
-        const u = x % half
-        const v = y % half
-        const gap = 2
-        if (u < gap || v < gap) {
-          put(px, i, [60, 34, 26])
-          if (glow) unlit(glow, i)
-          continue
-        }
-        const t = ((Math.floor(x / half) + Math.floor(y / half)) % 2) * 0.5
-        let k = 1
-        const edge = Math.min(u - gap, v - gap, half - u, half - v)
-        if (edge < 6) k += (u - gap < 6 || v - gap < 6 ? 0.16 : -0.2) * (1 - edge / 6)
-        put(px, i, [150 + t * 20, 80 + t * 12, 52 + t * 8], k)
-        if (glow) unlit(glow, i)
-      }
-  },
+  paint: stones({
+    n: 4,
+    jitter: 0.9,
+    seed: 97,
+    mortar: 2.6,
+    rim: 4,
+    highlight: 0.12,
+    body: (t) => [192 + t * 22, 160 + t * 18, 110 + t * 12],
+    joint: (t) => [96 - t * 30, 70 - t * 24, 44 - t * 16],
+  }),
 }
 
 // ---------- the themes ----------
@@ -485,8 +498,8 @@ export const THEMES: Record<string, Theme> = {
   clay: {
     id: 'clay',
     name: 'Sun Ruins',
-    wall: clayBricks,
-    floor: clayTiles,
+    wall: sandstone,
+    floor: crackedEarth,
     cap: { color: 0xffd27a, emissive: 0xb86a1a, glow: 0.25 },
     fog: 0x140c10,
   },

@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { T, TAU, WH } from '../config'
 import { createCoinKit } from './coin'
 import { createDecorKit } from './decor'
+import { createDressingKit } from './dressing'
 import { createBoxKit } from './powerbox'
 import { createMobKit } from './mobs'
 import type { Painter, Theme } from './themes'
@@ -86,6 +87,7 @@ export function createAssets() {
   const mobKit = createMobKit()
   const coinKit = createCoinKit()
   const decorKit = createDecorKit()
+  const dressingKit = createDressingKit()
   const boxKit = createBoxKit()
 
   // Theme textures are drawn the first time a floor needs them, then kept.
@@ -119,6 +121,7 @@ export function createAssets() {
     mobKit.dispose()
     coinKit.dispose()
     decorKit.dispose()
+    dressingKit.dispose()
     boxKit.dispose()
     for (const t of made.values()) {
       t.map.dispose()
@@ -126,7 +129,7 @@ export function createAssets() {
     }
   }
 
-  return { ...assets, mobKit, coinKit, decorKit, boxKit, applyTheme, floorRepeat: () => floorRepeat, dispose }
+  return { ...assets, mobKit, coinKit, decorKit, dressingKit, boxKit, applyTheme, floorRepeat: () => floorRepeat, dispose }
 }
 
 export type Assets = ReturnType<typeof createAssets>

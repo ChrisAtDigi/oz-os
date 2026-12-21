@@ -20,6 +20,7 @@ import { bfs, genMaze, isOpen, neighbour, shuffle, type Cell, type Grid } from '
 import { themeForLevel } from './render/themes'
 import { createAssets } from './render/assets'
 import { buildDecor } from './render/decor'
+import { buildDressing } from './render/dressing'
 import { BOX_COLOR } from './render/powerbox'
 import { buildDoorway } from './render/doorway'
 import { createEffects } from './render/effects'
@@ -344,6 +345,16 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
       skip: [{ tx: 1, ty: 1 }, stairs],
       door: { x: dx, z: dz, yaw },
     })
+    // vines, scratches, rocks, grass and the like, on the faces the torches left
+    decor.add(
+      buildDressing(A.dressingKit, {
+        grid,
+        n,
+        themeId: theme.id,
+        skip: [{ tx: 1, ty: 1 }, stairs],
+        busy: decor.userData.busy as Set<string>,
+      }),
+    )
     lg.add(decor)
 
     const used = new Set([`1,1`, `${stairs.tx},${stairs.ty}`])
