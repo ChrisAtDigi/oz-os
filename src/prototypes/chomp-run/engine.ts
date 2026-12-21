@@ -17,6 +17,7 @@ import {
   type TimedKind,
 } from './config'
 import { bfs, genMaze, isOpen, neighbour, shuffle, type Cell, type Grid } from './maze'
+import { themeForLevel } from './render/themes'
 import { createAssets } from './render/assets'
 import { createOrb } from './render/orb'
 
@@ -281,6 +282,10 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
     scene.add(lg)
     n = Math.min(31, 13 + level * 2)
     grid = genMaze(n)
+    const theme = themeForLevel(level)
+    A.applyTheme(theme, n)
+    scene.background = new THREE.Color(theme.fog)
+    fog.color.setHex(theme.fog)
     const dist = bfs(grid, 1, 1)
     const floors: (Cell & { d: number })[] = []
     let far = { tx: 1, ty: 1, d: 0 }
@@ -313,7 +318,6 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
 
     const fGeo = new THREE.PlaneGeometry(n * T, n * T)
     fGeo.rotateX(-Math.PI / 2)
-    A.floorTex.repeat.set(n, n)
     const floor = new THREE.Mesh(fGeo, A.floorMat)
     floor.userData.ownGeo = true
     floor.position.set(((n - 1) * T) / 2, 0, ((n - 1) * T) / 2)
