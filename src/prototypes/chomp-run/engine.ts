@@ -19,6 +19,7 @@ import {
 import { bfs, genMaze, isOpen, neighbour, shuffle, type Cell, type Grid } from './maze'
 import { themeForLevel } from './render/themes'
 import { createAssets } from './render/assets'
+import { buildDoorway } from './render/doorway'
 import { createEffects } from './render/effects'
 import { buildMob, mobMix, MOB_KINDS, poseMob, type MobKind, type MobParts } from './render/mobs'
 import { createOrb } from './render/orb'
@@ -306,20 +307,27 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
     floor.position.set(((n - 1) * T) / 2, 0, ((n - 1) * T) / 2)
     lg.add(floor)
 
-    // stairwell
-    const sg = new THREE.Group()
-    sg.position.set(stairs.tx * T, 0, stairs.ty * T)
-    const hole = new THREE.Mesh(new THREE.PlaneGeometry(T * 0.8, T * 0.8), new THREE.MeshBasicMaterial({ map: A.stairTex }))
-    hole.rotation.x = -Math.PI / 2
-    hole.position.y = 0.015
-    hole.userData.own = hole.userData.ownGeo = true
+    // stairwell: a stone doorway against the back of its cell, its portal facing the open corridor.
+    // It faces an open neighbour, preferring one with a wall behind the door (the stairs are usually a dead end)
+    const openTo = (d: number) => {
+      const c = neighbour(stairs.tx, stairs.ty, d)
+      return open(c.tx, c.ty)
+    }
+    const dirs = [0, 1, 2, 3].filter(openTo)
+    const face = dirs.find((d) => !openTo((d + 2) % 4)) ?? dirs[0] ?? 2
+    const [fx0, fz0] = DIRS[face]
+    const yaw = Math.atan2(fx0, fz0)
+    const dx = stairs.tx * T - fx0 * 0.72
+    const dz = stairs.ty * T - fz0 * 0.72
+    const door = buildDoorway()
+    door.position.set(dx, 0, dz)
+    door.rotation.y = yaw
     // r128 gave 1.5 with a soft linear fade over 8; this inverse-square light lights the same cells.
     const sl = new THREE.PointLight(0x5dff9a, 12, 8, 2)
-    sl.position.y = 1.2
-    sg.add(hole, sl)
-    lg.add(sg)
+    sl.position.set(stairs.tx * T + fx0 * 0.2, 1.1, stairs.ty * T + fz0 * 0.2)
+    lg.add(door, sl)
     fx.clear()
-    fx.portal(stairs.tx * T, 1.05, stairs.ty * T)
+    fx.portal(dx, dz, yaw)
 
     const used = new Set([`1,1`, `${stairs.tx},${stairs.ty}`])
 

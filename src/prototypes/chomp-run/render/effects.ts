@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { DOOR } from './doorway'
 
 /**
  * Hand-drawn 2D effects laid over the 3D maze: flat cards that face the camera
@@ -10,7 +11,7 @@ import * as THREE from 'three'
  *  - poof: a mob munched. A puff of cloud with stars flying out.
  *  - zap: lightning. Crackling bolts from a point, for a shield or shell hit.
  *  - sparkle: a power-up picked up. A ring and stars, tinted the power-up's colour.
- *  - portal: the stairwell. A swirling green gateway that loops for the whole level.
+ *  - portal: the stairwell doorway. A swirling green gateway filling the stone arch, looping for the whole level.
  */
 export type EffectKind = 'boom' | 'poof' | 'zap' | 'sparkle'
 
@@ -250,65 +251,100 @@ const SPECS: Record<EffectKind, Spec> = {
 }
 
 const PORTAL_FRAMES = 8
+const PORTAL_ARMS = 4
+/** The portal card: as wide as the doorway's opening, from the threshold to the top of the arch. */
+const PORTAL_W = DOOR.halfWidth * 2 + 0.06
+const PORTAL_BASE = 0.16
+const PORTAL_H = DOOR.top + 0.03 - PORTAL_BASE
 
-/** One frame of the stairwell gateway: green swirl arms turning inward, with motes. */
+/** The arch-shaped opening of the doorway, in canvas pixels. */
+function archPath(g: CanvasRenderingContext2D, inset: number) {
+  const w = g.canvas.width
+  const h = g.canvas.height
+  const r = w / 2 - inset
+  g.beginPath()
+  g.moveTo(inset, h)
+  g.lineTo(inset, w / 2)
+  g.arc(w / 2, w / 2, r, Math.PI, 0)
+  g.lineTo(w - inset, h)
+  g.closePath()
+}
+
+/** One frame of the doorway's portal: a deep green swirl turning inward, glowing at the eye, with motes. */
 function drawPortal(g: CanvasRenderingContext2D, f: number) {
   const w = g.canvas.width
-  const c = w / 2
-  // the rim
-  g.fillStyle = INK
-  g.beginPath()
-  g.ellipse(c, c, w * 0.46, w * 0.46, 0, 0, Math.PI * 2)
-  g.fill()
-  g.fillStyle = '#0c3b26'
-  g.beginPath()
-  g.ellipse(c, c, w * 0.42, w * 0.42, 0, 0, Math.PI * 2)
-  g.fill()
-  // spiral arms
-  const turn = (f / PORTAL_FRAMES) * (Math.PI * 2) / 3
-  for (let arm = 0; arm < 3; arm++) {
-    const base = (arm / 3) * Math.PI * 2 + turn
+  const h = g.canvas.height
+  const cx = w / 2
+  const cy = h * 0.5
+  g.save()
+  archPath(g, 0)
+  g.clip()
+  const bg = g.createRadialGradient(cx, cy, 0, cx, cy, h * 0.62)
+  bg.addColorStop(0, '#e6fff4')
+  bg.addColorStop(0.16, '#57f0b4')
+  bg.addColorStop(0.45, '#0f7a5e')
+  bg.addColorStop(1, '#042019')
+  g.fillStyle = bg
+  g.fillRect(0, 0, w, h)
+  // spiral arms, alternately green and cyan; a quarter turn per loop so the frames join up
+  const turn = (f / PORTAL_FRAMES) * ((Math.PI * 2) / PORTAL_ARMS)
+  const reach = h * 0.62
+  for (let arm = 0; arm < PORTAL_ARMS; arm++) {
+    const base = (arm / PORTAL_ARMS) * Math.PI * 2 + turn
     const path = () => {
       g.beginPath()
-      for (let i = 0; i <= 24; i++) {
-        const t = i / 24
-        const a = base + t * Math.PI * 1.6
-        const rr = w * (0.4 - t * 0.36)
-        const x = c + Math.cos(a) * rr
-        const y = c + Math.sin(a) * rr
+      for (let i = 0; i <= 32; i++) {
+        const t = i / 32
+        const a = base + t * Math.PI * 1.8
+        const rr = reach * (1 - t) ** 1.25
+        const x = cx + Math.cos(a) * rr
+        const y = cy + Math.sin(a) * rr
         if (i) g.lineTo(x, y)
         else g.moveTo(x, y)
       }
     }
     g.lineCap = 'round'
+    g.lineJoin = 'round'
+    path()
+    g.lineWidth = w * 0.13
+    g.strokeStyle = 'rgba(4,32,25,0.55)'
+    g.stroke()
     path()
     g.lineWidth = w * 0.075
-    g.strokeStyle = INK
+    g.strokeStyle = arm % 2 ? '#38e6ff' : '#2fe08a'
     g.stroke()
     path()
-    g.lineWidth = w * 0.05
-    g.strokeStyle = '#2fd47a'
-    g.stroke()
-    path()
-    g.lineWidth = w * 0.018
-    g.strokeStyle = '#b8ffd6'
+    g.lineWidth = w * 0.026
+    g.strokeStyle = '#dcfff0'
     g.stroke()
   }
-  // a bright eye at the centre
-  g.fillStyle = '#e8fff0'
+  // the bright eye
+  const eye = g.createRadialGradient(cx, cy, 0, cx, cy, w * 0.16)
+  eye.addColorStop(0, 'rgba(255,255,255,1)')
+  eye.addColorStop(0.5, 'rgba(220,255,240,0.8)')
+  eye.addColorStop(1, 'rgba(120,255,200,0)')
+  g.fillStyle = eye
   g.beginPath()
-  g.arc(c, c, w * 0.06, 0, Math.PI * 2)
+  g.arc(cx, cy, w * 0.16, 0, Math.PI * 2)
   g.fill()
-  // motes drifting round
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * Math.PI * 2 - turn * 1.5
-    twinkle(g, 0.5 + Math.cos(a) * 0.33, 0.5 + Math.sin(a) * 0.33, 0.035, '#b8ffd6', false)
+  // motes drifting inward round the swirl
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2 - turn * 1.5
+    const rad = 0.3 + ((i * 3) % 5) * 0.03
+    twinkle(g, 0.5 + Math.cos(a) * rad, cy / w + Math.sin(a) * rad * 1.15, 0.03, '#e6fff4', false)
   }
+  g.restore()
+  // an ink rim just inside the stones
+  archPath(g, w * 0.012)
+  g.lineWidth = w * 0.03
+  g.strokeStyle = INK
+  g.stroke()
 }
 
-function frameTex(px: number, draw: (g: CanvasRenderingContext2D) => void) {
+function frameTex(px: number, draw: (g: CanvasRenderingContext2D) => void, tall = px) {
   const c = document.createElement('canvas')
-  c.width = c.height = px
+  c.width = px
+  c.height = tall
   const g = c.getContext('2d')
   if (g) draw(g)
   const t = new THREE.CanvasTexture(c)
@@ -319,8 +355,8 @@ function frameTex(px: number, draw: (g: CanvasRenderingContext2D) => void) {
 export interface Effects {
   /** Play `kind` once at a point; `tint` colours the sparkle. */
   spawn(kind: EffectKind, x: number, y: number, z: number, scale?: number, tint?: string): void
-  /** Put the looping gateway on the stairwell (replacing any earlier one). */
-  portal(x: number, y: number, z: number): void
+  /** Fill the stairwell doorway standing at (x, z), facing `yaw`, with the looping portal (replacing any earlier one). */
+  portal(x: number, z: number, yaw: number): void
   update(dt: number): void
   clear(): void
   setReduced(on: boolean): void
@@ -340,12 +376,14 @@ export function createEffects(scene: THREE.Scene): Effects {
       return [k, Array.from({ length: s.frames }, (_, f) => frameTex(s.px, (g) => s.draw(g, f, s.frames)))]
     }),
   ) as Record<EffectKind, THREE.CanvasTexture[]>
-  const portalFrames = Array.from({ length: PORTAL_FRAMES }, (_, f) => frameTex(256, (g) => drawPortal(g, f)))
+  const portalFrames = Array.from({ length: PORTAL_FRAMES }, (_, f) =>
+    frameTex(256, (g) => drawPortal(g, f), Math.round((256 * PORTAL_H) / PORTAL_W)),
+  )
 
   const live: Live[] = []
   const spare: THREE.Sprite[] = []
   let reduced = false
-  let portalSprite: THREE.Sprite | null = null
+  let portalCard: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> | null = null
   let portalAge = 0
 
   const newSprite = () =>
@@ -374,16 +412,18 @@ export function createEffects(scene: THREE.Scene): Effects {
       live.push({ kind, sprite, age: 0 })
     },
 
-    portal(x, y, z) {
-      if (!portalSprite) {
-        portalSprite = newSprite()
-        portalSprite.renderOrder = 4
-        portalSprite.scale.set(2.1, 2.1, 1)
+    portal(x, z, yaw) {
+      if (!portalCard) {
+        const geo = new THREE.PlaneGeometry(PORTAL_W, PORTAL_H)
+        geo.translate(0, PORTAL_BASE + PORTAL_H / 2, 0)
+        portalCard = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ transparent: true, side: THREE.DoubleSide }))
+        portalCard.renderOrder = 4
       }
-      portalSprite.material.map = portalFrames[0]
-      portalSprite.material.needsUpdate = true
-      portalSprite.position.set(x, y, z)
-      scene.add(portalSprite)
+      portalCard.material.map = portalFrames[0]
+      portalCard.material.needsUpdate = true
+      portalCard.position.set(x, 0, z)
+      portalCard.rotation.y = yaw
+      scene.add(portalCard)
       portalAge = 0
     },
 
@@ -411,12 +451,12 @@ export function createEffects(scene: THREE.Scene): Effects {
           e.sprite.material.needsUpdate = true
         }
       }
-      if (portalSprite && !reduced) {
+      if (portalCard && !reduced) {
         portalAge += dt
         const map = portalFrames[Math.floor(portalAge * FPS) % PORTAL_FRAMES]
-        if (portalSprite.material.map !== map) {
-          portalSprite.material.map = map
-          portalSprite.material.needsUpdate = true
+        if (portalCard.material.map !== map) {
+          portalCard.material.map = map
+          portalCard.material.needsUpdate = true
         }
       }
     },
@@ -424,7 +464,7 @@ export function createEffects(scene: THREE.Scene): Effects {
     clear() {
       for (const e of live) release(e)
       live.length = 0
-      if (portalSprite) scene.remove(portalSprite)
+      if (portalCard) scene.remove(portalCard)
     },
 
     setReduced(on) {
@@ -434,7 +474,8 @@ export function createEffects(scene: THREE.Scene): Effects {
     dispose() {
       for (const e of live) e.sprite.material.dispose()
       for (const s of spare) s.material.dispose()
-      portalSprite?.material.dispose()
+      portalCard?.material.dispose()
+      portalCard?.geometry.dispose()
       live.length = 0
       spare.length = 0
       for (const list of Object.values(frames)) for (const t of list) t.dispose()

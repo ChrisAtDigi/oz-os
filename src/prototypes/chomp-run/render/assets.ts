@@ -65,16 +65,6 @@ export function createAssets() {
     g.arc(96, 48, 5, 0, TAU)
     g.fill()
   })
-  const stairTex = canvasTex(64, 64, (g, w, h) => {
-    for (let i = 0; i < 6; i++) {
-      const v = 40 - i * 7
-      g.fillStyle = `rgb(${v},${v + 14},${v + 8})`
-      g.fillRect(0, i * (h / 6), w, h / 6)
-      g.fillStyle = 'rgba(93,255,154,0.35)'
-      g.fillRect(0, i * (h / 6), w, 1.5)
-    }
-  })
-
   const coinGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.07, 18)
   coinGeo.rotateX(Math.PI / 2)
   const ringGeo = new THREE.RingGeometry(0.45, 0.62, 28)
@@ -82,7 +72,6 @@ export function createAssets() {
 
   const assets = {
     orbTex,
-    stairTex,
     wallMat: new THREE.MeshStandardMaterial({ roughness: 0.9, transparent: true, opacity: 1, emissive: 0xffffff, emissiveIntensity: 0 }),
     capMat: new THREE.MeshStandardMaterial({ color: 0xff9a4a, emissive: 0xff6a1a, emissiveIntensity: 0.35, transparent: true, opacity: 1 }),
     floorMat: new THREE.MeshStandardMaterial({ roughness: 1, emissive: 0xffffff, emissiveIntensity: 0 }),
