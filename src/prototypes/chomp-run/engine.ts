@@ -26,6 +26,7 @@ import { buildDoorway } from './render/doorway'
 import { createEffects } from './render/effects'
 import { buildMob, mobMix, MOB_KINDS, poseMob, type MobKind, type MobParts } from './render/mobs'
 import { createOrb } from './render/orb'
+import type { SkinId } from './render/skins'
 
 /** The HUD elements the game writes to directly; they change every frame. */
 export interface HudEls {
@@ -80,6 +81,8 @@ export interface ChompRun {
   buy(index: number): void
   /** Whether a card is over the game, so pointers should not steer. */
   cardOpen(): boolean
+  /** Dress the ball in a skin; the choice is the caller's to keep. */
+  setSkin(id: SkinId): void
   dispose(): void
 }
 
@@ -1247,6 +1250,7 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
     },
     buy,
     cardOpen: () => state !== 'play' && state !== 'collapse',
+    setSkin: (id) => orbParts.setSkin(id),
     dispose() {
       disposed = true
       for (const id of timers) window.clearTimeout(id)
@@ -1269,6 +1273,7 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
       geos.forEach((g) => g.dispose())
       mats.forEach((m) => m.dispose())
       fx.dispose()
+      orbParts.dispose()
       A.dispose()
       scene.clear()
       renderer.dispose()

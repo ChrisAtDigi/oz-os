@@ -8,6 +8,7 @@ import { ABIL, ABIL_KINDS, PU, TIMED, type AbilityKind, type TimedKind } from '.
 import { createChompRun, type Card, type ChompRun as Game, type HudEls, type InputKind } from './engine'
 import { Glyph } from './hudParts'
 import { BOX_COLOR } from './render/powerbox'
+import { loadSkin, saveSkin, type SkinId } from './render/skins'
 import styles from './chomp.module.css'
 
 const MOVE_KEYS: Record<string, InputKind> = {
@@ -45,6 +46,7 @@ export function ChompRun(_props: PrototypeProps) {
 
   const [card, setCard] = useState<Card | null>(null)
   const [failed, setFailed] = useState(false)
+  const [skin, setSkin] = useState<SkinId>(loadSkin)
 
   // Build the game once; tear it down when the window closes.
   useEffect(() => {
@@ -67,6 +69,15 @@ export function ChompRun(_props: PrototypeProps) {
   useEffect(() => {
     game.current?.setReduced(reduced)
   }, [reduced])
+
+  // Dress the ball, now and whenever the player picks another skin; the choice is kept on this device.
+  useEffect(() => {
+    game.current?.setSkin(skin)
+  }, [skin, failed])
+  const pickSkin = (id: SkinId) => {
+    setSkin(id)
+    saveSkin(id)
+  }
 
   useEffect(() => {
     game.current?.resize(frame.width, frame.height)
@@ -244,6 +255,8 @@ export function ChompRun(_props: PrototypeProps) {
               onProceed={act((g) => g.proceed())}
               onResume={act((g) => g.resume())}
               onBuy={(i) => game.current?.buy(i)}
+              skin={skin}
+              onSkin={pickSkin}
             />
           )}
         </>

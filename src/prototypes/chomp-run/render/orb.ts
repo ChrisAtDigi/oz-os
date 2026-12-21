@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { TAU } from '../config'
 import { ADD, glowMat } from './assets'
+import { paintSkin, skinById, type SkinId } from './skins'
 
 /*
  * Light levels. three now lights physically (r155+) and manages colour, where
@@ -37,6 +38,40 @@ export function createOrb(orbTex: THREE.Texture) {
   const light = new THREE.PointLight(0xffc94a, LIGHT.orb.intensity, LIGHT.orb.distance, 2)
   light.position.set(0, 1.3, 0)
   pivot.add(light)
+
+  // the ball's look: Classic uses the texture it was made with; any other skin paints its own maps
+  let baseGlow = 0.45
+  let skinMaps: THREE.Texture[] = []
+  const toTex = (c: HTMLCanvasElement) => {
+    const t = new THREE.CanvasTexture(c)
+    t.colorSpace = THREE.SRGBColorSpace
+    t.anisotropy = 4
+    return t
+  }
+  /** Re-dress the ball in a skin: colour, glow, shine and the tint of the lamp it carries. */
+  const setSkin = (id: SkinId) => {
+    const skin = skinById(id)
+    for (const t of skinMaps) t.dispose()
+    skinMaps = []
+    if (skin.id === 'classic') {
+      orbMat.map = orbTex
+      orbMat.emissiveMap = null
+    } else {
+      const { color, glow } = paintSkin(skin.id)
+      const map = toTex(color)
+      const glowMap = glow ? toTex(glow) : null
+      skinMaps = glowMap ? [map, glowMap] : [map]
+      orbMat.map = map
+      orbMat.emissiveMap = glowMap ?? map
+    }
+    orbMat.emissive.setHex(skin.emissive)
+    orbMat.roughness = skin.roughness
+    orbMat.metalness = skin.metalness
+    baseGlow = skin.glow
+    orbMat.emissiveIntensity = baseGlow
+    orbMat.needsUpdate = true
+    light.color.setHex(skin.lamp)
+  }
 
   // shield: glowing barrier
   const shield = new THREE.Group()
@@ -204,7 +239,7 @@ export function createOrb(orbTex: THREE.Texture) {
         bolts.forEach(zap)
       }
     }
-    orbMat.emissiveIntensity = fast ? 0.85 : 0.45
+    orbMat.emissiveIntensity = fast ? baseGlow * 1.9 : baseGlow
 
     magnet.visible = look.magnet
     if (look.magnet) {
@@ -256,5 +291,10 @@ export function createOrb(orbTex: THREE.Texture) {
     light.intensity = l.intensity
   }
 
-  return { pivot, orb, update }
+  const dispose = () => {
+    for (const t of skinMaps) t.dispose()
+    skinMaps = []
+  }
+
+  return { pivot, orb, update, setSkin, dispose }
 }

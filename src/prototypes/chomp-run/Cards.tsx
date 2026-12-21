@@ -3,6 +3,7 @@ import { PU, PU_KINDS } from './config'
 import type { Card } from './engine'
 import { Chevron, Glyph, type Tone } from './hudParts'
 import { BOX_COLOR } from './render/powerbox'
+import { SKINS, skinById, skinPreview, type SkinId } from './render/skins'
 import styles from './chomp.module.css'
 
 const CATS = ['Gear', 'Skills', 'Magic'] as const
@@ -15,6 +16,9 @@ interface Props {
   onProceed(): void
   onResume(): void
   onBuy(index: number): void
+  /** The ball's current skin, and how to change it. */
+  skin: SkinId
+  onSkin(id: SkinId): void
 }
 
 const legend = PU_KINDS.filter((k) => PU[k].w > 0)
@@ -37,7 +41,34 @@ function Status({ tone, word, sub }: { tone: Tone; word: string; sub: string }) 
 }
 
 /** The menu, level-clear, shop, game-over and paused cards, drawn as system screens. */
-export function Cards({ card, focused, onStart, onProceed, onResume, onBuy }: Props) {
+/** The menu's ball picker: a large view of the chosen ball and a row of round swatches. */
+function SkinPicker({ skin, onSkin }: { skin: SkinId; onSkin(id: SkinId): void }) {
+  return (
+    <div className={styles.skins}>
+      <div className={styles.skinNow}>
+        <img src={skinPreview(skin)} alt="" />
+        <b>{skinById(skin).name}</b>
+      </div>
+      <div className={styles.skinRow} role="radiogroup" aria-label="Ball skin">
+        {SKINS.map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            role="radio"
+            aria-checked={s.id === skin}
+            aria-label={s.name}
+            title={s.name}
+            onClick={() => onSkin(s.id)}
+          >
+            <img src={skinPreview(s.id)} alt="" />
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+export function Cards({ card, focused, onStart, onProceed, onResume, onBuy, skin, onSkin }: Props) {
   const go = useRef<HTMLButtonElement>(null)
   const box = useRef<HTMLDivElement>(null)
   const shownKind = useRef<Card['kind'] | null>(null)
@@ -71,9 +102,11 @@ export function Cards({ card, focused, onStart, onProceed, onResume, onBuy }: Pr
             Run
           </h1>
           <p>
-            Roll through the maze collecting coins. Find the purple portal door before the timer runs out and the corridors cave in. After every
+            Roll through the maze collecting coins. Find the glowing portal door before the timer runs out and the corridors cave in. After every
             second level, spend your coins at the Stairwell Shop.
           </p>
+          <div className={styles.eyebrow}>Your ball</div>
+          <SkinPicker skin={skin} onSkin={onSkin} />
           <div className={styles.eyebrow}>Controls</div>
           <div className={styles.controls}>
             <div>
