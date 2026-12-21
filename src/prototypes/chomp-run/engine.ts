@@ -19,6 +19,7 @@ import {
 import { bfs, genMaze, isOpen, neighbour, shuffle, type Cell, type Grid } from './maze'
 import { themeForLevel } from './render/themes'
 import { createAssets } from './render/assets'
+import { buildMob, mobMix, MOB_KINDS, poseMob, type MobKind, type MobParts } from './render/mobs'
 import { createOrb } from './render/orb'
 
 /** The HUD elements the game writes to directly; they change every frame. */
@@ -90,9 +91,8 @@ interface Mover {
 
 interface Mob extends Mover {
   group: THREE.Group
-  body: THREE.Group
-  mat: THREE.MeshStandardMaterial
-  eyeMat: THREE.MeshBasicMaterial
+  parts: MobParts
+  kind: MobKind
   home: Cell
   dead: number
   yaw: number
@@ -238,28 +238,9 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
     timers.add(id)
   }
 
-  function makeMob() {
-    const g = new THREE.Group()
-    const mat = new THREE.MeshStandardMaterial({ color: 0xff3d6e, emissive: 0x5a0020, emissiveIntensity: 0.8, flatShading: true, roughness: 0.6 })
-    const body = new THREE.Group()
-    body.add(new THREE.Mesh(A.mobGeo, mat))
-    for (let i = 0; i < 6; i++) {
-      const s = new THREE.Mesh(A.spikeGeo, mat)
-      const a = (i / 6) * TAU
-      s.position.set(Math.cos(a) * 0.45, Math.sin(a) * 0.45, 0)
-      s.rotation.z = a - Math.PI / 2
-      body.add(s)
-    }
-    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xfff6c9 })
-    const e1 = new THREE.Mesh(A.eyeGeo, eyeMat)
-    const e2 = new THREE.Mesh(A.eyeGeo, eyeMat)
-    e1.position.set(-0.17, 0.1, -0.44)
-    e2.position.set(0.17, 0.1, -0.44)
-    g.add(body, e1, e2)
-    g.traverse((o) => {
-      o.renderOrder = 5
-    })
-    return { group: g, body, mat, eyeMat }
+  function makeMob(kind: MobKind) {
+    const parts = buildMob(A.mobKit, kind)
+    return { group: parts.group, parts, kind }
   }
 
   /** Free what this level made for itself; shared assets stay. */
@@ -372,10 +353,11 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
     // mobs
     mobs = []
     const mcount = Math.min(8, 2 + level)
-    const mc = shuffle(floors.filter((f) => f.d >= 9 && !(f.tx === stairs.tx && f.ty === stairs.ty)))
-    for (let k = 0; k < mcount && k < mc.length; k++) {
+    const mc = shuffle(floors.filter((f) => f.d >= 9 &&  !(f.tx === stairs.tx && f.ty === stairs.ty)))
+    const kinds = mobMix(level, Math.min(mcount, mc.length), Math.random)
+    for (let k = 0; k < kinds.length; k++) {
       const f = mc[k]
-      const mm = makeMob()
+      const mm = makeMob(kinds[k])
       mm.group.traverse((o) => {
         if ((o as THREE.Mesh).material) o.userData.own = true
       })
@@ -391,7 +373,7 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
         home: f,
         dead: 0,
         yaw: 0,
-        aggr: 0.55 + Math.min(0.3, level * 0.05),
+        aggr: Math.max(0.2, Math.min(0.95, 0.55 + Math.min(0.3, level * 0.05) + MOB_KINDS[kinds[k]].aggr)),
         spin: Math.random() * TAU,
       })
     }
@@ -565,9 +547,10 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
   function killMob(m: Mob, msg?: string) {
     m.dead = 7
     m.group.visible = false
-    addCoins(25)
+    const prize = 25 * MOB_KINDS[m.kind].score
+    addCoins(prize)
     stats.kills++
-    toast(msg || 'Munched! +25', COLOURS.gold)
+    toast(msg || (m.kind === 'boss' ? `Boss munched! +${prize}` : `Munched! +${prize}`), COLOURS.gold)
   }
 
   function applyPickup(type: PowerUpKind) {
@@ -786,7 +769,7 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
         }
         continue
       }
-      moveEntity(m, (2.0 + level * 0.18) * T * (scared ? 0.6 : 1), dt, mobArrive)
+      moveEntity(m, (2.0 + level * 0.18) * T * MOB_KINDS[m.kind].speed * (scared ? 0.6 : 1), dt, mobArrive)
       const d = Math.hypot(m.x - p.x, m.z - p.z)
       if (shelled && !scared && d < T * 1.1 && m.lastD !== undefined && d < m.lastD) reverse(m)
       m.lastD = d
@@ -916,23 +899,10 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
     for (const m of mobs) {
       if (!m.group.visible) continue
       m.yaw = lerpAng(m.yaw, yawOf(m.dir), 1 - Math.exp(-10 * dt))
-      m.group.position.set(m.x, 0.65 + Math.sin(time * 5 + m.spin) * 0.06, m.z)
+      m.group.position.set(m.x, 0, m.z)
       m.group.rotation.y = m.yaw
-      m.body.rotation.z = time * (scared ? 1 : 3) + m.spin
-      m.group.scale.setScalar(scared ? 0.8 : 1)
-      if (scared && !flicker) {
-        m.mat.color.setHex(0x7d8f96)
-        m.mat.emissive.setHex(0x10202a)
-        m.eyeMat.color.setHex(0x2a2f38)
-      } else {
-        m.mat.color.setHex(0xff3d6e)
-        m.mat.emissive.setHex(0x5a0020)
-        m.eyeMat.color.setHex(0xfff6c9)
-      }
-      if (m.mat.depthTest === xray) {
-        m.mat.depthTest = !xray
-        m.eyeMat.depthTest = !xray
-      }
+      poseMob(m.parts, time, m.spin, scared, flicker, reduce)
+      if (m.parts.mats[0].depthTest === xray) for (const mat of m.parts.mats) mat.depthTest = !xray
     }
     const targetOp = xray ? 0.16 : 1
     A.wallMat.opacity += (targetOp - A.wallMat.opacity) * Math.min(1, dt * 8)

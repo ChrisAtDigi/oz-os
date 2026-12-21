@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { T, TAU, WH } from '../config'
+import { createMobKit } from './mobs'
 import type { Painter, Theme } from './themes'
 
 function canvasTex(
@@ -95,13 +96,12 @@ export function createAssets() {
     octGeo: new THREE.OctahedronGeometry(0.34),
     torGeo: new THREE.TorusGeometry(0.3, 0.09, 10, 24),
     ringGeo,
-    mobGeo: new THREE.DodecahedronGeometry(0.5, 0),
-    spikeGeo: new THREE.ConeGeometry(0.1, 0.32, 5),
-    eyeGeo: new THREE.SphereGeometry(0.085, 10, 8),
     rockGeo: new THREE.DodecahedronGeometry(0.2, 0),
     fbGeo: new THREE.SphereGeometry(0.2, 14, 10),
     fbGlowGeo: new THREE.SphereGeometry(0.42, 14, 10),
   }
+
+  const mobKit = createMobKit()
 
   // Theme textures are drawn the first time a floor needs them, then kept.
   const made = new Map<Painter, { map: THREE.CanvasTexture; glow: THREE.CanvasTexture | null }>()
@@ -131,13 +131,14 @@ export function createAssets() {
 
   const dispose = () => {
     for (const v of Object.values(assets)) v.dispose()
+    mobKit.dispose()
     for (const t of made.values()) {
       t.map.dispose()
       t.glow?.dispose()
     }
   }
 
-  return { ...assets, applyTheme, floorRepeat: () => floorRepeat, dispose }
+  return { ...assets, mobKit, applyTheme, floorRepeat: () => floorRepeat, dispose }
 }
 
 export type Assets = ReturnType<typeof createAssets>
