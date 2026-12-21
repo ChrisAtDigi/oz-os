@@ -7,6 +7,7 @@ import { Cards } from './Cards'
 import { ABIL, ABIL_KINDS, PU, TIMED, type AbilityKind, type TimedKind } from './config'
 import { createChompRun, type Card, type ChompRun as Game, type HudEls, type InputKind } from './engine'
 import { Glyph } from './hudParts'
+import { BOX_COLOR } from './render/powerbox'
 import styles from './chomp.module.css'
 
 const MOVE_KEYS: Record<string, InputKind> = {
@@ -31,7 +32,7 @@ interface Swipe {
   done: boolean
 }
 
-/** Chomp Run: roll the orb through the maze, grab coins, find the stairwell before it caves in. */
+/** Chomp Run: roll the orb through the maze, grab coins, find the portal door before it caves in. */
 export function ChompRun(_props: PrototypeProps) {
   const frame = useWindowFrame()
   const reduced = useReducedMotion()
@@ -206,7 +207,7 @@ export function ChompRun(_props: PrototypeProps) {
           <div className={styles.bottom}>
             <div className={styles.effects}>
               {TIMED.map((k) => (
-                <div key={k} ref={chipRef(k)} className={styles.chip} style={{ '--c': PU[k].color } as CSSProperties} hidden>
+                <div key={k} ref={chipRef(k)} className={styles.chip} style={{ '--c': BOX_COLOR[k] } as CSSProperties} hidden>
                   <span>{PU[k].name}</span>
                   <i>
                     <b ref={barRef(k)} />

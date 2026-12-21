@@ -20,6 +20,7 @@ import { bfs, genMaze, isOpen, neighbour, shuffle, type Cell, type Grid } from '
 import { themeForLevel } from './render/themes'
 import { createAssets } from './render/assets'
 import { buildDecor } from './render/decor'
+import { BOX_COLOR } from './render/powerbox'
 import { buildDoorway } from './render/doorway'
 import { createEffects } from './render/effects'
 import { buildMob, mobMix, MOB_KINDS, poseMob, type MobKind, type MobParts } from './render/mobs'
@@ -108,6 +109,7 @@ interface Pickup extends Cell {
   type: PowerUpKind
   group: THREE.Group
   mesh: THREE.Mesh
+  glow: THREE.Sprite
   alive: boolean
   ph: number
 }
@@ -356,18 +358,19 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
       const f = pc[k]
       used.add(`${f.tx},${f.ty}`)
       const type = bag[(Math.random() * bag.length) | 0]
-      const col = new THREE.Color(PU[type].color)
-      const mat = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.8, roughness: 0.3 })
-      const mesh = new THREE.Mesh(type === 'shield' ? A.torGeo : A.octGeo, mat)
-      mesh.userData.own = true
+      const col = new THREE.Color(BOX_COLOR[type])
+      // a glowing box in the power-up's colour, its symbol on every side
+      const mesh = new THREE.Mesh(A.boxKit.geo, A.boxKit.mats[type])
+      const glow = new THREE.Sprite(A.boxKit.glowMats[type])
+      glow.scale.setScalar(1.5)
       const ring = new THREE.Mesh(A.ringGeo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.35, depthWrite: false }))
       ring.userData.own = true
       ring.position.y = 0.02
       const g = new THREE.Group()
-      g.add(mesh, ring)
+      g.add(glow, mesh, ring)
       g.position.set(f.tx * T, 0, f.ty * T)
       lg.add(g)
-      pickups.push({ tx: f.tx, ty: f.ty, type, group: g, mesh, alive: true, ph: Math.random() * TAU })
+      pickups.push({ tx: f.tx, ty: f.ty, type, group: g, mesh, glow, alive: true, ph: Math.random() * TAU })
     }
 
     // mobs
@@ -618,7 +621,7 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
     if (k === 'fireball') shootFireball()
     if (k === 'seek') {
       effects.compass = Math.max(effects.compass, 8)
-      toast('Seeking the stairwell', ABIL.seek.color)
+      toast('Seeking the portal', ABIL.seek.color)
     }
     if (k === 'shell') {
       effects.shell = PU.shell.dur
@@ -858,7 +861,7 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
       if (u.alive && Math.hypot(p.x - u.tx * T, p.z - u.ty * T) < 1.0) {
         u.alive = false
         u.group.visible = false
-        fx.spawn('sparkle', u.tx * T, 0.8, u.ty * T, 1.1, PU[u.type].color)
+        fx.spawn('sparkle', u.tx * T, 0.8, u.ty * T, 1.1, BOX_COLOR[u.type])
         applyPickup(u.type)
       }
     }
@@ -935,9 +938,12 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
     }
     for (const u of pickups)
       if (u.alive) {
-        u.mesh.position.y = 0.8 + Math.sin(time * 2.4 + u.ph) * 0.12
-        u.mesh.rotation.y = time * 1.8
-        u.mesh.rotation.x = u.type === 'shield' ? 0.5 : 0
+        // reduced motion: the box holds still, turned corner-on like the reference
+        u.mesh.position.y = 0.8 + (reduce ? 0 : Math.sin(time * 2.4 + u.ph) * 0.1)
+        u.mesh.rotation.set(0.32, reduce ? Math.PI / 4 : time * 1.2 + u.ph, 0)
+        // the glow sits behind the box as the camera sees it, so it never washes over the front
+        camera.getWorldDirection(u.glow.position).multiplyScalar(0.55)
+        u.glow.position.y += u.mesh.position.y
       }
 
     // mob visuals
@@ -1035,7 +1041,7 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
       }
     for (const u of pickups)
       if (u.alive && inR(u.tx, u.ty)) {
-        c.fillStyle = PU[u.type].color
+        c.fillStyle = BOX_COLOR[u.type]
         c.beginPath()
         c.arc((u.tx - cx) * k, (u.ty - cz) * k, 3.2, 0, TAU)
         c.fill()

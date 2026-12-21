@@ -2,6 +2,7 @@ import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { PU, PU_KINDS } from './config'
 import type { Card } from './engine'
 import { Chevron, Glyph, type Tone } from './hudParts'
+import { BOX_COLOR } from './render/powerbox'
 import styles from './chomp.module.css'
 
 const CATS = ['Gear', 'Skills', 'Magic'] as const
@@ -91,7 +92,7 @@ export function Cards({ card, focused, onStart, onProceed, onResume, onBuy }: Pr
           <div className={styles.eyebrow}>Power-ups and gear</div>
           <div className={styles.legend}>
             {legend.map((k) => (
-              <div key={k} style={{ '--c': PU[k].color } as CSSProperties}>
+              <div key={k} style={{ '--c': BOX_COLOR[k] } as CSSProperties}>
                 <span />
                 <b>{PU[k].name}</b>
                 <em>{PU[k].desc}</em>

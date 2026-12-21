@@ -32,7 +32,7 @@ export const PU: Record<PowerUpKind, PowerUp> = {
   xray: { name: 'X-Ray', desc: 'See through walls, wider map', color: '#5fe3ff', dur: 10, w: 2 },
   magnet: { name: 'Magnet', desc: 'Pulls in nearby coins', color: '#c77dff', dur: 10, w: 2 },
   time: { name: 'Hourglass', desc: '+20 seconds on the clock', color: '#7dff9a', dur: 0, w: 2 },
-  compass: { name: 'Compass', desc: 'Map points to the stairwell', color: '#ffd23f', dur: 12, w: 1 },
+  compass: { name: 'Compass', desc: 'Map points to the portal', color: '#ffd23f', dur: 12, w: 1 },
   shield: { name: 'Shield', desc: 'Gear. Glowing barrier, blocks one hit', color: '#8fb2ff', dur: 0, w: 1 },
   shell: { name: 'Shell', desc: 'Repels mobs', color: '#7ff0ff', dur: 5, w: 0 },
 }

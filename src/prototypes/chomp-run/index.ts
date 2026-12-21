@@ -5,7 +5,7 @@ const manifest: PrototypeManifest = {
   title: 'Chomp Run',
   icon: '🪙',
   category: 'Games',
-  description: 'Roll through a maze for coins and find the stairwell before it caves in',
+  description: 'Roll through a maze for coins and find the portal door before it caves in',
   defaultWidth: 420,
   defaultHeight: 760,
   load: () => import('./ChompRun').then((m) => ({ default: m.ChompRun })),
