@@ -119,14 +119,41 @@ export function createOrb(orbTex: THREE.Texture) {
   shell.visible = false
   pivot.add(shell)
 
-  // gear: cape
-  const capeG = new THREE.PlaneGeometry(0.8, 1.1, 4, 8)
-  capeG.translate(0, -0.55, 0)
-  const capeBase = (capeG.attributes.position.array as Float32Array).slice()
-  const cape = new THREE.Mesh(capeG, new THREE.MeshStandardMaterial({ color: 0xb3263a, emissive: 0x3a0610, side: THREE.DoubleSide, roughness: 0.8 }))
-  cape.position.set(0, 0.42, 0.3)
-  cape.visible = false
-  pivot.add(cape)
+  // gear: cape. A curved cloak round the back of the ball, pinned to a gold
+  // collar just outside it. Each frame the cloth bends towards a resting drape
+  // or, when rolling, streams out behind; any point that would end up inside
+  // the ball is pushed back out to its surface, so it can never clip through.
+  const BALL = 0.55
+  const CLEAR = BALL + 0.05
+  const COLS = 10
+  const ROWS = 8
+  const capeG = new THREE.PlaneGeometry(1, 1, COLS, ROWS)
+  const capeRest: THREE.Vector3[] = []
+  {
+    const pos = capeG.attributes.position as THREE.BufferAttribute
+    for (let i = 0; i < pos.count; i++) {
+      const u = pos.getX(i) + 0.5 // 0..1 across
+      const v = 0.5 - pos.getY(i) // 0 at the collar, 1 at the hem
+      const ang = (u - 0.5) * Math.PI * 0.8 // wraps the back of the ball, leaving its sides showing, centred on the back (+z)
+      const y = 0.36 - v * 0.75
+      const r = Math.max(Math.sqrt(Math.max(0, CLEAR * CLEAR - y * y)), 0.46 + v * 0.16)
+      capeRest.push(new THREE.Vector3(Math.sin(ang) * r, y, Math.cos(ang) * r))
+    }
+  }
+  const capeMat = new THREE.MeshStandardMaterial({ color: 0xb3263a, emissive: 0x3a0610, side: THREE.DoubleSide, roughness: 0.8 })
+  const cape = new THREE.Mesh(capeG, capeMat)
+  const collar = new THREE.Mesh(
+    new THREE.TorusGeometry(0.47, 0.035, 8, 24, Math.PI * 0.9),
+    new THREE.MeshStandardMaterial({ color: 0xffc83d, metalness: 0.6, roughness: 0.3, emissive: 0x7a4a00, emissiveIntensity: 0.6 }),
+  )
+  collar.rotation.set(Math.PI / 2, 0, Math.PI * 0.05)
+  collar.position.y = 0.36
+  const capeRig = new THREE.Group()
+  capeRig.add(cape, collar)
+  capeRig.visible = false
+  pivot.add(capeRig)
+  let capeStream = 0
+  const cp = new THREE.Vector3()
 
   // gear: miner's hat with lamp
   const hat = new THREE.Group()
@@ -193,19 +220,30 @@ export function createOrb(orbTex: THREE.Texture) {
       shellFill.opacity = 0.1 * fade
     }
 
-    cape.visible = look.cape
+    capeRig.visible = look.cape
     if (look.cape) {
-      const a = capeG.attributes.position as THREE.BufferAttribute
-      const b = capeBase
-      const amp = look.moving ? 0.09 : 0.03
+      // how far the cape streams out behind: none at rest, more at turbo
+      const want = look.moving ? (look.turbo ? 1 : 0.75) : 0
+      capeStream += (want - capeStream) * Math.min(1, dt * 5)
+      const pos = capeG.attributes.position as THREE.BufferAttribute
+      const amp = look.reduced ? 0 : look.moving ? 0.07 : 0.025
       const sp = look.moving ? 12 : 3
-      for (let i = 0; i < a.count; i++) {
-        const y = b[i * 3 + 1]
-        a.setZ(i, b[i * 3 + 2] + Math.sin(time * sp + y * 5 + b[i * 3] * 2) * amp * -y)
+      for (let i = 0; i < pos.count; i++) {
+        const rest = capeRest[i]
+        const v = (0.36 - rest.y) / 0.75
+        cp.copy(rest)
+        // stream back and lift, more towards the hem
+        cp.z += capeStream * v * 0.9
+        cp.y += capeStream * v * v * 0.55
+        cp.z += Math.sin(time * sp + v * 5 + rest.x * 3) * amp * v
+        // keep it outside the ball and above the floor
+        const d = cp.length()
+        if (d < CLEAR) cp.multiplyScalar(CLEAR / d)
+        if (cp.y < -BALL + 0.04) cp.y = -BALL + 0.04
+        pos.setXYZ(i, cp.x, cp.y, cp.z)
       }
-      a.needsUpdate = true
-      const targetTilt = look.moving ? -(look.turbo ? 1.35 : 1.05) : -0.3
-      cape.rotation.x += (targetTilt - cape.rotation.x) * Math.min(1, dt * 5)
+      pos.needsUpdate = true
+      capeG.computeVertexNormals()
     }
     hat.visible = look.hat
     charm.visible = look.charm
