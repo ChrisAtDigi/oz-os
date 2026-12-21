@@ -19,6 +19,7 @@ import {
 import { bfs, genMaze, isOpen, neighbour, shuffle, type Cell, type Grid } from './maze'
 import { themeForLevel } from './render/themes'
 import { createAssets } from './render/assets'
+import { createEffects } from './render/effects'
 import { buildMob, mobMix, MOB_KINDS, poseMob, type MobKind, type MobParts } from './render/mobs'
 import { createOrb } from './render/orb'
 
@@ -183,6 +184,7 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
   scene.add(sun)
 
   const A = createAssets()
+  const fx = createEffects(scene)
   const orbParts = createOrb(A.orbTex)
   const orbPivot = orbParts.pivot
   const orb = orbParts.orb
@@ -211,7 +213,7 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
   let pickups: Pickup[] = []
   let mobs: Mob[] = []
   let rocks: Rock[] = []
-  let stairs: Cell & { beam?: THREE.Mesh } = { tx: 1, ty: 1 }
+  let stairs: Cell = { tx: 1, ty: 1 }
   let levelGroup: THREE.Group | null = null
   let timeLeft = 0
   let t = 0
@@ -311,18 +313,13 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
     hole.rotation.x = -Math.PI / 2
     hole.position.y = 0.015
     hole.userData.own = hole.userData.ownGeo = true
-    const beam = new THREE.Mesh(
-      new THREE.CylinderGeometry(T * 0.36, T * 0.36, 1.8, 24, 1, true),
-      new THREE.MeshBasicMaterial({ color: 0x5dff9a, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }),
-    )
-    beam.position.y = 0.9
-    beam.userData.own = beam.userData.ownGeo = true
     // r128 gave 1.5 with a soft linear fade over 8; this inverse-square light lights the same cells.
     const sl = new THREE.PointLight(0x5dff9a, 12, 8, 2)
     sl.position.y = 1.2
-    sg.add(hole, beam, sl)
+    sg.add(hole, sl)
     lg.add(sg)
-    stairs.beam = beam
+    fx.clear()
+    fx.portal(stairs.tx * T, 1.05, stairs.ty * T)
 
     const used = new Set([`1,1`, `${stairs.tx},${stairs.ty}`])
 
@@ -547,6 +544,7 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
   function killMob(m: Mob, msg?: string) {
     m.dead = 7
     m.group.visible = false
+    if (!msg) fx.spawn('poof', m.x, 0.7 * MOB_KINDS[m.kind].scale, m.z, MOB_KINDS[m.kind].scale)
     const prize = 25 * MOB_KINDS[m.kind].score
     addCoins(prize)
     stats.kills++
@@ -620,11 +618,13 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
       if (!done)
         for (const m of mobs)
           if (m.dead <= 0 && Math.hypot(m.x - p.x, m.z - p.z) < 1.0) {
-            killMob(m, 'Fireball! +25')
+            killMob(m, `Fireball! +${25 * MOB_KINDS[m.kind].score}`)
+            fx.spawn('boom', m.x, 0.8, m.z, MOB_KINDS[m.kind].scale)
             done = true
             break
           }
       if (done) {
+        if (f.life > 0 && !open(Math.round(p.x / T), Math.round(p.z / T))) fx.spawn('boom', p.x - f.dx * 0.6, 0.7, p.z - f.dz * 0.6, 0.6)
         scene.remove(f.g)
         fireballs.splice(i, 1)
       }
@@ -771,7 +771,10 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
       }
       moveEntity(m, (2.0 + level * 0.18) * T * MOB_KINDS[m.kind].speed * (scared ? 0.6 : 1), dt, mobArrive)
       const d = Math.hypot(m.x - p.x, m.z - p.z)
-      if (shelled && !scared && d < T * 1.1 && m.lastD !== undefined && d < m.lastD) reverse(m)
+      if (shelled && !scared && d < T * 1.1 && m.lastD !== undefined && d < m.lastD) {
+        reverse(m)
+        fx.spawn('zap', (m.x + p.x) / 2, 0.7, (m.z + p.z) / 2, 0.8, ABIL.shell.color)
+      }
       m.lastD = d
       if (d < 1.1) {
         if (scared) {
@@ -780,6 +783,7 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
           // bubble keeps you safe
         } else if (invuln <= 0) {
           reverse(m)
+          fx.spawn('zap', p.x, 0.6, p.z, shield ? 1 : 0.8, shield ? PU.shield.color : COLOURS.danger)
           if (shield) {
             shield = false
             invuln = 1.5
@@ -809,6 +813,7 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
       if (d < 0.95) {
         c.alive = false
         addCoins(1)
+        fx.spawn('sparkle', c.x, 0.65, c.z, 0.4, COLOURS.gold)
         continue
       }
       if (d < magR) {
@@ -821,6 +826,7 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
       if (u.alive && Math.hypot(p.x - u.tx * T, p.z - u.ty * T) < 1.0) {
         u.alive = false
         u.group.visible = false
+        fx.spawn('sparkle', u.tx * T, 0.8, u.ty * T, 1.1, PU[u.type].color)
         applyPickup(u.type)
       }
     }
@@ -873,6 +879,7 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
   const tmp = new THREE.Object3D()
   function updateCommon(dt: number) {
     const time = performance.now() / 1000
+    fx.update(dt)
     if (coinMesh) {
       const cm = coinMesh
       coins.forEach((c, i) => {
@@ -890,7 +897,6 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
         u.mesh.rotation.y = time * 1.8
         u.mesh.rotation.x = u.type === 'shield' ? 0.5 : 0
       }
-    if (stairs.beam) (stairs.beam.material as THREE.MeshBasicMaterial).opacity = 0.16 + 0.08 * Math.sin(time * 3)
 
     // mob visuals
     const scared = effects.chomp > 0
@@ -1158,6 +1164,7 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
     },
     setReduced(r) {
       reduce = r
+      fx.setReduced(r)
     },
     input,
     cast,
@@ -1200,6 +1207,7 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
       })
       geos.forEach((g) => g.dispose())
       mats.forEach((m) => m.dispose())
+      fx.dispose()
       A.dispose()
       scene.clear()
       renderer.dispose()
