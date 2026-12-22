@@ -47,9 +47,9 @@ describe('Paddock', () => {
 
   it('has no bob class when reduced or not animating', () => {
     const g = emptyGame(3, animals, 0)
-    expect(render(g, false, true)).toContain('bob')
-    expect(render(g, true, true)).not.toContain('bob')
-    expect(render(g, false, false)).not.toContain('bob')
+    expect(render(g, false, true)).toMatch(/class="[^"]*bob/)
+    expect(render(g, true, true)).not.toMatch(/class="[^"]*bob/)
+    expect(render(g, false, false)).not.toMatch(/class="[^"]*bob/)
   })
 
   it('labels every gap with 1-based post coordinates', () => {
@@ -64,5 +64,26 @@ describe('Paddock', () => {
     const g = emptyGame(3, animals, 0)
     expect(render(g, false, true, [4])).toContain('+1')
     expect(render(g, true, true, [4])).not.toContain('+1')
+  })
+
+  it('draws plain fences in the theme text colour and gates in the builder colour', () => {
+    const g = emptyGame(3, animals, 0)
+    const plain = build(g, { dir: 'h', r: 0, c: 0 }, false).game
+    expect(render(plain)).toContain('stroke="var(--color-text)"')
+    const gate = build(g, { dir: 'h', r: 0, c: 0 }, true).game
+    const html = render(gate)
+    expect(html).not.toContain('stroke="var(--color-text)"')
+    expect(html).toContain('#E5533D')
+  })
+
+  it('keeps the +N position at the pen centre (rise is a relative offset)', () => {
+    const g = emptyGame(3, animals, 0)
+    const html = render(g, false, true, [4])
+    // pen 4: row 1, col 1 -> cy = 10 + 1.5*56 = 94; text y = cy - 0.2*56 = 82.8
+    expect(html).toMatch(/<text[^>]*\sy="82\.8/)
+  })
+
+  it('passes the bob duration as a CSS variable, not a literal', () => {
+    expect(render(emptyGame(3, animals, 0))).toContain('--gf-bob-ms:1800ms')
   })
 })

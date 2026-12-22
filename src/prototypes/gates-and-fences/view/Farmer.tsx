@@ -1,19 +1,15 @@
 import { useEffect, useRef } from 'react'
 import { motion, useAnimationControls } from 'framer-motion'
-import { ANIMAL_COLOURS, FARMER_COLOURS, type FarmerColour } from '../config'
+import { ANIMAL_COLOURS, FARMER_COLOURS, HAMMER_SWING, WAVE_SWING, type FarmerColour } from '../config'
 import { useMotion } from '../../../motion'
 
 const O = ANIMAL_COLOURS.outline
 const line = { stroke: O, strokeWidth: 2, vectorEffect: 'non-scaling-stroke' as const, strokeLinejoin: 'round' as const }
 /** px height of the farmer; drawn in a 40 x 56 box with feet at (0, 0). */
 const FARMER_SCALE = 0.72
-const HAMMER_SWING = [0, -50, 12, 0]
-const WAVE_SWING = [0, -35, -10, -35, 0]
-const SWING_TIMES = [0, 0.35, 0.65, 1]
-const WAVE_TIMES = [0, 0.25, 0.5, 0.75, 1]
 
 /** Plays `keyframes` on `rotate` each time `counter` changes (never on mount, never when reduced). */
-function useActionOnChange(counter: number, reduced: boolean, keyframes: number[], times: number[], seconds: number) {
+function useActionOnChange(counter: number, reduced: boolean, swing: { angles: number[]; times: number[] }, seconds: number) {
   const controls = useAnimationControls()
   const first = useRef(true)
   useEffect(() => {
@@ -22,7 +18,7 @@ function useActionOnChange(counter: number, reduced: boolean, keyframes: number[
       return
     }
     if (reduced) return
-    void controls.start({ rotate: keyframes, transition: { duration: seconds, times } })
+    void controls.start({ rotate: swing.angles, transition: { duration: seconds, times: swing.times } })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [counter])
   return controls
@@ -38,14 +34,14 @@ export function Farmer(p: {
 }) {
   const { t } = useMotion()
   const c = FARMER_COLOURS[p.colour]
-  const hammerCtl = useActionOnChange(p.hammer, p.reduced, HAMMER_SWING, SWING_TIMES, t.seconds(p.walkMs))
-  const waveCtl = useActionOnChange(p.wave, p.reduced, WAVE_SWING, WAVE_TIMES, t.seconds(p.walkMs * 2))
+  const hammerCtl = useActionOnChange(p.hammer, p.reduced, HAMMER_SWING, t.seconds(p.walkMs))
+  const waveCtl = useActionOnChange(p.wave, p.reduced, WAVE_SWING, t.seconds(p.walkMs * 2))
   return (
     <motion.g
       data-farmer={p.colour}
       initial={false}
       animate={{ x: p.at.x, y: p.at.y }}
-      transition={p.reduced ? { duration: 0 } : { duration: t.seconds(p.walkMs), ease: 'easeInOut' }}
+      transition={p.reduced ? { duration: 0 } : { ...t.move, duration: t.seconds(p.walkMs) }}
     >
       <g transform={`scale(${FARMER_SCALE}) translate(0 -2)`}>
         <ellipse cx={0} cy={0} rx={13} ry={4} fill={O} opacity={0.18} />

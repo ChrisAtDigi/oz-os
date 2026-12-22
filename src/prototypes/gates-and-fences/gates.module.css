@@ -60,7 +60,7 @@
 .bob {
   transform-box: fill-box;
   transform-origin: 50% 100%;
-  animation: gfBob 1.8s ease-in-out infinite;
+  animation: gfBob var(--gf-bob-ms) var(--ease-in-out) infinite;
 }
 
 @keyframes gfBob {

@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { ANIMAL_COLOURS, ANIMAL_POINTS, FARMER_COLOURS, MIN_CELL_PX, type FarmerColour } from '../config'
+import { ANIMAL_COLOURS, ANIMAL_POINTS, BOB_MS, FARMER_COLOURS, FENCE_POP_FROM, MIN_CELL_PX, type FarmerColour } from '../config'
 import { allGaps, gapKey, type Game, type Gap, type Player } from '../core/board'
 import { gapMid, type Layout } from '../core/geometry'
 import { useMotion } from '../../../motion'
@@ -66,7 +66,7 @@ export function Paddock(p: {
   reduced: boolean
   animate: boolean
 }) {
-  const { t } = useMotion()
+  const { t, timeScale } = useMotion()
   const { game: g, layout: l } = p
   const c = [FARMER_COLOURS[p.colours[0]], FARMER_COLOURS[p.colours[1]]]
   const w = l.cell * FENCE_FRACTION
@@ -77,7 +77,12 @@ export function Paddock(p: {
   for (let r = 0; r <= g.n; r++) for (let cc = 0; cc <= g.n; cc++) posts.push({ r, c: cc })
 
   return (
-    <svg className={styles.paddock} role="group" aria-label="Paddock">
+    <svg
+      className={styles.paddock}
+      role="group"
+      aria-label="Paddock"
+      style={{ ['--gf-bob-ms' as string]: `${BOB_MS * timeScale}ms` }}
+    >
       <defs>
         <pattern id="gf-dots" width={10} height={10} patternUnits="userSpaceOnUse">
           <circle cx={5} cy={5} r={1.8} fill={c[0]} opacity={0.55} />
@@ -117,9 +122,9 @@ export function Paddock(p: {
                 x={cx}
                 y={cy - l.cell * 0.2}
                 fontSize={l.cell * POINTS_FRACTION}
-                initial={{ y: cy - l.cell * 0.2, opacity: 1, scale: 0.6 }}
-                animate={{ y: cy - l.cell * 0.2 - FLOAT_RISE_PX, opacity: 0, scale: 1 }}
-                transition={{ ...t.slow, scale: t.spring.bouncy }}
+                initial={{ y: 0, opacity: 1 }}
+                animate={{ y: -FLOAT_RISE_PX, opacity: 0 }}
+                transition={t.slow}
               >
                 +{ANIMAL_POINTS[kind]}
               </motion.text>
@@ -134,13 +139,19 @@ export function Paddock(p: {
         if (!fence) return null
         const e = gapEnds(l, gap)
         return (
-          <motion.g key={`f${key}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={fade}>
+          <motion.g
+            key={`f${key}`}
+            style={{ originX: 0.5, originY: 0.5 }}
+            initial={p.reduced ? { opacity: 0 } : { opacity: 0, scale: FENCE_POP_FROM }}
+            animate={p.reduced ? { opacity: 1 } : { opacity: 1, scale: 1 }}
+            transition={p.reduced ? t.fast : { opacity: t.fast, scale: t.spring.bouncy }}
+          >
             {fence.gate ? (
               <GateMark l={l} g={gap} colour={c[fence.by]} />
             ) : (
               <>
                 <line className={styles.fence} {...e} stroke={ANIMAL_COLOURS.outline} strokeWidth={w + 4} />
-                <line className={styles.fence} {...e} stroke={c[fence.by]} strokeWidth={w} />
+                <line className={styles.fence} {...e} stroke="var(--color-text)" strokeWidth={w} />
               </>
             )}
           </motion.g>
