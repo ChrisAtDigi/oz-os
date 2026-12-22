@@ -19,6 +19,9 @@ interface Props {
   /** The ball's current skin, and how to change it. */
   skin: SkinId
   onSkin(id: SkinId): void
+  /** Auto-roll on or off, and how to change it (shown on the pause card). */
+  autoRoll: boolean
+  onAutoRoll(on: boolean): void
 }
 
 const legend = PU_KINDS.filter((k) => PU[k].w > 0)
@@ -68,7 +71,7 @@ function SkinPicker({ skin, onSkin }: { skin: SkinId; onSkin(id: SkinId): void }
   )
 }
 
-export function Cards({ card, focused, onStart, onProceed, onResume, onBuy, skin, onSkin }: Props) {
+export function Cards({ card, focused, onStart, onProceed, onResume, onBuy, skin, onSkin, autoRoll, onAutoRoll }: Props) {
   const go = useRef<HTMLButtonElement>(null)
   const box = useRef<HTMLDivElement>(null)
   const shownKind = useRef<Card['kind'] | null>(null)
@@ -244,6 +247,22 @@ export function Cards({ card, focused, onStart, onProceed, onResume, onBuy, skin
           <p>
             Level {card.level} · {card.secs} seconds left
           </p>
+          <div className={styles.toggleRow}>
+            <span>
+              <b>Auto-roll</b>
+              <em>{autoRoll ? 'The ball keeps rolling on its own.' : 'Hold and drag up to roll. Drag further to go faster.'}</em>
+            </span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={autoRoll}
+              aria-label="Auto-roll"
+              className={styles.toggle}
+              onClick={() => onAutoRoll(!autoRoll)}
+            >
+              <i />
+            </button>
+          </div>
         </>
       )
       break

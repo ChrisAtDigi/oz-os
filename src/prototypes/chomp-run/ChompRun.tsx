@@ -5,6 +5,7 @@ import { useWindowFrame } from '../../os/WindowManager/WindowContext'
 import { usePauseRequest } from '../../os/WindowManager/usePauseRequest'
 import type { PrototypeProps } from '../manifest'
 import { Cards } from './Cards'
+import { DEAD_ZONE, fullDrag, loadAutoRoll, saveAutoRoll, throttleFromDrag } from './controls'
 import { ABIL, ABIL_KINDS, PU, TIMED, type AbilityKind, type TimedKind } from './config'
 import { createChompRun, type Card, type ChompRun as Game, type HudEls, type InputKind } from './engine'
 import { Glyph } from './hudParts'
@@ -32,6 +33,9 @@ interface Swipe {
   x: number
   y: number
   done: boolean
+  /** Hold-and-drag (auto-roll off): where a sideways turn was last taken, and whether this hold turned around. */
+  ox: number
+  reversed: boolean
 }
 
 /** Chomp Run: roll the orb through the maze, grab coins, find the portal door before it caves in. */
@@ -48,6 +52,7 @@ export function ChompRun(_props: PrototypeProps) {
   const [card, setCard] = useState<Card | null>(null)
   const [failed, setFailed] = useState(false)
   const [skin, setSkin] = useState<SkinId>(loadSkin)
+  const [autoRoll, setAutoRoll] = useState(loadAutoRoll)
 
   // Build the game once; tear it down when the window closes.
   useEffect(() => {
@@ -80,6 +85,15 @@ export function ChompRun(_props: PrototypeProps) {
     saveSkin(id)
   }
 
+  // Auto-roll on or off, now and whenever the player flips it; the choice is kept on this device.
+  useEffect(() => {
+    game.current?.setAutoRoll(autoRoll)
+  }, [autoRoll, failed])
+  const pickAutoRoll = (on: boolean) => {
+    setAutoRoll(on)
+    saveAutoRoll(on)
+  }
+
   useEffect(() => {
     game.current?.resize(frame.width, frame.height)
   }, [frame.width, frame.height, failed])
@@ -109,10 +123,16 @@ export function ChompRun(_props: PrototypeProps) {
     if (move) {
       event.preventDefault()
       g.input(move)
+      // with auto-roll off, holding forward is the throttle
+      if (move === 'fwd' && !autoRoll) g.setThrottle(1)
     }
     const ability = CAST_KEYS[k]
     if (ability) g.cast(ability)
     if (k === 'p' || k === 'escape') g.pause()
+  }
+
+  const onKeyUp = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!autoRoll && MOVE_KEYS[event.key.toLowerCase()] === 'fwd') game.current?.setThrottle(0)
   }
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
@@ -120,13 +140,15 @@ export function ChompRun(_props: PrototypeProps) {
     if (!g || (event.target as HTMLElement).closest('button') || g.cardOpen()) return
     if (swipe.current) return
     root.current?.focus()
-    swipe.current = { id: event.pointerId, x: event.clientX, y: event.clientY, done: false }
+    swipe.current = { id: event.pointerId, x: event.clientX, y: event.clientY, done: false, ox: event.clientX, reversed: false }
     event.currentTarget.setPointerCapture?.(event.pointerId)
   }
 
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     const sw = swipe.current
-    if (!sw || sw.done || sw.id !== event.pointerId) return
+    if (!sw || sw.id !== event.pointerId) return
+    if (!autoRoll) return drag(sw, event)
+    if (sw.done) return
     const dx = event.clientX - sw.x
     const dy = event.clientY - sw.y
     if (Math.hypot(dx, dy) > SWIPE) {
@@ -136,15 +158,40 @@ export function ChompRun(_props: PrototypeProps) {
     }
   }
 
+  /** Hold and drag (auto-roll off): up is the throttle, further is faster; sideways turns; a pull down turns around. */
+  const drag = (sw: Swipe, event: PointerEvent<HTMLDivElement>) => {
+    const g = game.current
+    if (!g) return
+    const sx = event.clientX - sw.ox
+    const dy = event.clientY - sw.y
+    if (Math.abs(sx) > SWIPE && Math.abs(sx) > Math.abs(event.clientY - sw.y) * 0.6) {
+      g.input(sx < 0 ? 'left' : 'right')
+      sw.ox = event.clientX
+    }
+    if (!sw.reversed && dy > SWIPE && dy > Math.abs(event.clientX - sw.x)) {
+      g.input('back')
+      sw.reversed = true
+      // carry on from here: pushing up again from this point drives the new way
+      sw.y = event.clientY
+      return
+    }
+    const push = sw.reversed ? sw.y - event.clientY : -dy
+    const t = throttleFromDrag(Math.max(0, push), fullDrag(frame.height))
+    if (t > 0 && Math.max(0, push) > DEAD_ZONE) g.input('fwd')
+    g.setThrottle(t)
+  }
+
   const onPointerUp = (event: PointerEvent<HTMLDivElement>) => {
     const sw = swipe.current
     if (!sw || sw.id !== event.pointerId) return
     swipe.current = null
-    if (!sw.done) game.current?.input('fwd')
+    if (!autoRoll) game.current?.setThrottle(0)
+    else if (!sw.done) game.current?.input('fwd')
   }
 
   const onPointerCancel = () => {
     swipe.current = null
+    game.current?.setThrottle(0)
   }
 
   /** Run a card's action, then give the keyboard back to the game. */
@@ -171,6 +218,7 @@ export function ChompRun(_props: PrototypeProps) {
       className={styles.root}
       tabIndex={0}
       onKeyDown={onKeyDown}
+      onKeyUp={onKeyUp}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
@@ -249,7 +297,9 @@ export function ChompRun(_props: PrototypeProps) {
             </div>
           </div>
           <div ref={(el) => void (el && (els.current.hint = el))} className={styles.hint} hidden>
-            Swipe left or right to turn at the next junction. Swipe down to turn around.
+            {autoRoll
+              ? 'Swipe left or right to turn at the next junction. Swipe down to turn around.'
+              : 'Hold and drag up to roll: drag further to go faster. Drag left or right to turn.'}
           </div>
           <div ref={(el) => void (el && (els.current.toast = el))} className={styles.toast} />
           {card && (
@@ -262,6 +312,8 @@ export function ChompRun(_props: PrototypeProps) {
               onBuy={(i) => game.current?.buy(i)}
               skin={skin}
               onSkin={pickSkin}
+              autoRoll={autoRoll}
+              onAutoRoll={pickAutoRoll}
             />
           )}
         </>

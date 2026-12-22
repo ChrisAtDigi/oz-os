@@ -26,6 +26,7 @@ import { buildDoorway } from './render/doorway'
 import { createEffects } from './render/effects'
 import { buildMob, mobMix, MOB_KINDS, poseMob, type MobKind, type MobParts } from './render/mobs'
 import { createOrb } from './render/orb'
+import { easeThrottle } from './controls'
 import { createPauldrons } from './render/armour'
 import { createWeapon } from './render/weapons'
 import {
@@ -89,6 +90,10 @@ export interface ChompRun {
   setReduced(reduced: boolean): void
   input(kind: InputKind): void
   cast(k: AbilityKind): void
+  /** Auto-roll on (the ball keeps rolling) or off (it rolls only while driven). */
+  setAutoRoll(on: boolean): void
+  /** With auto-roll off: how hard the player is pushing, 0 (let go) to 1 (full speed). */
+  setThrottle(v: number): void
   /** Pause if playing; anything else is left alone. */
   pause(): void
   resume(): void
@@ -241,6 +246,10 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
   let cracked = false
   /** Seconds until the weapon can swing again. */
   let swingCd = 0
+  /** Auto-roll, and with it off the push asked for and the speed actually reached (0 to 1). */
+  let autoRoll = true
+  let throttle = 0
+  let drive = 0
   let wallet = 0
   let earned = 0
   let best = loadBest()
@@ -467,6 +476,7 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
     lives = run.maxLives
     cracked = false
     swingCd = 0
+    throttle = drive = 0
     if (run.shieldRegen) shield = true
     clearRocks()
     clearFireballs()
@@ -883,15 +893,18 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
     for (const k of TIMED) effects[k] = Math.max(0, effects[k] - dt)
     invuln = Math.max(0, invuln - dt)
     for (const k of ABIL_KINDS) cd[k] = Math.max(0, cd[k] - dt)
+    // with auto-roll off, the ball goes only as fast as the player pushes
+    drive = autoRoll ? 1 : easeThrottle(drive, throttle, dt)
+    // a queued turn waits while the ball is held still, and runs out only while it rolls
     if (player.queue !== null) {
-      player.queueT -= dt
+      player.queueT -= dt * drive
       if (player.queueT <= 0) player.queue = null
     }
 
     const p = player
     const px0 = p.x
     const pz0 = p.z
-    const speed = 3.4 * T * (1 + 0.08 * run.speedRank) * (run.gear.cape ? 1.1 : 1) * (effects.turbo > 0 ? 1.9 : 1)
+    const speed = 3.4 * T * (1 + 0.08 * run.speedRank) * (run.gear.cape ? 1.1 : 1) * (effects.turbo > 0 ? 1.9 : 1) * drive
     moveEntity(p, speed, dt, playerArrive)
     if (!playing()) return
     roll += Math.hypot(p.x - px0, p.z - pz0) / 0.55
@@ -1005,7 +1018,7 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
     camera.position.set(p.x + Math.sin(camYaw) * back + sx, up + sy, p.z + Math.cos(camYaw) * back)
     camera.lookAt(p.x - Math.sin(camYaw) * 2.6, 0.3, p.z - Math.cos(camYaw) * 2.6)
     orbParts.update(dt, {
-      moving: !!player.target && (state === 'play' || state === 'collapse'),
+      moving: !!player.target && drive > 0.05 && (state === 'play' || state === 'collapse'),
       shield,
       chomp: effects.chomp > 0,
       turbo: effects.turbo > 0,
@@ -1292,6 +1305,7 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
   function pause() {
     if (state !== 'play') return
     state = 'paused'
+    throttle = drive = 0
     onCard({ kind: 'paused', level, secs: Math.ceil(timeLeft) })
   }
 
@@ -1309,6 +1323,8 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
         wallet = coins
         showShop()
       },
+      /** Where the ball is and how hard it is being driven. */
+      where: () => ({ x: player.x, z: player.z, drive, throttle }),
     }
   }
 
@@ -1356,6 +1372,13 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
       }
     },
     buy,
+    setAutoRoll(on) {
+      autoRoll = on
+      throttle = drive = 0
+    },
+    setThrottle(v) {
+      throttle = Math.min(1, Math.max(0, v))
+    },
     cardOpen: () => state !== 'play' && state !== 'collapse',
     setSkin: (id) => orbParts.setSkin(id),
     dispose() {
