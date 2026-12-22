@@ -27,7 +27,7 @@ Last updated: 2026-12-22.
 1. **Take the tokens.** Copy `tokens.css` into the project (or import it), then set `data-theme` and `data-vibe` on `<html>`. Without them you get Cotton Cherry and GNOME Cards. Use `tokens.json` if the project needs the theme list in code (a picker, a light/dark pair lookup).
 2. **Build against the contract, not the values.** Components read only the variables listed in [themes.md §1](themes.md#1-the-token-contract). Never a raw colour, duration or curve. Then any OZ theme drops in.
 3. **Read the topic file before building that kind of thing:** colour before choosing any colour, ui-elements before building a control, effects before animating, ux-laws before laying out a screen.
-4. **Copy the patterns, not the files.** OZ's components are React + CSS Modules; the docs give each element's sizes, tokens and states so they can be rebuilt in any stack. Paths like `src/os/Dock/Dock.tsx` point at the reference implementation in this repo.
+4. **Copy the patterns, not the files.** OZ's components are React + CSS Modules; the docs give each element's sizes, tokens and states so they can be rebuilt in any stack. Paths like `src/os/Dock/Dock.tsx` point at the reference implementation in this repo. To port a motion effect, follow [effects.md §6](effects.md#6-motion-lab-catalogue): every card and hero lists its source folder.
 5. **Keep the rules that matter most:**
    - Tokens only: no raw colours, durations or easing curves in components.
    - Text in the accent colour uses `var(--color-accent-text, var(--color-accent))`; text on an accent fill uses `var(--color-on-accent, var(--color-bg))`.
@@ -61,6 +61,7 @@ Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-22 | effects.md: every Motion Lab card and hero now names its source folder, plus steps for porting an effect to another project ([§6](effects.md#6-motion-lab-catalogue)). |
 | 2026-12-22 | Added tablet mode: an Auto/Tablet/Desktop device setting, full-screen windows with 44px tap targets, and a liquid nav bar with Back, Home, an open-windows switcher and Pause for games ([ui-elements.md §10](ui-elements.md#10-tablet-mode), [ux-laws.md](ux-laws.md#fittss-law-big-close-targets-are-faster)). |
 | 2026-12-21 | Added the Colour pulse desktop background: slow-breathing glows of the theme's secondary and accent colours, light or dark with the theme ([effects.md §3a](effects.md#3a-colour-pulse-desktop-background)). |
 | 2026-12-21 | Folder created. Covers the shell, seven themes (including Ember Clay light and dark), four vibes, the Control Center, the fluid grid desktop background (light and dark), the hero effects and the Motion Lab. Token files generated from code. |
