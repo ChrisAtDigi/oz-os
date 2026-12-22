@@ -14,6 +14,93 @@ export const LIGHT = {
   orbHat: { intensity: 24, distance: 22 },
 }
 
+/*
+ * The Galaxy skin is a window, not a paint job. Its fragment shader looks
+ * through the ball into a sky that is fixed to the world: the view ray is bent
+ * as if through glass at three depths, so the far nebula, the mid stars and
+ * the near stars slide past each other as the ball rolls and the camera moves.
+ * The ball spins; the sky inside it does not.
+ */
+const GALAXY_GLSL = /* glsl */ `
+uniform float uGalaxy;
+uniform float uTime;
+uniform float uBoost;
+uniform vec3 uPos;
+float gHash(vec3 p) {
+  p = fract(p * 0.3183099 + 0.1);
+  p *= 17.0;
+  return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+float gNoise(vec3 x) {
+  vec3 i = floor(x);
+  vec3 f = fract(x);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(mix(gHash(i), gHash(i + vec3(1.0, 0.0, 0.0)), f.x),
+        mix(gHash(i + vec3(0.0, 1.0, 0.0)), gHash(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
+    mix(mix(gHash(i + vec3(0.0, 0.0, 1.0)), gHash(i + vec3(1.0, 0.0, 1.0)), f.x),
+        mix(gHash(i + vec3(0.0, 1.0, 1.0)), gHash(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z);
+}
+float gFbm(vec3 p) {
+  float v = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < 5; i++) {
+    v += a * gNoise(p);
+    p = p * 2.03 + vec3(1.7, 9.2, 3.1);
+    a *= 0.5;
+  }
+  return v;
+}
+// one layer of stars: a few cells of a 3D grid hold a star each
+vec3 gStars(vec3 d, float scale, float density, float size) {
+  vec3 p = d * scale;
+  vec3 c = floor(p);
+  vec3 f = fract(p);
+  float h = gHash(c);
+  if (h > density) return vec3(0.0);
+  vec3 at = vec3(gHash(c + 3.1), gHash(c + 7.7), gHash(c + 1.3)) * 0.6 + 0.2;
+  float r = length(f - at);
+  float twinkle = 0.65 + 0.35 * sin(uTime * (1.5 + h * 9.0) + h * 40.0);
+  float core = smoothstep(size, 0.0, r);
+  float halo = smoothstep(size * 4.0, 0.0, r) * 0.25;
+  vec3 tint = mix(vec3(0.75, 0.85, 1.0), vec3(1.0, 0.82, 0.7), gHash(c + 5.5));
+  return tint * (core + halo) * twinkle;
+}
+vec3 galaxyColour(vec3 I, vec3 N) {
+  // the view ray bent through the glass, more for nearer layers, turned into world space
+  vec3 far = normalize((vec4(-I - N * 0.7, 0.0) * viewMatrix).xyz);
+  vec3 mid = normalize((vec4(-I - N * 1.1, 0.0) * viewMatrix).xyz);
+  vec3 near = normalize((vec4(-I - N * 1.8, 0.0) * viewMatrix).xyz);
+  // the whole sky turns, slowly
+  float a = uTime * 0.05;
+  mat2 spin = mat2(cos(a), -sin(a), sin(a), cos(a));
+  far.xz = spin * far.xz;
+  mid.xz = spin * mid.xz;
+  near.xz = spin * near.xz;
+  // a tilted milky band with a bright heart
+  vec3 bandN = normalize(vec3(0.9, 0.25, 0.4));
+  float band = exp(-pow(dot(far, bandN) * 3.0, 2.0));
+  vec3 q = far * 6.0 + uPos * 0.01;
+  float n = gFbm(q + vec3(0.0, uTime * 0.02, 0.0));
+  float m = gFbm(q * 1.7 + vec3(5.2, 1.3, 8.4));
+  vec3 col = vec3(0.012, 0.008, 0.04);
+  col += mix(vec3(0.32, 0.06, 0.5), vec3(0.95, 0.25, 0.55), m) * smoothstep(0.42, 0.9, n) * (0.25 + band * 1.6);
+  col += vec3(0.08, 0.25, 0.75) * pow(gFbm(q * 0.8 + 11.0), 4.0) * 0.9;
+  // dust lanes cut dark threads through the band
+  col *= 1.0 - smoothstep(0.55, 0.75, gFbm(q * 3.1 + 2.0)) * band * 0.75;
+  float heart = pow(max(dot(far, normalize(vec3(0.15, -0.85, -0.5))), 0.0), 10.0);
+  col += vec3(1.0, 0.8, 0.6) * heart * band * 2.2;
+  // stars at three depths, each drifting its own amount as the ball travels
+  col += gStars(far + uPos * 0.002, 30.0, 0.3, 0.1) * 0.8;
+  col += gStars(mid + uPos * 0.008, 16.0, 0.2, 0.09) * (0.9 + band);
+  col += gStars(near + uPos * 0.025, 8.0, 0.12, 0.07) * 1.6;
+  // a thin bright rim where the glass turns away
+  float rim = pow(1.0 - max(dot(I, N), 0.0), 3.0);
+  col += vec3(0.45, 0.35, 1.0) * rim * 0.35;
+  return col;
+}
+`
+
 /** What the orb needs to know each frame to dress itself. */
 export interface OrbLook {
   moving: boolean
@@ -35,6 +122,24 @@ export function createOrb(orbTex: THREE.Texture) {
   const orbMat = new THREE.MeshStandardMaterial({ map: orbTex, emissive: 0xffb400, emissiveIntensity: 0.45, roughness: 0.4 })
   const orb = new THREE.Mesh(new THREE.SphereGeometry(0.55, 32, 20), orbMat)
   pivot.add(orb)
+  // the galaxy window, off until the Galaxy skin is worn
+  const galaxy = { uGalaxy: { value: 0 }, uTime: { value: 0 }, uBoost: { value: 1 }, uPos: { value: new THREE.Vector3() } }
+  orbMat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, galaxy)
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\n${GALAXY_GLSL}`)
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        if (uGalaxy > 0.5) {
+          vec3 gI = normalize(vViewPosition);
+          vec3 gN = normalize(normal);
+          totalEmissiveRadiance = galaxyColour(gI, gN) * uBoost;
+          diffuseColor.rgb *= 0.06;
+        }`,
+      )
+  }
+  orbMat.customProgramCacheKey = () => 'chomp-orb-galaxy'
   const light = new THREE.PointLight(0xffc94a, LIGHT.orb.intensity, LIGHT.orb.distance, 2)
   light.position.set(0, 1.3, 0)
   pivot.add(light)
@@ -53,17 +158,28 @@ export function createOrb(orbTex: THREE.Texture) {
     const skin = skinById(id)
     for (const t of skinMaps) t.dispose()
     skinMaps = []
+    orbMat.bumpMap = null
     if (skin.id === 'classic') {
       orbMat.map = orbTex
       orbMat.emissiveMap = null
     } else {
-      const { color, glow } = paintSkin(skin.id)
+      const { color, glow, height } = paintSkin(skin.id)
       const map = toTex(color)
       const glowMap = glow ? toTex(glow) : null
       skinMaps = glowMap ? [map, glowMap] : [map]
       orbMat.map = map
       orbMat.emissiveMap = glowMap ?? map
+      if (height) {
+        // the height map is data, not colour
+        const bump = new THREE.CanvasTexture(height)
+        bump.colorSpace = THREE.NoColorSpace
+        bump.anisotropy = 4
+        skinMaps.push(bump)
+        orbMat.bumpMap = bump
+        orbMat.bumpScale = skin.bump
+      }
     }
+    galaxy.uGalaxy.value = skin.shader === 'galaxy' ? 1 : 0
     orbMat.emissive.setHex(skin.emissive)
     orbMat.roughness = skin.roughness
     orbMat.metalness = skin.metalness
@@ -214,6 +330,8 @@ export function createOrb(orbTex: THREE.Texture) {
   /** Animate the power-up and gear dressing for this frame. */
   const update = (dt: number, look: OrbLook) => {
     const time = performance.now() / 1000
+    if (!look.reduced) galaxy.uTime.value += dt
+    galaxy.uPos.value.copy(pivot.position)
     shield.visible = look.shield
     if (look.shield) {
       shield.scale.setScalar(1 + Math.sin(time * 4) * 0.035)
@@ -240,6 +358,7 @@ export function createOrb(orbTex: THREE.Texture) {
       }
     }
     orbMat.emissiveIntensity = fast ? baseGlow * 1.9 : baseGlow
+    galaxy.uBoost.value = fast ? 1.6 : 1
 
     magnet.visible = look.magnet
     if (look.magnet) {

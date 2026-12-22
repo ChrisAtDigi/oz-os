@@ -354,56 +354,134 @@ function squirtPistol(): THREE.Group {
 }
 
 /**
- * The Tidal Blaster, barrel forward (-z): a chunky silver body with a see-through tank of
- * sloshing water down its side, a ribbed dark grip, a vented muzzle and coiled hoses.
+ * The Tidal Blaster, barrel forward (-z), built to match the pauldrons and the Flaming Sword:
+ * a hexagonal gunmetal barrel bound in steel bands and rivets, a maw of bone fangs round a
+ * glowing muzzle, a caged glass tank of churning sea-glow on top, a row of bone spikes down
+ * its spine, a banded grip and a spiked stock, with dark hoses clamped in steel.
  */
-function tidalBlaster(): { g: THREE.Group; water: THREE.Mesh } {
+function tidalBlaster(): { g: THREE.Group; water: THREE.Mesh; core: THREE.MeshBasicMaterial; bubbles: THREE.Mesh[] } {
   const g = new THREE.Group()
-  const silver = std(0xc9ced6, { metalness: 0.6, roughness: 0.35 })
-  const dark = std(0x34383f, { roughness: 0.6 })
-  const hoseM = std(0x8fd4f0, { roughness: 0.4 })
-  const glass = new THREE.MeshStandardMaterial({ color: 0xbfe8ff, transparent: true, opacity: 0.35, roughness: 0.1, depthWrite: false })
-  const waterM = new THREE.MeshBasicMaterial({ color: 0x2f9be8 })
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.7, 12), silver)
-  body.rotation.x = Math.PI / 2
-  body.position.set(0, 0.45, 0)
-  const muzzle = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.14, 0.16, 12), silver)
-  muzzle.rotation.x = Math.PI / 2
-  muzzle.position.set(0, 0.45, -0.42)
-  const vent = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.02, 12), dark)
-  vent.rotation.x = Math.PI / 2
-  vent.position.set(0, 0.45, -0.505)
-  g.add(body, muzzle, vent)
-  // the tank: a glass tube along the top, with water inside that sloshes
-  const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.4, 10), glass)
-  tank.rotation.x = Math.PI / 2
-  tank.position.set(0, 0.6, -0.05)
-  const water = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.38, 10), waterM)
-  water.rotation.x = Math.PI / 2
-  water.position.set(0, 0.585, -0.05)
-  water.scale.set(1, 1, 0.7)
-  g.add(water, tank)
-  // ribbed forward grip under the barrel
-  for (let i = 0; i < 6; i++) {
-    const rib = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.025, 5, 12), dark)
-    rib.position.set(0, 0.36, -0.2 + i * 0.05)
-    g.add(rib)
+  const gunmetal = std(0x24262b, { metalness: 0.45, roughness: 0.6 })
+  const steel = std(0x6d6a66, { metalness: 0.6, roughness: 0.4 })
+  const bone = std(0xe8e0cc, { roughness: 0.55 })
+  const rubber = std(0x15161a, { roughness: 0.9 })
+  const glass = new THREE.MeshStandardMaterial({ color: 0xbfe8ff, transparent: true, opacity: 0.28, roughness: 0.05, depthWrite: false })
+  const core = new THREE.MeshBasicMaterial({ color: 0x3fd8ff })
+  const deep = new THREE.MeshBasicMaterial({ color: 0x0f6fd0 })
+  const Y = 0.45
+
+  // the barrel: six-sided, with steel bands and rivets
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.15, 0.74, 6), gunmetal)
+  barrel.rotation.x = Math.PI / 2
+  barrel.position.set(0, Y, 0)
+  g.add(barrel)
+  const bandG = new THREE.CylinderGeometry(0.162, 0.162, 0.05, 6)
+  const rivetG = new THREE.IcosahedronGeometry(0.018, 0)
+  for (const z of [-0.26, 0.02, 0.3]) {
+    const band = new THREE.Mesh(bandG, steel)
+    band.rotation.x = Math.PI / 2
+    band.position.set(0, Y, z)
+    g.add(band)
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * TAU + Math.PI / 6
+      const rv = new THREE.Mesh(rivetG, steel)
+      rv.position.set(Math.cos(a) * 0.168, Y + Math.sin(a) * 0.168, z)
+      g.add(rv)
+    }
   }
-  const grip = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.32, 0.14), dark)
-  grip.position.set(0, 0.22, 0.25)
+
+  // the muzzle: a flared steel mouth, glowing inside, ringed with bone fangs pointing forward
+  const mouth = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.15, 0.14, 8, 1, true), steel)
+  mouth.rotation.x = -Math.PI / 2
+  mouth.position.set(0, Y, -0.43)
+  const glowDisc = new THREE.Mesh(new THREE.CircleGeometry(0.15, 16), core)
+  glowDisc.position.set(0, Y, -0.47)
+  glowDisc.rotation.y = Math.PI
+  const throat = new THREE.Mesh(new THREE.CircleGeometry(0.08, 12), deep)
+  throat.position.set(0, Y, -0.475)
+  throat.rotation.y = Math.PI
+  g.add(mouth, glowDisc, throat)
+  const fangG = new THREE.ConeGeometry(0.03, 0.17, 5)
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * TAU
+    const fang = new THREE.Mesh(fangG, bone)
+    // forward and a little inward, like a maw
+    fang.position.set(Math.cos(a) * 0.19, Y + Math.sin(a) * 0.19, -0.56)
+    fang.rotation.x = -Math.PI / 2
+    fang.rotation.y = -Math.cos(a) * 0.25
+    fang.rotation.z = Math.sin(a) * 0.25
+    g.add(fang)
+  }
+
+  // the tank: a glass tube of churning glow on top, caged in steel straps
+  const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.44, 12), glass)
+  tank.rotation.x = Math.PI / 2
+  tank.position.set(0, Y + 0.2, -0.02)
+  const water = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.072, 0.42, 12), core)
+  water.rotation.x = Math.PI / 2
+  water.position.set(0, Y + 0.19, -0.02)
+  g.add(water, tank)
+  const bubbles: THREE.Mesh[] = []
+  const bubbleG = new THREE.SphereGeometry(0.018, 6, 4)
+  const bubbleM = new THREE.MeshBasicMaterial({ color: 0xe8fbff })
+  for (let k = 0; k < 5; k++) {
+    const bub = new THREE.Mesh(bubbleG, bubbleM)
+    // a resting place, for reduced motion, where the bubbles hold still
+    bub.position.set(0, Y + 0.17, -0.2 + k * 0.09)
+    bubbles.push(bub)
+    g.add(bub)
+  }
+  for (const z of [-0.2, -0.02, 0.16]) {
+    const strap = new THREE.Mesh(new THREE.TorusGeometry(0.098, 0.014, 4, 12), steel)
+    strap.position.set(0, Y + 0.2, z)
+    g.add(strap)
+  }
+
+  // bone spikes down the spine, behind the tank, leaning back
+  const spineG = new THREE.ConeGeometry(0.035, 0.2, 5)
+  for (let k = 0; k < 3; k++) {
+    const sp = new THREE.Mesh(spineG, bone)
+    sp.position.set(0, Y + 0.2, 0.24 + k * 0.08)
+    sp.rotation.x = 0.55
+    sp.scale.setScalar(1 - k * 0.18)
+    g.add(sp)
+  }
+
+  // grip, trigger guard and a stock ending in a spike
+  const grip = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.32, 0.14), rubber)
+  grip.position.set(0, Y - 0.22, 0.22)
   grip.rotation.x = -0.35
   g.add(grip)
-  // two hoses looping from the back of the body over to the tank
+  for (const y of [-0.16, -0.24, -0.32]) {
+    const ring = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.022, 0.155), steel)
+    ring.position.set(0, Y + y, 0.22 + (y + 0.16) * -0.36)
+    ring.rotation.x = -0.35
+    g.add(ring)
+  }
+  const guard = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.012, 4, 10, Math.PI), steel)
+  guard.rotation.y = Math.PI / 2
+  guard.position.set(0, Y - 0.13, 0.08)
+  const stock = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.14, 0.22), gunmetal)
+  stock.position.set(0, Y - 0.02, 0.47)
+  const stockSpike = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.16, 5), bone)
+  stockSpike.position.set(0, Y - 0.02, 0.65)
+  stockSpike.rotation.x = Math.PI / 2
+  g.add(guard, stock, stockSpike)
+
+  // two dark hoses from the stock round to the tank, clamped in steel
   for (const side of [-1, 1]) {
     const curve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(side * 0.06, 0.52, 0.33),
-      new THREE.Vector3(side * 0.16, 0.78, 0.3),
-      new THREE.Vector3(side * 0.12, 0.82, 0.1),
-      new THREE.Vector3(side * 0.04, 0.66, 0.1),
+      new THREE.Vector3(side * 0.06, Y + 0.04, 0.5),
+      new THREE.Vector3(side * 0.2, Y + 0.22, 0.42),
+      new THREE.Vector3(side * 0.16, Y + 0.34, 0.2),
+      new THREE.Vector3(side * 0.07, Y + 0.24, 0.12),
     ])
-    g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 14, 0.022, 5), hoseM))
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 16, 0.024, 6), rubber))
+    const clamp = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.04, 6), steel)
+    clamp.position.copy(curve.getPoint(0.55))
+    g.add(clamp)
   }
-  return { g, water }
+  return { g, water, core, bubbles }
 }
 
 function glowTexture(): THREE.CanvasTexture {
@@ -574,8 +652,12 @@ export function createWeapon(slot: Slot) {
       flame.magma.color.setHSL(0.045, 1, 0.5 + Math.sin(clock * 4.1) * 0.06)
     }
     if (tidal && shown === 'gun-1') {
-      tidal.water.rotation.z = Math.sin(clock * 2.3) * 0.35
-      tidal.water.scale.z = 0.7 + Math.sin(clock * 1.7) * 0.05
+      // the sea-glow churns and bubbles climb the tank
+      tidal.core.color.setHSL(0.54, 1, 0.6 + Math.sin(clock * 3.1) * 0.07)
+      tidal.bubbles.forEach((b, k) => {
+        const t = (clock * 0.35 + k / tidal!.bubbles.length) % 1
+        b.position.set(Math.sin(clock * 2 + k) * 0.035, 0.45 + 0.15 + Math.sin(t * Math.PI) * 0.06, -0.22 + t * 0.4)
+      })
     }
   }
 

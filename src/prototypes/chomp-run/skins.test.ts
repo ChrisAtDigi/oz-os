@@ -18,6 +18,15 @@ describe('ball skins', () => {
     expect(new Set(SKINS.map((s) => s.id)).size).toBe(SKINS.length)
   })
 
+  it('gives every painted skin a surface to feel, except classic and the galaxy shader', () => {
+    for (const s of SKINS) {
+      if (s.id === 'classic' || s.id === 'galaxy') expect(s.bump).toBe(0)
+      else expect(s.bump).toBeGreaterThan(0)
+    }
+    expect(skinById('galaxy').shader).toBe('galaxy')
+    expect(skinById('knit').shader).toBeUndefined()
+  })
+
   it('falls back to classic for an unknown id', () => {
     expect(skinById('nope').id).toBe('classic')
     expect(skinById('lava').name).toBe('Lava')
