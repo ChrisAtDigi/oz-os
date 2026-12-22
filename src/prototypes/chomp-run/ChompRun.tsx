@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, ty
 import { useFrameLoop } from '../../hero/useFrameLoop'
 import { useReducedMotion } from '../../motion'
 import { useWindowFrame } from '../../os/WindowManager/WindowContext'
+import { usePauseRequest } from '../../os/WindowManager/usePauseRequest'
 import type { PrototypeProps } from '../manifest'
 import { Cards } from './Cards'
 import { ABIL, ABIL_KINDS, PU, TIMED, type AbilityKind, type TimedKind } from './config'
@@ -87,6 +88,9 @@ export function ChompRun(_props: PrototypeProps) {
   useEffect(() => {
     if (!frame.visible || !frame.focused) game.current?.pause()
   }, [frame.visible, frame.focused])
+
+  // The tablet nav bar's Pause button.
+  usePauseRequest(() => game.current?.pause())
 
   // Take the keyboard when the window comes back into focus with no card up.
   useEffect(() => {

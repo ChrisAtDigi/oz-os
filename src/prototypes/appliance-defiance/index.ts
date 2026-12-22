@@ -8,6 +8,7 @@ const manifest: PrototypeManifest = {
   description: 'Hold the garden path against a march of angry toasters',
   defaultWidth: 460,
   defaultHeight: 760,
+  pausable: true,
   load: () => import('./ApplianceDefiance').then((m) => ({ default: m.ApplianceDefiance })),
 }
 

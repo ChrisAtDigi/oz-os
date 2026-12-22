@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useFrameLoop } from '../../hero/useFrameLoop'
 import { useReducedMotion } from '../../motion'
 import { useWindowFrame } from '../../os/WindowManager/WindowContext'
+import { usePauseRequest } from '../../os/WindowManager/usePauseRequest'
 import { useWindowStore } from '../../stores/windowStore'
 import type { PrototypeProps } from '../manifest'
 import { Board, GridOutline } from './Board'
@@ -188,6 +189,9 @@ export function ArrowWord(_props: PrototypeProps) {
   useEffect(() => {
     if (frame.focused && screen === 'playing') root.current?.focus()
   }, [frame.focused, screen])
+
+  // The tablet nav bar's Pause button.
+  usePauseRequest(() => setScreen((s) => (s === 'playing' ? 'paused' : s)))
 
   // The timer: only while playing, the window shown and the page in front.
   useFrameLoop((dt) => {

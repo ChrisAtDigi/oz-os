@@ -1,0 +1,117 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 960;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: color-mix(in srgb, var(--color-bg) 55%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.panel {
+  width: min(720px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  /* Room for the focus ring, which the scroll area would otherwise clip. */
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.heading {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--color-text);
+  text-align: center;
+}
+
+.empty {
+  text-align: center;
+  color: var(--color-muted);
+}
+
+.grid {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 180px));
+  justify-content: center;
+  gap: 14px;
+}
+
+.card {
+  position: relative;
+}
+
+.open {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--color-panel-solid) 72%, transparent);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-soft);
+  color: var(--color-text);
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.open:active {
+  transform: scale(0.97);
+}
+
+.open:focus-visible,
+.close:focus-visible,
+.done:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.icon {
+  font-size: 40px;
+  line-height: 1;
+}
+
+.title {
+  font-size: 14px;
+  font-weight: 500;
+  padding: 0 8px;
+  text-align: center;
+}
+
+/* 44px tap target. */
+.close {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 22px;
+  line-height: 1;
+  color: var(--color-muted);
+  touch-action: manipulation;
+}
+
+.close:active {
+  color: var(--color-text);
+}
+
+.done {
+  align-self: center;
+  min-height: 44px;
+  padding: 0 28px;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+  color: var(--color-on-accent, var(--color-bg));
+  font-weight: 600;
+}

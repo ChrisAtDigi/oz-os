@@ -3,6 +3,7 @@ import { createStepper, type Stepper } from '../../game/fixedStep'
 import { useFrameLoop } from '../../hero/useFrameLoop'
 import { useReducedMotion } from '../../motion'
 import { useWindowFrame } from '../../os/WindowManager/WindowContext'
+import { usePauseRequest } from '../../os/WindowManager/usePauseRequest'
 import type { PrototypeProps } from '../manifest'
 import { ArrowPad } from './ArrowPad'
 import { loadBest, loadDeepest, saveBest, saveDeepest } from './best'
@@ -155,6 +156,9 @@ export function SnakeSnake(_props: PrototypeProps) {
   useEffect(() => {
     if (!frame.visible || !frame.focused) setScreen((s) => (s === 'playing' ? 'paused' : s))
   }, [frame.visible, frame.focused])
+
+  // The tablet nav bar's Pause button.
+  usePauseRequest(() => setScreen((s) => (s === 'playing' ? 'paused' : s)))
 
   // Take the keyboard when the window opens or comes back into focus.
   useEffect(() => {

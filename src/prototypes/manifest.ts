@@ -30,6 +30,8 @@ export interface PrototypeManifest {
   pinned?: boolean
   /** Position among pinned dock items; lower comes first. */
   dockOrder?: number
+  /** A game with its own pause screen: the tablet nav bar shows a Pause button for it. */
+  pausable?: boolean
   /** Lazily load the component so its code is fetched only when opened. */
   load: () => Promise<{ default: ComponentType<PrototypeProps> }>
 }

@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from 'react'
 import { TopSystemBar } from './TopSystemBar/TopSystemBar'
 import { Dock } from './Dock/Dock'
 import { WindowManager } from './WindowManager/WindowManager'
+import { NavBar } from './NavBar/NavBar'
 import { useWallpaperStore } from '../stores/wallpaperStore'
 import { useDisplayStore } from '../stores/displayStore'
 import { useWindowStore } from '../stores/windowStore'
@@ -49,6 +50,9 @@ export function Desktop() {
 
       {/* Dock */}
       <Dock />
+
+      {/* Tablet mode's Back / Home / open windows / Pause bar */}
+      <NavBar />
 
       {/* Brightness: a dimming layer over everything that lets clicks through. */}
       {brightness < 1 && <div className={styles.dimmer} style={{ opacity: 1 - brightness }} aria-hidden />}
