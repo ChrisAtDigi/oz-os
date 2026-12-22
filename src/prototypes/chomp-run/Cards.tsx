@@ -6,7 +6,7 @@ import { BOX_COLOR } from './render/powerbox'
 import { SKINS, skinById, skinPreview, type SkinId } from './render/skins'
 import styles from './chomp.module.css'
 
-const CATS = ['Gear', 'Skills', 'Magic'] as const
+const CATS = ['Gear', 'Weapons', 'Skills', 'Magic'] as const
 
 interface Props {
   card: Card

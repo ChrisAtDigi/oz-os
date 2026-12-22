@@ -26,6 +26,21 @@ import { buildDoorway } from './render/doorway'
 import { createEffects } from './render/effects'
 import { buildMob, mobMix, MOB_KINDS, poseMob, type MobKind, type MobParts } from './render/mobs'
 import { createOrb } from './render/orb'
+import { createPauldrons } from './render/armour'
+import { createWeapon } from './render/weapons'
+import {
+  ARMOUR_PRICE,
+  REACH,
+  SWING_COOLDOWN,
+  WEAPON_IDS,
+  absorbHit,
+  buyWeapon,
+  nearestInReach,
+  spendHit,
+  tierOf,
+  weaponOffer,
+  type Held,
+} from './arsenal'
 import type { SkinId } from './render/skins'
 
 /** The HUD elements the game writes to directly; they change every frame. */
@@ -34,6 +49,8 @@ export interface HudEls {
   lvl: HTMLElement
   lives: HTMLElement
   shield: HTMLElement
+  /** The weapon tag: its name and hits left. */
+  weapon: HTMLElement
   timer: HTMLElement
   mini: HTMLCanvasElement
   chips: Record<TimedKind, HTMLElement>
@@ -47,7 +64,7 @@ export interface HudEls {
 
 export interface ShopRow {
   index: number
-  cat: 'Gear' | 'Skills' | 'Magic'
+  cat: 'Gear' | 'Weapons' | 'Skills' | 'Magic'
   name: string
   desc: string
   price: number
@@ -145,6 +162,10 @@ interface Run {
   speedRank: number
   shieldRegen: boolean
   gear: { cape: boolean; hat: boolean; charm: boolean }
+  /** Spiked Pauldrons: every heart takes two hits. */
+  armour: boolean
+  /** The weapon floating beside the ball; it lasts across levels until it breaks. */
+  weapon: Held | null
   skills: Record<AbilityKind, boolean>
 }
 
@@ -153,6 +174,8 @@ const newRun = (): Run => ({
   speedRank: 0,
   shieldRegen: false,
   gear: { cape: false, hat: false, charm: false },
+  armour: false,
+  weapon: null,
   skills: { fireball: false, seek: false, shell: false },
 })
 
@@ -198,6 +221,10 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
   const orbPivot = orbParts.pivot
   const orb = orbParts.orb
   scene.add(orbPivot)
+  const pauldrons = createPauldrons()
+  orbPivot.add(pauldrons)
+  const weapon = createWeapon()
+  scene.add(weapon.root)
 
   // One fireball light, lent to whichever fireball is flying. Adding and removing
   // lights makes three rebuild every shader, a visible stutter on phones.
@@ -210,6 +237,10 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
   let level = 1
   let lives = 3
   let shield = false
+  /** With armour, whether the top heart has taken its first hit. */
+  let cracked = false
+  /** Seconds until the weapon can swing again. */
+  let swingCd = 0
   let wallet = 0
   let earned = 0
   let best = loadBest()
@@ -434,6 +465,8 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
     invuln = 0
     rockTimer = 0
     lives = run.maxLives
+    cracked = false
+    swingCd = 0
     if (run.shieldRegen) shield = true
     clearRocks()
     clearFireballs()
@@ -621,8 +654,40 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
     const el = hud.lives
     while (el.children.length > run.maxLives) el.lastElementChild?.remove()
     while (el.children.length < run.maxLives) el.appendChild(document.createElement('i'))
-    Array.from(el.children).forEach((c, i) => c.toggleAttribute('data-gone', i >= lives))
+    Array.from(el.children).forEach((c, i) => {
+      c.toggleAttribute('data-gone', i >= lives)
+      c.toggleAttribute('data-cracked', cracked && i === lives - 1)
+    })
     hud.shield.hidden = !shield
+    const w = run.weapon
+    hud.weapon.hidden = !w
+    if (w) hud.weapon.textContent = `${tierOf(w).name} · ${w.hits}`
+  }
+
+  /** Swing at the nearest mob in reach, if the weapon is ready. One hit, one kill. */
+  function swingWeapon(dt: number) {
+    swingCd = Math.max(0, swingCd - dt)
+    const held = run.weapon
+    if (!held || swingCd > 0) return
+    const p = player
+    const i = nearestInReach(mobs.map((m) => ({ x: m.x, z: m.z, alive: m.dead <= 0 })), p.x, p.z, REACH)
+    if (i < 0) return
+    const m = mobs[i]
+    const tier = tierOf(held)
+    weapon.strike(m.x, m.z)
+    fx.spawn('poof', m.x, 0.7 * MOB_KINDS[m.kind].scale, m.z, MOB_KINDS[m.kind].scale)
+    fx.spawn('zap', m.x, 0.7, m.z, 0.9, held.id === 'sword' && held.tier === 1 ? '#ffa531' : COLOURS.gold)
+    swingCd = SWING_COOLDOWN
+    run.weapon = spendHit(held)
+    const prize = 25 * MOB_KINDS[m.kind].score
+    if (!run.weapon) {
+      const at = weapon.where()
+      fx.spawn('poof', at.x, at.y, at.z, 0.8)
+      killMob(m, `Whack! +${prize} · ${tier.breakMsg}`)
+    } else {
+      killMob(m, `Whack! +${prize}`)
+    }
+    renderLives()
   }
 
   // ---------- magic skills ----------
@@ -696,7 +761,7 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
   // ---------- shop ----------
   interface ShopItem {
     cat: ShopRow['cat']
-    name: string
+    name: string | (() => string)
     desc: string | (() => string)
     price: () => number
     state: () => string | null
@@ -707,6 +772,29 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
     { cat: 'Gear', name: "Runner's Cape", desc: 'Always 10% faster', price: () => 120, state: () => (run.gear.cape ? 'Owned' : null), buy: () => { run.gear.cape = true } },
     { cat: 'Gear', name: "Miner's Hat", desc: 'Brighter lamp and a wider mini-map', price: () => 100, state: () => (run.gear.hat ? 'Owned' : null), buy: () => { run.gear.hat = true } },
     { cat: 'Gear', name: 'Coin Charm', desc: 'Pulls in coins close by', price: () => 140, state: () => (run.gear.charm ? 'Owned' : null), buy: () => { run.gear.charm = true } },
+    {
+      cat: 'Gear',
+      name: 'Spiked Pauldrons',
+      desc: 'Every heart takes two hits',
+      price: () => ARMOUR_PRICE,
+      state: () => (run.armour ? 'Owned' : null),
+      buy: () => {
+        run.armour = true
+        cracked = false
+      },
+    },
+    ...WEAPON_IDS.map(
+      (id): ShopItem => ({
+        cat: 'Weapons',
+        name: () => weaponOffer(run.weapon, id).name,
+        desc: () => weaponOffer(run.weapon, id).desc,
+        price: () => weaponOffer(run.weapon, id).price,
+        state: () => weaponOffer(run.weapon, id).owned,
+        buy: () => {
+          run.weapon = buyWeapon(run.weapon, id)
+        },
+      }),
+    ),
     {
       cat: 'Skills',
       name: 'Extra Heart',
@@ -738,7 +826,7 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
       return {
         index,
         cat: it.cat,
-        name: it.name,
+        name: typeof it.name === 'function' ? it.name() : it.name,
         desc: typeof it.desc === 'function' ? it.desc() : it.desc,
         price,
         owned: it.state(),
@@ -752,13 +840,15 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
     if (state !== 'shop' || !it) return
     const p = it.price()
     if (it.state() || wallet < p) return
+    // the name before buying: an upgrade changes the row's name
+    const name = typeof it.name === 'function' ? it.name() : it.name
     wallet -= p
     it.buy()
     renderLives()
     syncAbilities()
     lastHud = ''
     showShop()
-    toast(it.name, COLOURS.gold)
+    toast(name, COLOURS.gold)
   }
   function nextLevel() {
     level++
@@ -807,6 +897,7 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
     roll += Math.hypot(p.x - px0, p.z - pz0) / 0.55
     updateFireballs(dt)
 
+    swingWeapon(dt)
     const scared = effects.chomp > 0
     const shelled = effects.shell > 0
     for (const m of mobs) {
@@ -833,15 +924,17 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
         } else if (invuln <= 0) {
           reverse(m)
           fx.spawn('zap', p.x, 0.6, p.z, shield ? 1 : 0.8, shield ? PU.shield.color : COLOURS.danger)
-          if (shield) {
-            shield = false
+          const hit = absorbHit({ lives, cracked, armour: run.armour, shield })
+          ;({ lives, cracked, shield } = hit)
+          renderLives()
+          if (hit.result === 'shield') {
             invuln = 1.5
             toast('Shield broke', PU.shield.color)
-            renderLives()
-          } else {
-            lives--
+          } else if (hit.result === 'crack') {
             invuln = 2
-            renderLives()
+            toast('Clang! The armour took it', '#c9cbc6')
+          } else {
+            invuln = 2
             if (lives <= 0) {
               gameOver('caught')
               return
@@ -923,6 +1016,8 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
       charm: run.gear.charm,
       reduced: reduce,
     })
+    pauldrons.visible = run.armour
+    weapon.update(dt, { held: run.weapon, x: p.x, z: p.z, yaw: p.yaw, reduced: reduce })
   }
 
   const tmp = new THREE.Object3D()
@@ -1140,6 +1235,8 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
     run = newRun()
     lives = run.maxLives
     shield = false
+    cracked = false
+    swingCd = 0
     wallet = 0
     earned = 0
     for (const k of ABIL_KINDS) cd[k] = 0
@@ -1205,6 +1302,16 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
   syncAbilities()
   onCard({ kind: 'menu' })
 
+  // Dev server only (stripped from builds): open the shop with coins, to try gear without playing two floors.
+  if (import.meta.env.DEV) {
+    ;(globalThis as { __chomp?: unknown }).__chomp = {
+      shop(coins = 1000) {
+        wallet = coins
+        showShop()
+      },
+    }
+  }
+
   return {
     resize(w, h) {
       if (w <= 0 || h <= 0) return
@@ -1253,6 +1360,7 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
     setSkin: (id) => orbParts.setSkin(id),
     dispose() {
       disposed = true
+      if (import.meta.env.DEV) delete (globalThis as { __chomp?: unknown }).__chomp
       for (const id of timers) window.clearTimeout(id)
       timers.clear()
       toastAnim?.cancel()
@@ -1274,6 +1382,7 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
       mats.forEach((m) => m.dispose())
       fx.dispose()
       orbParts.dispose()
+      weapon.dispose()
       A.dispose()
       scene.clear()
       renderer.dispose()

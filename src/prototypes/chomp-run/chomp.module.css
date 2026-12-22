@@ -163,6 +163,11 @@
   background: transparent;
   box-shadow: inset 0 0 0 1px rgba(154, 166, 173, 0.6);
 }
+/* Armour: the top heart after its first hit, half full. */
+.lives i[data-cracked] {
+  background: linear-gradient(90deg, var(--gold) 50%, transparent 50%);
+  box-shadow: inset 0 0 0 1px rgba(255, 200, 61, 0.7);
+}
 .gear {
   font: 600 9px/1 var(--font-sys);
   letter-spacing: 0.12em;
@@ -173,6 +178,10 @@
 }
 .gear[hidden] {
   display: none;
+}
+.weapon {
+  color: #ffc83d;
+  white-space: nowrap;
 }
 
 .mid {
