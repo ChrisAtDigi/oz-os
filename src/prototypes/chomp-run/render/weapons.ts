@@ -119,47 +119,167 @@ function flameSprite(atlas: THREE.Texture, phase: number, w: number, h: number):
   // a copy starts unsent; flag it so the shared canvas reaches the GPU
   map.needsUpdate = true
   map.offset.x = phase / FLAME_FRAMES
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false }))
+  // Drawn over the blade rather than depth-tested against it: a flat, camera-facing flame
+  // would otherwise slice through the solid blade whenever the camera looks down at it.
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, depthTest: false }))
+  sp.renderOrder = 6
   sp.center.set(0.5, 0.12)
   sp.scale.set(w, h, 1)
   sp.userData.phase = phase
   return sp
 }
 
-/** A charred iron blade with an ember seam, wreathed in torch fire, and the torches' warm glow round it. */
-function flamingSword(glowTex: THREE.Texture, atlas: THREE.Texture): { g: THREE.Group; glow: THREE.Sprite; flames: THREE.Sprite[] } {
+/** The Flaming Sword's blade: a broad tapering edge with saw teeth biting back towards the guard. */
+function serratedBlade(w: number, len: number): THREE.Shape {
+  const s = new THREE.Shape()
+  const half = (y: number) => (w / 2) * (1 - 0.35 * (y / len))
+  s.moveTo(-w / 2, 0)
+  // left edge: four teeth, each a notch cut back down towards the hilt
+  const teeth = [0.22, 0.38, 0.54, 0.7]
+  for (const k of teeth) {
+    const y = len * k
+    s.lineTo(-half(y), y)
+    // a barb hooking out and up, then back in to the edge
+    s.lineTo(-half(y) - 0.085, y + 0.1)
+    s.lineTo(-half(y + 0.1) + 0.01, y + 0.08)
+  }
+  s.lineTo(-half(len * 0.84), len * 0.84)
+  s.lineTo(0, len)
+  // right edge: a clean, wicked curve to the point, then a long straight run
+  s.quadraticCurveTo(half(len * 0.84) + 0.03, len * 0.9, half(len * 0.78), len * 0.76)
+  s.lineTo(w / 2, 0)
+  s.closePath()
+  return s
+}
+
+/** A zig-zag crack up the middle of the blade, for the magma glowing through. */
+function crack(len: number, w: number): THREE.Shape {
+  const s = new THREE.Shape()
+  const pts: [number, number][] = [
+    [0, 0.04], [0.03, 0.18], [-0.025, 0.32], [0.02, 0.46], [-0.02, 0.6], [0.015, 0.74], [0, 0.86],
+  ]
+  s.moveTo(pts[0][0] - w, pts[0][1] * len)
+  for (const [x, y] of pts) s.lineTo(x - w * (1 - y), y * len)
+  for (const [x, y] of [...pts].reverse()) s.lineTo(x + w * (1 - y), y * len)
+  s.closePath()
+  return s
+}
+
+/**
+ * The Flaming Sword: a serrated blade of black iron cracked open over magma, a guard of
+ * swept-back horns round an ember gem, a bound grip and a spiked pommel. The wall torches'
+ * own flames stream off its back edge and point, with their warm glow round it.
+ */
+function flamingSword(glowTex: THREE.Texture, atlas: THREE.Texture): { g: THREE.Group; glow: THREE.Sprite; flames: THREE.Sprite[]; magma: THREE.MeshBasicMaterial } {
   const g = new THREE.Group()
-  const charred = std(0x2c2624, { metalness: 0.5, roughness: 0.45 })
-  const ember = new THREE.MeshBasicMaterial({ color: 0xff7a1a })
-  const iron = std(0x4a4744, { metalness: 0.4, roughness: 0.5 })
-  const leather = std(0x6b4a30)
-  const b = new THREE.Mesh(blade(0.22, 1.0, 0.05, false), charred)
-  b.position.y = 0.32
-  const seam = new THREE.Mesh(blade(0.05, 0.82, 0.06, false), ember)
-  seam.position.y = 0.36
-  const guard = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.07, 0.09), iron)
-  guard.position.y = 0.3
-  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.38, 8), leather)
-  grip.position.y = 0.08
-  const pommel = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.07, 6), iron)
-  pommel.position.y = -0.12
+  const iron = std(0x26262d, { metalness: 0.6, roughness: 0.38 })
+  const edgeM = std(0xc9ccd4, { metalness: 0.7, roughness: 0.2 })
+  const horn = std(0x2a2522, { metalness: 0.5, roughness: 0.4 })
+  const bronze = std(0xb07a2e, { metalness: 0.8, roughness: 0.35 })
+  const leather = std(0x2e1c14, { roughness: 0.9 })
+  const magma = new THREE.MeshBasicMaterial({ color: 0xff5a14 })
+  const core = new THREE.MeshBasicMaterial({ color: 0xffd27a })
+  const gemM = new THREE.MeshStandardMaterial({ color: 0xff3b24, emissive: 0xff2a10, emissiveIntensity: 1.8 })
+
+  const LEN = 1.15
+  const W = 0.32
+  const bladeGeo = new THREE.ExtrudeGeometry(serratedBlade(W, LEN), {
+    depth: 0.03,
+    bevelEnabled: true,
+    bevelThickness: 0.018,
+    bevelSize: 0.016,
+    bevelSegments: 1,
+  })
+  bladeGeo.translate(0, 0, -0.015)
+  // the whole blade in honed steel, with a blackened inlay over it, so a bright rim
+  // runs round every tooth and up to the point
+  const b = new THREE.Mesh(bladeGeo, edgeM)
+  b.position.y = 0.36
+  const edge = new THREE.Mesh(bladeGeo, iron)
+  edge.scale.set(0.72, 0.9, 1.35)
+  edge.position.y = 0.4
+  const crackGeo = new THREE.ShapeGeometry(crack(LEN, 0.045))
+  const crackCore = new THREE.ShapeGeometry(crack(LEN, 0.016))
+  for (const z of [-1, 1]) {
+    const c = new THREE.Mesh(crackGeo, magma)
+    c.position.set(0, 0.4, z * 0.045)
+    c.scale.set(1, 0.9, 1)
+    const cc = new THREE.Mesh(crackCore, core)
+    cc.position.set(0, 0.4, z * 0.047)
+    cc.scale.set(1, 0.9, 1)
+    if (z < 0) {
+      c.rotation.y = Math.PI
+      cc.rotation.y = Math.PI
+    }
+    g.add(c, cc)
+  }
+
+  // the guard: a block with a gem each side, horns swept up and back, and a short spur down
+  const block = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.12, 0.12), horn)
+  block.position.y = 0.33
+  const gemG = new THREE.OctahedronGeometry(0.045, 0)
+  for (const z of [-1, 1]) {
+    const gem = new THREE.Mesh(gemG, gemM)
+    gem.position.set(0, 0.33, z * 0.065)
+    gem.scale.set(1, 1.3, 0.6)
+    g.add(gem)
+  }
+  const hornG = new THREE.ConeGeometry(0.05, 0.34, 6)
+  const spurG = new THREE.ConeGeometry(0.035, 0.16, 6)
+  for (const side of [-1, 1]) {
+    const h = new THREE.Mesh(hornG, horn)
+    h.position.set(side * 0.18, 0.42, 0)
+    h.rotation.z = -side * 0.45
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.12, 6), edgeM)
+    tip.position.set(side * 0.22, 0.6, 0)
+    tip.rotation.z = -side * 0.3
+    const spur = new THREE.Mesh(spurG, horn)
+    spur.position.set(side * 0.12, 0.24, 0)
+    spur.rotation.z = Math.PI + side * 0.5
+    g.add(h, tip, spur)
+  }
+
+  // bound grip with bronze rings, and a spiked pommel with a smaller gem
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.048, 0.36, 8), leather)
+  grip.position.y = 0.1
+  g.add(grip)
+  for (const y of [-0.04, 0.06, 0.16, 0.25]) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.012, 4, 10), bronze)
+    ring.rotation.x = Math.PI / 2
+    ring.position.y = y
+    g.add(ring)
+  }
+  const pommel = new THREE.Mesh(new THREE.OctahedronGeometry(0.08, 0), horn)
+  pommel.scale.set(1, 1.4, 1)
+  pommel.position.y = -0.14
+  const pGem = new THREE.Mesh(gemG, gemM)
+  pGem.scale.setScalar(0.6)
+  pGem.position.set(0, -0.14, 0.06)
+  const pSpike = new THREE.Mesh(spurG, horn)
+  pSpike.position.y = -0.27
+  pSpike.rotation.z = Math.PI
+  g.add(block, b, edge, pommel, pGem, pSpike)
+
   const glow = new THREE.Sprite(
     new THREE.SpriteMaterial({ map: glowTex, color: TORCH_GLOW, transparent: true, depthWrite: false, blending: ADD, opacity: 0.7 }),
   )
-  glow.scale.set(1.2, 1.7, 1)
-  glow.position.y = 0.8
-  // flames licking up the blade, each on its own beat so they never flicker in step
-  // they sit a little behind the blade (towards the camera that follows the ball) so they wrap it, not hide in it
-  const flames = [
-    flameSprite(atlas, 0, 0.58, 0.95),
-    flameSprite(atlas, 3, 0.5, 0.85),
-    flameSprite(atlas, 6, 0.42, 0.72),
+  glow.scale.set(1.3, 1.9, 1)
+  glow.position.y = 0.95
+  // flames stream off the saw-toothed back edge and burn at the point, not over the blade's face
+  const lick: [x: number, y: number, w: number, h: number, lean: number, phase: number][] = [
+    [-0.21, 0.62, 0.24, 0.42, 0.5, 0],
+    [-0.18, 0.98, 0.22, 0.38, 0.45, 5],
+    [0.19, 0.8, 0.22, 0.38, -0.5, 3],
+    [0, 1.44, 0.34, 0.6, 0, 1],
   ]
-  flames[0].position.set(0, 0.36, 0.12)
-  flames[1].position.set(0.03, 0.66, 0.12)
-  flames[2].position.set(-0.02, 0.95, 0.12)
-  g.add(glow, b, seam, guard, grip, pommel, ...flames)
-  return { g, glow, flames }
+  const flames = lick.map(([x, y, w, h, lean, phase]) => {
+    const f = flameSprite(atlas, phase, w, h)
+    f.position.set(x, y, 0)
+    f.material.rotation = lean
+    return f
+  })
+  g.add(glow, ...flames)
+  return { g, glow, flames, magma }
 }
 
 /** A forked stick with a band pulled back to a pouch. The upgrade doubles the band and adds leather. */
@@ -310,8 +430,14 @@ export interface WeaponLook {
 
 const LUNGE = 0.28
 const RECOIL = 0.2
-/** Where a weapon hovers, relative to the ball: to the side (melee right, ranged left), behind, height, and lean. */
-export const HOVER = { side: 0.45, back: 0.55, up: 0.95, tilt: 0.15 }
+/**
+ * Where a weapon hovers, relative to the ball: out to the side (melee right, ranged left),
+ * just behind the shoulder, and its lean. Beside the shoulder the pauldron spikes reach
+ * nearly to the corridor walls, and ahead of it the armour hides it from the camera;
+ * just behind, it clears both and is always in view. It is pinned there, never eased:
+ * easing left it a ball's length behind at full speed.
+ */
+export const HOVER = { side: 0.55, back: 0.5, up: 0.85, tilt: 0.08 }
 
 /** A flying shot: a pebble or a water blob, from the muzzle to the mob. */
 interface Shot {
@@ -363,7 +489,6 @@ export function createWeapon(slot: Slot) {
   let strikeT = 0
   let recoilT = 0
   let shown = ''
-  let placed = false
   let clock = 0
   let reduced = false
 
@@ -405,7 +530,6 @@ export function createWeapon(slot: Slot) {
     if (key !== shown) {
       for (const [k, m] of Object.entries(models)) m.visible = k === key
       shown = key
-      placed = false
     }
     root.visible = !!look.held
     if (!look.held) return
@@ -417,18 +541,13 @@ export function createWeapon(slot: Slot) {
     const bz = Math.cos(look.yaw)
     const bob = look.reduced ? 0 : Math.sin(clock * 3 + (side < 0 ? 1.7 : 0)) * 0.08
     want.set(look.x + rx * HOVER.side + bx * HOVER.back, HOVER.up + bob, look.z + rz * HOVER.side + bz * HOVER.back)
-    if (!placed) {
-      pos.copy(want)
-      placed = true
-    } else {
-      pos.lerp(want, Math.min(1, dt * 10))
-    }
+    pos.copy(want)
     root.position.copy(pos)
     root.rotation.set(0, look.yaw, 0)
     swing.position.set(0, 0, 0)
     // ranged weapons point ahead but turn out a little, so the camera behind sees their side
     if (slot === 'melee') swing.rotation.set(0, 0, -HOVER.tilt)
-    else swing.rotation.set(0, -0.55, 0)
+    else swing.rotation.set(0, -0.35, 0)
     if (strikeT > 0) {
       strikeT = Math.max(0, strikeT - dt)
       const k = Math.sin((1 - strikeT / LUNGE) * Math.PI) // out and back
@@ -451,6 +570,8 @@ export function createWeapon(slot: Slot) {
       const frame = Math.floor(clock * 11)
       for (const f of flame.flames) if (f.material.map) f.material.map.offset.x = ((frame + f.userData.phase) % FLAME_FRAMES) / FLAME_FRAMES
       flame.glow.material.opacity = 0.62 + Math.sin(clock * 9) * 0.05 + Math.sin(clock * 23) * 0.04
+      // the magma in the cracks breathes with the fire
+      flame.magma.color.setHSL(0.045, 1, 0.5 + Math.sin(clock * 4.1) * 0.06)
     }
     if (tidal && shown === 'gun-1') {
       tidal.water.rotation.z = Math.sin(clock * 2.3) * 0.35

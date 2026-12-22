@@ -30,8 +30,15 @@ The spear is dropped.
   leather); the Squirt Pistol a bright toy pistol; the Tidal Blaster a chunky silver
   body, a glass tank of sloshing water, a ribbed grip, a vented muzzle and coiled
   hoses. Pebbles and water blobs fly to the mob.
-- **Flaming Sword:** a charred blade with an ember seam, wreathed in the wall torches'
-  own looping flame sprites and their warm glow, on the torches' 11-frames-a-second beat.
+- **Flaming Sword** (reworked after the owner's review): a serrated black-iron blade
+  with barbs down its back edge, a honed steel rim and a magma crack glowing through
+  it; a guard of swept horns round an ember gem; a bronze-bound grip and a spiked
+  pommel. The wall torches' own flame sprites (on their 11-frames-a-second beat) burn
+  off its edges and point, drawn over the blade so they never slice through it.
+- **Where weapons float** (after review): pinned just behind each shoulder, never
+  eased (easing left them a ball's length behind at full speed). Beside the shoulder
+  the pauldron spikes reach nearly to the corridor walls; ahead, the armour hides
+  them from the camera.
 - **Reduced motion:** no bob, lunge or recoil, no flying shot, flames and water hold still.
 
 ## Approaches considered
