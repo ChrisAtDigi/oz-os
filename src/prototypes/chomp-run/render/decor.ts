@@ -98,6 +98,11 @@ function flameAtlas(p: Palette) {
   return tx
 }
 
+/** The wall torches' looping fire, for anything else that burns (the Flaming Sword). `FLAME_FRAMES` frames across. */
+export const torchFlameAtlas = () => flameAtlas('fire')
+export const FLAME_FRAMES = FRAMES
+export const TORCH_GLOW = FLAME.fire.glow
+
 /** A soft round glow, tinted by its material. */
 function glowTex() {
   return canvas(64, 64, (g) => {

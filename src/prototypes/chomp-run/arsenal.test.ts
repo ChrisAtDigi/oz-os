@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { WEAPONS, absorbHit, buyWeapon, nearestInReach, spendHit, weaponOffer } from './arsenal'
+import { MELEE_IDS, RANGE, RANGED_IDS, WEAPONS, absorbHit, buyWeapon, inLineOfFire, nearestInReach, slotOf, spendHit, weaponOffer } from './arsenal'
 
 describe('absorbHit', () => {
   const base = { lives: 3, cracked: false, armour: false, shield: false }
@@ -71,5 +71,60 @@ describe('nearestInReach', () => {
   it('finds nothing when everyone is too far or gone', () => {
     expect(nearestInReach([{ x: 5, z: 0, alive: true }], 0, 0, 4)).toBe(-1)
     expect(nearestInReach([], 0, 0, 4)).toBe(-1)
+  })
+})
+
+describe('ranged weapons', () => {
+  it('match the agreed prices, shots and descriptions', () => {
+    expect(WEAPONS.slingshot.map((t) => [t.name, t.price, t.hits, t.desc])).toEqual([
+      ['Slingshot', 50, 5, 'A stick, a rubber band and big dreams.'],
+      ['Double-Band Slingshot', 80, 10, 'Two rubber bands. Twice the twang.'],
+    ])
+    expect(WEAPONS.gun.map((t) => [t.name, t.price, t.hits, t.desc])).toEqual([
+      ['Squirt Pistol', 120, 10, 'Mobs hate being damp. Who knew?'],
+      ['Tidal Blaster', 180, 20, "Holds a whole bath. Please don't ask whose."],
+    ])
+  })
+
+  it('sort into a melee slot and a ranged slot', () => {
+    expect(MELEE_IDS).toEqual(['stick', 'sword'])
+    expect(RANGED_IDS).toEqual(['slingshot', 'gun'])
+    expect(slotOf('sword')).toBe('melee')
+    expect(slotOf('gun')).toBe('ranged')
+  })
+
+  it('count shots, not hits, once upgraded', () => {
+    expect(weaponOffer({ id: 'gun', tier: 1, hits: 7 }, 'gun')).toMatchObject({ name: 'Tidal Blaster', owned: '7 shots left' })
+  })
+
+  it('reach about four cells', () => {
+    expect(RANGE).toBeCloseTo(4 * 2.4)
+  })
+})
+
+describe('inLineOfFire', () => {
+  // a 7 x 3 strip: row 1 open from x 0 to 6 except a wall at x 4; column 2 open top to bottom
+  const open = (tx: number, ty: number) => (ty === 1 && tx >= 0 && tx <= 6 && tx !== 4) || (tx === 2 && ty >= 0 && ty <= 2)
+  const T = 2.4
+  const at = (tx: number, ty: number) => ({ x: tx * T, z: ty * T, alive: true })
+  const from = { x: 0, z: T }
+
+  it('picks the nearest living mob straight down the corridor', () => {
+    expect(inLineOfFire([at(3, 1), at(2, 1)], from, open, T, 0, 4 * T)).toBe(1)
+  })
+
+  it('never shoots through a wall', () => {
+    expect(inLineOfFire([at(5, 1)], { x: 3 * T, z: T }, open, T, 0, 4 * T)).toBe(-1)
+  })
+
+  it('ignores mobs off the line, too far, dead, or inside the melee reach', () => {
+    expect(inLineOfFire([at(2, 0)], from, open, T, 0, 4 * T)).toBe(-1)
+    expect(inLineOfFire([at(6, 1)], { x: 5 * T, z: T }, open, T, 0, 0.5 * T)).toBe(-1)
+    expect(inLineOfFire([{ ...at(2, 1), alive: false }], from, open, T, 0, 4 * T)).toBe(-1)
+    expect(inLineOfFire([at(1, 1)], from, open, T, 3.6, 4 * T)).toBe(-1)
+  })
+
+  it('shoots along a column as well as a row', () => {
+    expect(inLineOfFire([at(2, 2)], { x: 2 * T, z: 0 }, open, T, 0, 4 * T)).toBe(0)
   })
 })

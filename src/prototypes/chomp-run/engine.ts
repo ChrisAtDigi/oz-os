@@ -31,16 +31,21 @@ import { createPauldrons } from './render/armour'
 import { createWeapon } from './render/weapons'
 import {
   ARMOUR_PRICE,
+  RANGE,
   REACH,
+  SHOT_COOLDOWN,
   SWING_COOLDOWN,
   WEAPON_IDS,
   absorbHit,
   buyWeapon,
+  inLineOfFire,
   nearestInReach,
+  slotOf,
   spendHit,
   tierOf,
   weaponOffer,
   type Held,
+  type WeaponId,
 } from './arsenal'
 import type { SkinId } from './render/skins'
 
@@ -50,8 +55,10 @@ export interface HudEls {
   lvl: HTMLElement
   lives: HTMLElement
   shield: HTMLElement
-  /** The weapon tag: its name and hits left. */
+  /** The melee weapon tag: its name and hits left. */
   weapon: HTMLElement
+  /** The ranged weapon tag: its name and shots left. */
+  ranged: HTMLElement
   timer: HTMLElement
   mini: HTMLCanvasElement
   chips: Record<TimedKind, HTMLElement>
@@ -169,8 +176,10 @@ interface Run {
   gear: { cape: boolean; hat: boolean; charm: boolean }
   /** Spiked Pauldrons: every heart takes two hits. */
   armour: boolean
-  /** The weapon floating beside the ball; it lasts across levels until it breaks. */
+  /** The melee weapon floating beside the ball; it lasts across levels until it breaks. */
   weapon: Held | null
+  /** The ranged weapon, behind the other shoulder; it lasts until its shots run out. */
+  ranged: Held | null
   skills: Record<AbilityKind, boolean>
 }
 
@@ -181,6 +190,7 @@ const newRun = (): Run => ({
   gear: { cape: false, hat: false, charm: false },
   armour: false,
   weapon: null,
+  ranged: null,
   skills: { fireball: false, seek: false, shell: false },
 })
 
@@ -228,8 +238,9 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
   scene.add(orbPivot)
   const pauldrons = createPauldrons()
   orbPivot.add(pauldrons)
-  const weapon = createWeapon()
-  scene.add(weapon.root)
+  const weapon = createWeapon('melee')
+  const gun = createWeapon('ranged')
+  scene.add(weapon.root, gun.root, gun.shots)
 
   // One fireball light, lent to whichever fireball is flying. Adding and removing
   // lights makes three rebuild every shader, a visible stutter on phones.
@@ -244,8 +255,9 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
   let shield = false
   /** With armour, whether the top heart has taken its first hit. */
   let cracked = false
-  /** Seconds until the weapon can swing again. */
+  /** Seconds until the weapon can swing again, and until the ranged one can shoot. */
   let swingCd = 0
+  let shotCd = 0
   /** Auto-roll, and with it off the push asked for and the speed actually reached (0 to 1). */
   let autoRoll = true
   let throttle = 0
@@ -475,7 +487,7 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
     rockTimer = 0
     lives = run.maxLives
     cracked = false
-    swingCd = 0
+    swingCd = shotCd = 0
     throttle = drive = 0
     if (run.shieldRegen) shield = true
     clearRocks()
@@ -672,6 +684,41 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
     const w = run.weapon
     hud.weapon.hidden = !w
     if (w) hud.weapon.textContent = `${tierOf(w).name} · ${w.hits}`
+    const r = run.ranged
+    hud.ranged.hidden = !r
+    if (r) hud.ranged.textContent = `${tierOf(r).name} · ${r.hits}`
+  }
+
+  /** What the ball holds in the slot this weapon goes in. */
+  const heldIn = (id: WeaponId) => (slotOf(id) === 'ranged' ? run.ranged : run.weapon)
+
+  /** Shoot the nearest mob straight down the corridor, if the ranged weapon is ready. Close mobs are melee's. */
+  function fireRanged(dt: number) {
+    shotCd = Math.max(0, shotCd - dt)
+    const held = run.ranged
+    if (!held || shotCd > 0) return
+    const p = player
+    const minD = run.weapon ? REACH : 0
+    const i = inLineOfFire(mobs.map((m) => ({ x: m.x, z: m.z, alive: m.dead <= 0 })), p, open, T, minD, RANGE)
+    if (i < 0) return
+    const m = mobs[i]
+    const tier = tierOf(held)
+    const water = held.id === 'gun'
+    gun.shoot(m.x, m.z)
+    fx.spawn('poof', m.x, 0.7 * MOB_KINDS[m.kind].scale, m.z, MOB_KINDS[m.kind].scale)
+    fx.spawn('zap', m.x, 0.7, m.z, 0.9, water ? '#5ac8ff' : COLOURS.gold)
+    shotCd = SHOT_COOLDOWN
+    run.ranged = spendHit(held)
+    const prize = 25 * MOB_KINDS[m.kind].score
+    const word = water ? 'Splash!' : 'Ping!'
+    if (!run.ranged) {
+      const at = gun.where()
+      fx.spawn('poof', at.x, at.y, at.z, 0.8)
+      killMob(m, `${word} +${prize} · ${tier.breakMsg}`)
+    } else {
+      killMob(m, `${word} +${prize}`)
+    }
+    renderLives()
   }
 
   /** Swing at the nearest mob in reach, if the weapon is ready. One hit, one kill. */
@@ -796,12 +843,13 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
     ...WEAPON_IDS.map(
       (id): ShopItem => ({
         cat: 'Weapons',
-        name: () => weaponOffer(run.weapon, id).name,
-        desc: () => weaponOffer(run.weapon, id).desc,
-        price: () => weaponOffer(run.weapon, id).price,
-        state: () => weaponOffer(run.weapon, id).owned,
+        name: () => weaponOffer(heldIn(id), id).name,
+        desc: () => weaponOffer(heldIn(id), id).desc,
+        price: () => weaponOffer(heldIn(id), id).price,
+        state: () => weaponOffer(heldIn(id), id).owned,
         buy: () => {
-          run.weapon = buyWeapon(run.weapon, id)
+          if (slotOf(id) === 'ranged') run.ranged = buyWeapon(run.ranged, id)
+          else run.weapon = buyWeapon(run.weapon, id)
         },
       }),
     ),
@@ -911,6 +959,7 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
     updateFireballs(dt)
 
     swingWeapon(dt)
+    fireRanged(dt)
     const scared = effects.chomp > 0
     const shelled = effects.shell > 0
     for (const m of mobs) {
@@ -1031,6 +1080,7 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
     })
     pauldrons.visible = run.armour
     weapon.update(dt, { held: run.weapon, x: p.x, z: p.z, yaw: p.yaw, reduced: reduce })
+    gun.update(dt, { held: run.ranged, x: p.x, z: p.z, yaw: p.yaw, reduced: reduce })
   }
 
   const tmp = new THREE.Object3D()
@@ -1249,7 +1299,7 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
     lives = run.maxLives
     shield = false
     cracked = false
-    swingCd = 0
+    swingCd = shotCd = 0
     wallet = 0
     earned = 0
     for (const k of ABIL_KINDS) cd[k] = 0
@@ -1406,6 +1456,7 @@ export function createChompRun(host: HTMLElement, hud: HudEls, onCard: (card: Ca
       fx.dispose()
       orbParts.dispose()
       weapon.dispose()
+      gun.dispose()
       A.dispose()
       scene.clear()
       renderer.dispose()

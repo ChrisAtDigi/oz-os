@@ -249,6 +249,7 @@ export function ChompRun(_props: PrototypeProps) {
                   Shield
                 </span>
                 <span ref={(el) => void (el && (els.current.weapon = el))} className={`${styles.gear} ${styles.weapon}`} hidden />
+                <span ref={(el) => void (el && (els.current.ranged = el))} className={`${styles.gear} ${styles.weapon}`} hidden />
               </div>
             </div>
             <div className={styles.mid}>
