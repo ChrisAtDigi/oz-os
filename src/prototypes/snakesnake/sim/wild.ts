@@ -241,7 +241,7 @@ export function createWildGame(cave: number, seed: number, hearts?: number): Gam
 /**
  * The squeeze: down through the open crack into the next, deeper cave. The
  * snake arrives half as long (rounded up, at least 3), the lost segments
- * banked as points, plus the new cave's bonus. Hearts carry over; the glow is
+ * banked as points, plus the new cave's bonus. Hearts refill; the glow is
  * at least its starting radius. The new cave comes from the state's seed and
  * the snake is laid out from its start, straight back or coiled. It arrives
  * stopped, waiting for the player's first direction (straight on included).
@@ -265,7 +265,8 @@ export function descend(state: GameState, events: GameEvent[]): void {
   state.grow = 0
   state.score += banked + config.wild!.caveBonus
   state.wild = {
-    hearts: w.hearts,
+    // every new cave starts with full hearts
+    hearts: config.wild!.hearts,
     // Arrives waiting for a direction, so the fade and the burst word never hide a bump.
     stopped: true,
     squeezing: false,

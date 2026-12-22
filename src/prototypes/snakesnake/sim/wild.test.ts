@@ -278,11 +278,11 @@ describe('Going deeper', () => {
     expect(events).toContainEqual({ type: 'squeezed', cave: 2, banked })
   })
 
-  it('hearts carry over', () => {
+  it('hearts refill in each new cave', () => {
     const s = grown(13, 6)
-    s.wild!.hearts = 2
+    s.wild!.hearts = 1
     descend(s, [])
-    expect(s.wild!.hearts).toBe(2)
+    expect(s.wild!.hearts).toBe(wildConfig(2).hearts)
   })
 
   it('the glow is at least its starting radius after the squeeze, and kept if brighter', () => {
