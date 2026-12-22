@@ -48,3 +48,22 @@ export function walkMs(fromPost: { r: number; c: number }, to: Gap): number {
   const steps = Math.abs(fromPost.r - p.r) + Math.abs(fromPost.c - p.c)
   return Math.min(WALK_MS.max, Math.max(WALK_MS.min, WALK_MS.min + WALK_MS.perStep * steps))
 }
+
+export interface WalkPath {
+  x: number[]
+  y: number[]
+  /** When each corner is reached, as fractions of the walk (keyframe times). */
+  times: number[]
+}
+
+/**
+ * The farmer's walk in px: along the fence lines, an L shape (across first, then up or down),
+ * so the corner comes at its share of the distance.
+ */
+export function walkPath(from: { x: number; y: number }, to: { x: number; y: number }): WalkPath {
+  const across = Math.abs(to.x - from.x)
+  const down = Math.abs(to.y - from.y)
+  const total = across + down
+  const corner = total === 0 ? 0.5 : across / total
+  return { x: [from.x, to.x, to.x], y: [from.y, from.y, to.y], times: [0, corner, 1] }
+}

@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react'
 import { motion, useAnimationControls } from 'framer-motion'
-import { ANIMAL_COLOURS, FARMER_CELLS_TALL, FARMER_COLOURS, HAMMER_SWING, WAVE_SWING, type FarmerColour } from '../config'
+import { ANIMAL_COLOURS, FARMER_CELLS_TALL, FARMER_COLOURS, HAMMER_SWING, WAVE_MS, WAVE_SWING, type FarmerColour } from '../config'
 import { useMotion } from '../../../motion'
+import { walkPath } from '../core/geometry'
 
 const O = ANIMAL_COLOURS.outline
 const line = { stroke: O, strokeWidth: 2, vectorEffect: 'non-scaling-stroke' as const, strokeLinejoin: 'round' as const }
@@ -27,6 +28,8 @@ function useActionOnChange(counter: number, reduced: boolean, swing: { angles: n
 export function Farmer(p: {
   colour: FarmerColour
   at: { x: number; y: number }
+  /** Where the last walk started; each new build (`hammer` going up) walks from here to `at`. */
+  from: { x: number; y: number }
   /** The paddock's cell size in px; the farmer is drawn to match it. */
   cell: number
   walkMs: number
@@ -38,14 +41,28 @@ export function Farmer(p: {
   const c = FARMER_COLOURS[p.colour]
   const scale = (p.cell * FARMER_CELLS_TALL) / DRAWN_TALL
   const hammerCtl = useActionOnChange(p.hammer, p.reduced, HAMMER_SWING, t.seconds(p.walkMs))
-  const waveCtl = useActionOnChange(p.wave, p.reduced, WAVE_SWING, t.seconds(p.walkMs * 2))
+  const waveCtl = useActionOnChange(p.wave, p.reduced, WAVE_SWING, t.seconds(WAVE_MS))
+  const posCtl = useAnimationControls()
+  const lastHammer = useRef(p.hammer)
+  // A build walks an L along the fence lines from `from` to `at`. Anything else (a new game,
+  // Undo, the window resizing) puts the farmer straight there; so does reduced motion.
+  useEffect(() => {
+    const built = p.hammer !== lastHammer.current
+    lastHammer.current = p.hammer
+    if (!built || p.reduced) {
+      posCtl.set({ x: p.at.x, y: p.at.y })
+      return
+    }
+    const path = walkPath(p.from, p.at)
+    void posCtl.start({
+      x: path.x,
+      y: path.y,
+      transition: { duration: t.seconds(p.walkMs), times: path.times, ease: t.move.ease },
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.at.x, p.at.y, p.hammer])
   return (
-    <motion.g
-      data-farmer={p.colour}
-      initial={false}
-      animate={{ x: p.at.x, y: p.at.y }}
-      transition={p.reduced ? { duration: 0 } : { ...t.move, duration: t.seconds(p.walkMs) }}
-    >
+    <motion.g data-farmer={p.colour} initial={{ x: p.at.x, y: p.at.y }} animate={posCtl}>
       <g transform={`scale(${scale}) translate(0 -2)`}>
         <ellipse cx={0} cy={0} rx={13} ry={4} fill={O} opacity={0.18} />
         <rect x={-12} y={-34} width={24} height={30} rx={11} fill={c} {...line} />

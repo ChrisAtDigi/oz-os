@@ -65,6 +65,8 @@ export function GatesAndFences(_: PrototypeProps) {
   const [locked, setLocked] = useState(false)
   /** Where each farmer stands: a post, or null for their waiting spot off the board. */
   const [posts, setPosts] = useState<Pair<Post | null>>([null, null])
+  /** Where each farmer's last walk started (null: their spot off the board). */
+  const [from, setFrom] = useState<Pair<Post | null>>([null, null])
   const [walk, setWalk] = useState<Pair<number>>([0, 0])
   const [hammer, setHammer] = useState<Pair<number>>([0, 0])
   const [wave, setWave] = useState<Pair<number>>([0, 0])
@@ -140,6 +142,7 @@ export function GatesAndFences(_: PrototypeProps) {
 
     const who = prev.game.turn
     const ms = walkMs(posts[who] ?? homePost(who, prev.game.n), built)
+    setFrom((f) => setAt(f, who, posts[who]))
     setPosts((p) => setAt(p, who, nearestPost(built)))
     setWalk((w) => setAt(w, who, ms))
     setHammer((h) => bump(h, who))
@@ -147,10 +150,8 @@ export function GatesAndFences(_: PrototypeProps) {
     clearTimeout(timers.current.lock)
     timers.current.lock = setTimeout(() => {
       setLocked(false)
-      // A farmer whose turn has passed goes back to their spot off the board.
-      const turn = latest.current?.game.turn
-      setPosts((p) => [turn === 0 ? p[0] : null, turn === 1 ? p[1] : null])
-      if (done) setScreen('end')
+      // A game that ends while paused shows its end after Carry on.
+      if (done) setScreen((s) => (s === 'paused' ? s : 'end'))
     }, lockMs(ms, reduced))
   }
 
@@ -168,6 +169,7 @@ export function GatesAndFences(_: PrototypeProps) {
     if (!canPlay || !m || !canUndo(m)) return
     commit(m, reduce(m, { type: 'undo' }), null)
     setPosts([null, null])
+    setFrom([null, null])
   }
 
   const input = useBoardInput({ game: match?.game ?? null, layout, canPlay, onBuild: build })
@@ -217,6 +219,7 @@ export function GatesAndFences(_: PrototypeProps) {
     setMatch(m)
     setLocked(false)
     setPosts([null, null])
+    setFrom([null, null])
     setBanner(false)
     setFocus(null)
     setGameNo((g) => g + 1)
@@ -250,6 +253,9 @@ export function GatesAndFences(_: PrototypeProps) {
     if (!settings) return toMenu()
     start(settings, settings.mode.kind === 'two' ? nextStarter(starter) : 0)
   }
+
+  /** Leave the pause card: back to the game, or to the end if it finished meanwhile. */
+  const carryOn = () => setScreen(latest.current && isOver(latest.current.game) ? 'end' : 'playing')
 
   const toMenu = () => {
     clearTimers()
@@ -288,8 +294,8 @@ export function GatesAndFences(_: PrototypeProps) {
     e.preventDefault()
   }
 
-  const farmerAt = (who: Player) => {
-    const post = posts[who]
+  /** A farmer's feet in px: on a post, or at their spot off the board. */
+  const farmerAt = (who: Player, post: Post | null) => {
     if (post) return { x: layout.x0 + post.c * layout.cell, y: layout.y0 + post.r * layout.cell }
     return idleSpot(who, n, layout, area)
   }
@@ -338,7 +344,8 @@ export function GatesAndFences(_: PrototypeProps) {
                     <Farmer
                       key={who}
                       colour={match.colours[who]}
-                      at={farmerAt(who)}
+                      at={farmerAt(who, posts[who])}
+                      from={farmerAt(who, from[who])}
                       cell={layout.cell}
                       walkMs={walk[who]}
                       hammer={hammer[who]}
@@ -365,7 +372,7 @@ export function GatesAndFences(_: PrototypeProps) {
           <div className={styles.pauseCard} role="dialog" aria-label="Paused">
             <h2 className={styles.titleHeading}>Paused</h2>
             <div className={styles.choices}>
-              <button type="button" className={styles.choice} data-primary="true" onClick={() => setScreen('playing')}>
+              <button type="button" className={styles.choice} data-primary="true" onClick={carryOn}>
                 Carry on
               </button>
               <button type="button" className={styles.choice} onClick={toMenu}>

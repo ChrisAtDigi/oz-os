@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fits, gapMid, layoutFor, nearestGap, nearestPost, walkMs } from './geometry'
+import { fits, gapMid, layoutFor, nearestGap, nearestPost, walkMs, walkPath } from './geometry'
 
 describe('geometry', () => {
   it('fits', () => {
@@ -36,5 +36,18 @@ describe('geometry', () => {
   })
   it('nearestPost is the top/left end', () => {
     expect(nearestPost({ dir: 'v', r: 2, c: 3 })).toEqual({ r: 2, c: 3 })
+  })
+  it('walks an L along the fence lines: across, then up or down', () => {
+    const p = walkPath({ x: 10, y: 100 }, { x: 70, y: 20 })
+    expect(p.x).toEqual([10, 70, 70])
+    expect(p.y).toEqual([100, 100, 20])
+    // 60 px across of 140 px in all, at an even pace.
+    expect(p.times[1]).toBeCloseTo(60 / 140)
+    expect(p.times[0]).toBe(0)
+    expect(p.times[2]).toBe(1)
+  })
+  it('a walk of no distance still has valid keyframe times', () => {
+    const p = walkPath({ x: 5, y: 5 }, { x: 5, y: 5 })
+    expect(p.times).toEqual([0, 0.5, 1])
   })
 })

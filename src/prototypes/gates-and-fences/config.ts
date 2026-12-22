@@ -32,6 +32,8 @@ export const ANIMAL_COLOURS = {
 // Motion constants for the view (durations stretch with slow motion; curves come from OZ tokens).
 export const BOB_MS = 1800
 export const HAMMER_SWING = { angles: [0, -50, 12, 0], times: [0, 0.35, 0.65, 1] }
+/** One wave of the farmer's arm (stretches with slow motion). */
+export const WAVE_MS = 800
 export const WAVE_SWING = { angles: [0, -35, -10, -35, 0], times: [0, 0.25, 0.5, 0.75, 1] }
 /** A new fence pops from this scale to 1. */
 export const FENCE_POP_FROM = 0.6
