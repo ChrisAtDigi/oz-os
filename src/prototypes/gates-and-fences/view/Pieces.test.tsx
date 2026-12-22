@@ -10,7 +10,7 @@ describe('Animal and Farmer', () => {
   })
 
   it('draws a farmer in its colour', () => {
-    const html = renderToStaticMarkup(<svg><Farmer colour="teal" at={{ x: 5, y: 6 }} walkMs={300} hammer={0} wave={0} reduced={false} /></svg>)
+    const html = renderToStaticMarkup(<svg><Farmer colour="teal" at={{ x: 5, y: 6 }} cell={56} walkMs={300} hammer={0} wave={0} reduced={false} /></svg>)
     expect(html).toContain('data-farmer="teal"')
     expect(html).toContain('#14917F')
   })

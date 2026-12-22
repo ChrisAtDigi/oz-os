@@ -45,3 +45,16 @@ export const BANNER_SLIDE_PX = 24
 
 /** The end screen counts each score up one point per this many milliseconds. */
 export const END_COUNT_STEP_MS = 140
+
+/** The fence's pop (or, with reduced motion, its fade) after the farmer arrives. */
+export const POP_MS = 150
+/** The two-player turn banner shows for this long. */
+export const BANNER_MS = 1000
+/** px kept clear round the paddock inside its area (the idle farmers stand in it). */
+export const BOARD_PAD_PX = 36
+/** px the scoreboard, action bar and gaps take from the window's height (for the title's Large check). */
+export const CHROME_PX = 150
+/** A farmer is this many cells tall. */
+export const FARMER_CELLS_TALL = 0.75
+/** The idle farmer stands this many cells out from its corner post. */
+export const FARMER_IDLE_OFFSET = 0.3

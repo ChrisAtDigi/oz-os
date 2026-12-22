@@ -1,12 +1,12 @@
 import { useEffect, useRef } from 'react'
 import { motion, useAnimationControls } from 'framer-motion'
-import { ANIMAL_COLOURS, FARMER_COLOURS, HAMMER_SWING, WAVE_SWING, type FarmerColour } from '../config'
+import { ANIMAL_COLOURS, FARMER_CELLS_TALL, FARMER_COLOURS, HAMMER_SWING, WAVE_SWING, type FarmerColour } from '../config'
 import { useMotion } from '../../../motion'
 
 const O = ANIMAL_COLOURS.outline
 const line = { stroke: O, strokeWidth: 2, vectorEffect: 'non-scaling-stroke' as const, strokeLinejoin: 'round' as const }
-/** px height of the farmer; drawn in a 40 x 56 box with feet at (0, 0). */
-const FARMER_SCALE = 0.72
+/** Drawn with feet at (0, 0); the hat's top is this many units up. Scaled to FARMER_CELLS_TALL cells. */
+const DRAWN_TALL = 64
 
 /** Plays `keyframes` on `rotate` each time `counter` changes (never on mount, never when reduced). */
 function useActionOnChange(counter: number, reduced: boolean, swing: { angles: number[]; times: number[] }, seconds: number) {
@@ -27,6 +27,8 @@ function useActionOnChange(counter: number, reduced: boolean, swing: { angles: n
 export function Farmer(p: {
   colour: FarmerColour
   at: { x: number; y: number }
+  /** The paddock's cell size in px; the farmer is drawn to match it. */
+  cell: number
   walkMs: number
   hammer: number
   wave: number
@@ -34,6 +36,7 @@ export function Farmer(p: {
 }) {
   const { t } = useMotion()
   const c = FARMER_COLOURS[p.colour]
+  const scale = (p.cell * FARMER_CELLS_TALL) / DRAWN_TALL
   const hammerCtl = useActionOnChange(p.hammer, p.reduced, HAMMER_SWING, t.seconds(p.walkMs))
   const waveCtl = useActionOnChange(p.wave, p.reduced, WAVE_SWING, t.seconds(p.walkMs * 2))
   return (
@@ -43,7 +46,7 @@ export function Farmer(p: {
       animate={{ x: p.at.x, y: p.at.y }}
       transition={p.reduced ? { duration: 0 } : { ...t.move, duration: t.seconds(p.walkMs) }}
     >
-      <g transform={`scale(${FARMER_SCALE}) translate(0 -2)`}>
+      <g transform={`scale(${scale}) translate(0 -2)`}>
         <ellipse cx={0} cy={0} rx={13} ry={4} fill={O} opacity={0.18} />
         <rect x={-12} y={-34} width={24} height={30} rx={11} fill={c} {...line} />
         <rect x={-12} y={-22} width={24} height={8} fill={ANIMAL_COLOURS.wool} opacity={0.5} />

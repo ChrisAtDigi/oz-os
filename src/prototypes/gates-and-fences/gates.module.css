@@ -316,3 +316,77 @@
   border: none;
   cursor: pointer;
 }
+
+/* The shell: title, game, pause card and end screens */
+.root {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: inherit;
+  outline: none;
+}
+
+.screenScroll {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow: auto;
+}
+
+.game {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 12px 16px;
+}
+
+/* The turn banner hangs below the scoreboard over the paddock: nothing here clips it. */
+.scoreArea {
+  position: relative;
+  z-index: 2;
+}
+
+.boardArea {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  touch-action: none;
+}
+
+.boardArea > svg {
+  position: absolute;
+  inset: 0;
+}
+
+.pauseLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  padding: 12px;
+  overflow: auto;
+  background: color-mix(in srgb, var(--color-bg) 82%, transparent);
+}
+
+.pauseCard {
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 320px;
+  padding: 18px 16px;
+  border-radius: var(--radius-lg);
+  background: var(--color-panel-solid);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-strong);
+}

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { motion } from 'framer-motion'
 import { ANIMAL_COLOURS, ANIMAL_POINTS, BOB_MS, FARMER_COLOURS, FENCE_POP_FROM, MIN_CELL_PX, type FarmerColour } from '../config'
 import { allGaps, gapKey, type Game, type Gap, type Player } from '../core/board'
@@ -65,6 +66,8 @@ export function Paddock(p: {
   lastClosed: number[]
   reduced: boolean
   animate: boolean
+  /** Drawn over the posts and under the focus ring and tap areas (the farmers). */
+  children?: ReactNode
 }) {
   const { t, timeScale } = useMotion()
   const { game: g, layout: l } = p
@@ -171,6 +174,8 @@ export function Paddock(p: {
           r={l.cell * POST_FRACTION}
         />
       ))}
+
+      {p.children}
 
       {p.focus && (() => {
         const m = gapMid(l, p.focus)
