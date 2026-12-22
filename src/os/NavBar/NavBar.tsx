@@ -5,6 +5,7 @@ import { useWindowStore } from '../../stores/windowStore'
 import { useMotion } from '../../motion'
 import { useDeviceMode } from '../useDeviceMode'
 import { Switcher } from './Switcher'
+import { pauseTargetOnSwitch, topShowing } from './topWindow'
 import styles from './NavBar.module.css'
 
 /**
@@ -18,12 +19,16 @@ export function NavBar() {
   const { t, reduced } = useMotion()
   const [switching, setSwitching] = useState(false)
 
-  const showing = windows.filter((w) => w.state !== 'minimized')
-  const top = showing.reduce<(typeof showing)[number] | undefined>(
-    (a, w) => (!a || w.zIndex > a.zIndex ? w : a),
-    undefined
-  )
-  const pausable = !!top && !!registry.byId[top.appId]?.pausable
+  const isPausable = (appId: string) => !!registry.byId[appId]?.pausable
+  const top = topShowing(windows)
+  const pausable = !!top && isPausable(top.appId)
+
+  // The open-windows view covers the game without taking its focus, so pause it first.
+  function openSwitcher() {
+    const target = pauseTargetOnSwitch(windows, isPausable)
+    if (target) requestPause(target)
+    setSwitching(true)
+  }
 
   if (!tablet) return null
 
@@ -45,7 +50,7 @@ export function NavBar() {
               <NavButton label="Home" onTap={goHome}>
                 <circle cx="12" cy="12" r="7" />
               </NavButton>
-              <NavButton label="Open windows" onTap={() => setSwitching(true)}>
+              <NavButton label="Open windows" onTap={openSwitcher}>
                 <rect x="5.5" y="5.5" width="13" height="13" rx="3" />
               </NavButton>
               {pausable && (
