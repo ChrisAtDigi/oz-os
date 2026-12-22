@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { End } from './End'
+import { End, countedScores } from './End'
 import { Title } from './Title'
 
 const rec = { lamb: { won: 0, lost: 0, tied: 0 }, sheepdog: { won: 1, lost: 0, tied: 0 }, fox: { won: 3, lost: 0, tied: 0 } }
@@ -66,5 +66,15 @@ describe('End', () => {
   })
   it('says tie', () => {
     expect(end('tie')).toContain('It&#x27;s a tie! Both farms win.')
+  })
+})
+
+describe('countedScores', () => {
+  it('counts the first farmer, then the second', () => {
+    expect(countedScores([3, 2], 0)).toEqual([0, 0])
+    expect(countedScores([3, 2], 2)).toEqual([2, 0])
+    expect(countedScores([3, 2], 3)).toEqual([3, 0])
+    expect(countedScores([3, 2], 4)).toEqual([3, 1])
+    expect(countedScores([3, 2], 9)).toEqual([3, 2])
   })
 })
