@@ -188,7 +188,7 @@
 
 .action[aria-pressed='true'] {
   background: var(--color-accent);
-  color: var(--on-accent);
+  color: var(--color-on-accent, var(--color-bg));
   border-color: var(--color-accent);
 }
 
