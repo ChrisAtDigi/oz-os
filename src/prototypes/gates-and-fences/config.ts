@@ -1,0 +1,30 @@
+export type Size = 'small' | 'medium' | 'large'
+/** Pens per side. */
+export const PENS: Record<Size, number> = { small: 3, medium: 4, large: 5 }
+
+export type AnimalKind = 'sheep' | 'cow' | 'goose'
+export const ANIMAL_POINTS: Record<AnimalKind, number> = { sheep: 1, cow: 2, goose: 3 }
+/** Inclusive [min, max] number of each rarer animal on a board. */
+export const ANIMAL_MIX: Record<Size, { goose: [number, number]; cow: [number, number] }> = {
+  small: { goose: [1, 1], cow: [3, 3] },
+  medium: { goose: [1, 2], cow: [5, 5] },
+  large: { goose: [2, 3], cow: [7, 8] },
+}
+
+export const MIN_CELL_PX = 56
+export const COMPUTER_DELAY_MS = 700
+export const INPUT_LOCK_MAX_MS = 600
+export const WALK_MS = { min: 300, perStep: 30, max: 450 }
+export const LAMB_TAKE_CHANCE = 0.5
+
+// Drawing colours (not theme tokens). Farmer values are starting points; contrast-checked later.
+export const FARMER_COLOURS = { tomato: '#E5533D', teal: '#1E9E8F', sunflower: '#E8A800', violet: '#7B5CD6' }
+export type FarmerColour = keyof typeof FARMER_COLOURS
+
+export const ANIMAL_COLOURS = {
+  wool: '#FFF6E5',
+  cowBody: '#FFFFFF',
+  cowPatch: '#5B4636',
+  gooseGold: '#F5C542',
+  outline: '#4A3B32',
+}
