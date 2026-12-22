@@ -132,6 +132,31 @@ Layers, bottom to top: wallpaper (z 0) → workspace with windows (z 1) → dock
 
 A fixed black layer over everything at opacity `1 − brightness` (brightness 30–100%), `pointer-events: none`. Saved as `oz-os-display`.
 
+## 10. Tablet mode
+
+`src/stores/deviceStore.ts`, `src/os/useDeviceMode.ts`, `src/os/NavBar/`
+
+The shell's touch layout for tablets and phones. **Settings → System → Device mode:** Auto (default), Tablet, Desktop. Auto picks tablet when the main pointer is coarse and can't hover (`(pointer: coarse) and (hover: none)`). Saved as `oz-os-device`. The live mode is on `<html data-device="tablet|desktop">`, so CSS can size things for fingers. Desktop mode is unchanged.
+
+- **Windows:** everything opens maximised, and switching into tablet mode maximises what's already open. There's no maximise/restore button and no double-click restore. The title bar is 48px; the close and minimise dots are 22px with an invisible 44px tap ring.
+- **Maximised windows stop above the nav bar** (`--oz-nav-height`: 64px plus the safe area) so the bar never covers a game's own controls.
+- **Dock:** hidden while any window is showing. On the desktop it's back, and the nav bar steps aside.
+
+### Nav bar
+
+A frosted pill at the bottom edge, about 58% panel colour, blurred and saturated behind. Its top corners are 28px; at the bottom, two 18px "shoulders" (quarter-circle masks of the same fill) curve it into the screen edge so it looks poured from the edge rather than floating. A 1px inner highlight runs along the top.
+
+- **Buttons (64×48, glyphs 24px drawn in SVG):** Back ◁ closes the window on top and brings forward the one used before it. Home ○ minimises everything. Open windows ▢ opens the switcher. Pause ❚❚ shows only when the window on top is a game with `pausable: true` in its manifest.
+- **Press:** a liquid squish (`scaleX 1.12, scaleY 0.86`, snappy spring). Reduced motion: no squish, and the bar fades in rather than sliding up.
+
+### Open-windows switcher
+
+A blurred backdrop with a centred grid of cards (150–180px, 4:3, icon and title), most recently used first. Tap a card to switch to it; the × (44px) closes that window. "Done", tapping the backdrop or Escape dismisses it. Focus starts on the first card. With nothing open it says "Nothing is open." Cards pop in with a short stagger; reduced motion fades them only.
+
+### Pausing games
+
+`usePauseRequest(onPause)` (`src/os/WindowManager/usePauseRequest.ts`): the nav bar's Pause raises the window's `pauseSignal`, and the game runs its own pause path and shows its own pause screen. Resuming is always in the game. Never fires on mount or when focus changes.
+
 ---
 
 ## Rules for new elements

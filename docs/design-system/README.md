@@ -4,7 +4,7 @@ The reference for how OZ-OS looks, moves and behaves: its themes, colours, UI el
 
 **Code wins.** If this folder and the code disagree, the code is right and this folder is out of date: fix the doc. The token files are generated from the code, so they cannot drift without a test failing.
 
-Last updated: 2026-12-21.
+Last updated: 2026-12-22.
 
 ---
 
@@ -61,5 +61,6 @@ Newest first.
 
 | Date | Change |
 |---|---|
+| 2026-12-22 | Added tablet mode: an Auto/Tablet/Desktop device setting, full-screen windows with 44px tap targets, and a liquid nav bar with Back, Home, an open-windows switcher and Pause for games ([ui-elements.md §10](ui-elements.md#10-tablet-mode), [ux-laws.md](ux-laws.md#fittss-law-big-close-targets-are-faster)). |
 | 2026-12-21 | Added the Colour pulse desktop background: slow-breathing glows of the theme's secondary and accent colours, light or dark with the theme ([effects.md §3a](effects.md#3a-colour-pulse-desktop-background)). |
 | 2026-12-21 | Folder created. Covers the shell, seven themes (including Ember Clay light and dark), four vibes, the Control Center, the fluid grid desktop background (light and dark), the hero effects and the Motion Lab. Token files generated from code. |

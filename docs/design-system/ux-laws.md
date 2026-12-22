@@ -9,6 +9,7 @@ The laws OZ is built on, each with the rule to follow and where it shows up in O
 ### Fitts's law: big, close targets are faster
 - **Rule:** make frequent and important targets large and near where the pointer already is. Never hide the main way out in a small, far corner.
 - **In OZ:** the Motion Lab card replaces a tiny far "×" with a big, close "Got it" button. Dock items are 42×42. The Control Center button that opened a panel also closes it. Window resize edges are 6px invisible strips, wider than the visible border.
+- **Touch:** anything a finger taps is at least 44×44px, even when the visible part is smaller (tablet mode's 22px window dots sit inside a 44px tap ring). The way back is always in the same place: the nav bar's Back button.
 
 ### Hick's law: fewer choices, faster decisions
 - **Rule:** show the few choices needed now; move the rest one step away.
