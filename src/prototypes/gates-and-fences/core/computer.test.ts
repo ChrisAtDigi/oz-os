@@ -95,3 +95,27 @@ import { openGaps } from './board'
 function openGapsOf(g: ReturnType<typeof oneClosable>) {
   return openGaps(g)
 }
+
+describe('Lamb only avoids giving away geese', () => {
+  const goose = (g: ReturnType<typeof oneClosable>, gap: Gap) =>
+    pensOf(g.n, gap).some((p) => g.animals[p] === 'goose' && sides({ ...g, fences: { ...g.fences, [gapKey(gap)]: { by: 0, gate: false } } }, p) === 3)
+  it('sometimes gives a sheep third side, never a goose one', () => {
+    // pen 0 goose and pen 8 sheep each have two sides; plenty of other safe gaps.
+    const animals = Array.from({ length: 9 }, (_, i) => (i === 0 ? 'goose' : 'sheep')) as ('goose' | 'sheep')[]
+    const g = fromFences(3, ks('h0,0', 'v0,0', 'h3,2', 'v2,3'), animals)
+    const rng = makeRng(11)
+    let sheepThird = 0
+    for (let i = 0; i < 600; i++) {
+      const m = chooseMove(g, 'lamb', rng)
+      expect(goose(g, m.gap)).toBe(false)
+      if (thirdSide(g, m.gap)) sheepThird++
+    }
+    expect(sheepThird).toBeGreaterThan(0)
+  })
+  it('with no safe gaps, still avoids goose-giving gaps when it can', () => {
+    const g = fromFences(2, ks('h0,0', 'h2,0', 'h0,1', 'h2,1', 'v0,0', 'v1,0', 'v0,2', 'v1,2'), ['goose', 'goose', 'sheep', 'sheep'])
+    expect(safeGaps(g)).toEqual([])
+    const rng = makeRng(5)
+    for (let i = 0; i < 200; i++) expect(goose(g, chooseMove(g, 'lamb', rng).gap)).toBe(false)
+  })
+})

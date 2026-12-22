@@ -1,5 +1,5 @@
 import { LAMB_TAKE_CHANCE } from '../config'
-import { gapKey, openGaps, type Game, type Gap } from './board'
+import { gapKey, openGaps, pensOf, sides, type Game, type Gap } from './board'
 import { closingGaps, gapValue, giveaway, safeGaps } from './analysis'
 import type { Rng } from './rng'
 
@@ -25,12 +25,19 @@ function best<T>(items: T[], score: (t: T) => number, rng: Rng, dir: 1 | -1 = 1)
   return pick(tied, rng)
 }
 
+/** Does building this gap give a goose pen its third side? */
+function givesGooseThirdSide(g: Game, gap: Gap): boolean {
+  const next = { ...g, fences: { ...g.fences, [gapKey(gap)]: { by: g.turn, gate: false } } }
+  return pensOf(g.n, gap).some((pen) => g.owners[pen] === null && g.animals[pen] === 'goose' && sides(next, pen) === 3)
+}
+
 function lamb(g: Game, rng: Rng): Move {
   const closing = closingGaps(g)
   if (closing.length > 0 && rng() < LAMB_TAKE_CHANCE) return { gap: pick(closing, rng), gate: false }
-  const isClosing = new Set(closing.map((c) => gapKey(c)))
-  const rest = (list: Gap[]) => list.filter((x) => !isClosing.has(gapKey(x)))
-  const pool = [rest(safeGaps(g)), rest(openGaps(g)), openGaps(g)].find((p) => p.length > 0)!
+  const closingKeys = new Set(closing.map(gapKey))
+  const rest = openGaps(g).filter((x) => !closingKeys.has(gapKey(x)))
+  const kind = rest.filter((x) => !givesGooseThirdSide(g, x))
+  const pool = [kind, rest, openGaps(g)].find((p) => p.length > 0)!
   return { gap: pick(pool, rng), gate: false }
 }
 
