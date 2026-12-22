@@ -4,7 +4,7 @@ import type { Player } from '../core/board'
 import { useMotion } from '../../../motion'
 import styles from '../gates.module.css'
 
-function Score({ value, reduced }: { value: number; reduced: boolean }) {
+export function ScoreRoll({ value, reduced }: { value: number; reduced: boolean }) {
   const { t } = useMotion()
   if (reduced) {
     return (
@@ -66,7 +66,7 @@ export function Scoreboard(p: {
           >
             <span className={styles.swatch} aria-hidden="true" />
             <span className={styles.name}>{p.names[s]}</span>
-            <Score value={p.scores[s]} reduced={p.reduced} />
+            <ScoreRoll value={p.scores[s]} reduced={p.reduced} />
           </div>
         )
       })}

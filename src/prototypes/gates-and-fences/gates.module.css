@@ -201,3 +201,118 @@
   opacity: 0.5;
   cursor: default;
 }
+
+/* Title and end screens */
+.title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  color: var(--color-text);
+}
+
+.titleHeading {
+  margin: 0;
+  font-size: 1.6em;
+  font-weight: 800;
+}
+
+.prompt,
+.hint {
+  margin: 0;
+  text-align: center;
+}
+
+.hint {
+  color: var(--color-muted);
+}
+
+.winLine {
+  margin: 0;
+  font-size: 1.4em;
+  font-weight: 800;
+  text-align: center;
+}
+
+.endScores {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+}
+
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: stretch;
+  width: min(100%, 320px);
+}
+
+.choices[data-row='true'] {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+  width: auto;
+}
+
+.choice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 44px;
+  min-width: 88px;
+  padding: 10px 20px;
+  font-weight: 700;
+  font-size: 1rem;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.choice[data-primary='true'],
+.choice[aria-pressed='true'] {
+  background: var(--color-accent);
+  color: var(--color-on-accent, var(--color-bg));
+  border-color: var(--color-accent);
+}
+
+.choice:focus-visible,
+.backButton:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.choice:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.choiceLine {
+  font-weight: 400;
+  font-size: 0.85em;
+  color: var(--color-muted);
+}
+
+.choice[data-primary='true'] .choiceLine,
+.choice[aria-pressed='true'] .choiceLine {
+  color: inherit;
+}
+
+.backButton {
+  min-height: 44px;
+  min-width: 88px;
+  padding: 8px 20px;
+  font-size: 1rem;
+  color: var(--color-muted);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}

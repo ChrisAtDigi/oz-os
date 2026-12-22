@@ -42,3 +42,6 @@ export const SCORE_ROLL_MS = 400
 export const SCORE_ROLL_TRAVEL = 0.9
 /** The turn banner slides in from this many pixels above its resting place. */
 export const BANNER_SLIDE_PX = 24
+
+/** The end screen counts each score up one point per this many milliseconds. */
+export const END_COUNT_STEP_MS = 140
