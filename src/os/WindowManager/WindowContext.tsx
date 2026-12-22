@@ -9,9 +9,14 @@ export interface WindowFrame {
   /** False while minimised. Animation loops must pause when this is false. */
   visible: boolean
   focused: boolean
+  /**
+   * Goes up by one each time the shell asks the prototype to pause (the
+   * tablet nav bar's Pause). Games pause when it changes; it starts at 0.
+   */
+  pauseSignal: number
 }
 
-const fallback: WindowFrame = { windowId: '', width: 0, height: 0, visible: true, focused: true }
+const fallback: WindowFrame = { windowId: '', width: 0, height: 0, visible: true, focused: true, pauseSignal: 0 }
 
 export const WindowFrameContext = createContext<WindowFrame>(fallback)
 

@@ -9,6 +9,15 @@
   line-height: 1.5;
 }
 
+/* Tablet mode: the liquid nav bar's height, which maximised windows stop above. */
+:root {
+  --oz-nav-height: 0px;
+}
+
+:root[data-device='tablet'] {
+  --oz-nav-height: calc(64px + env(safe-area-inset-bottom, 0px));
+}
+
 #root {
   height: 100%;
   width: 100%;

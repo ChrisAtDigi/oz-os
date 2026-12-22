@@ -1,9 +1,11 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { TopSystemBar } from './TopSystemBar/TopSystemBar'
 import { Dock } from './Dock/Dock'
 import { WindowManager } from './WindowManager/WindowManager'
 import { useWallpaperStore } from '../stores/wallpaperStore'
 import { useDisplayStore } from '../stores/displayStore'
+import { useWindowStore } from '../stores/windowStore'
+import { useDeviceAttr, useDeviceMode } from './useDeviceMode'
 import styles from './Desktop.module.css'
 
 // Loaded only when chosen, so the default desktop carries no WebGL code.
@@ -14,6 +16,13 @@ export function Desktop() {
   const wallpaperId = useWallpaperStore((s) => s.wallpaperId)
   const interactive = useWallpaperStore((s) => s.interactive)
   const brightness = useDisplayStore((s) => s.brightness)
+  const device = useDeviceMode()
+  useDeviceAttr(device)
+
+  // Switching into tablet mode makes every open window full screen.
+  useEffect(() => {
+    if (device === 'tablet') useWindowStore.getState().maximizeAll()
+  }, [device])
 
   return (
     <div className={styles.desktop}>

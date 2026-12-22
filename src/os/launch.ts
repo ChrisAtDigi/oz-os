@@ -1,6 +1,7 @@
 import { registry } from '../prototypes/registry'
 import { useWindowStore } from '../stores/windowStore'
 import { fitSize } from './WindowManager/geometry'
+import { currentDevice } from './useDeviceMode'
 
 function workspaceSize() {
   const el = document.querySelector<HTMLElement>('[data-oz-workspace]')
@@ -39,6 +40,7 @@ export function launchPrototype(id: string): void {
     title: manifest.title,
     width: size.width,
     height: size.height,
-    state: manifest.startMaximized ? 'maximized' : 'normal',
+    // On a tablet everything opens full screen.
+    state: manifest.startMaximized || currentDevice() === 'tablet' ? 'maximized' : 'normal',
   })
 }

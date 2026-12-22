@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { AppearancePanel } from './AppearancePanel'
+import { SystemPanel } from './SystemPanel'
 import styles from './SettingsApp.module.css'
 
 type SettingsSection = 'appearance' | 'system' | 'about'
@@ -30,17 +31,9 @@ export function SettingsApp({ windowId: _ }: { windowId: string }) {
 
       <main className={styles.panel}>
         {active === 'appearance' && <AppearancePanel />}
-        {active === 'system' && <PlaceholderPanel title="System" />}
+        {active === 'system' && <SystemPanel />}
         {active === 'about' && <AboutPanel />}
       </main>
-    </div>
-  )
-}
-
-function PlaceholderPanel({ title }: { title: string }) {
-  return (
-    <div className={styles.placeholder}>
-      <span>{title} settings — not built yet</span>
     </div>
   )
 }

@@ -104,6 +104,35 @@
 .handle_nw { top: 0;    left: 0;   width: 12px; height: 12px; cursor: nwse-resize; }
 .handle_se { bottom: 0; right: 0;  width: 12px; height: 12px; cursor: nwse-resize; }
 
+/* ---------- Tablet mode: finger-sized controls ---------- */
+
+[data-device='tablet'] .titleBar {
+  height: 48px;
+}
+
+[data-device='tablet'] .controls {
+  gap: 22px;
+  padding-left: 6px;
+}
+
+/* A bigger dot with an invisible ring around it, so the tap area is 44px. */
+:root[data-device='tablet'] .ctrl {
+  position: relative;
+  width: 22px;
+  height: 22px;
+}
+
+[data-device='tablet'] .ctrl::before {
+  content: '';
+  position: absolute;
+  inset: -11px;
+  border-radius: 50%;
+}
+
+[data-device='tablet'] .title {
+  font-size: 14px;
+}
+
 /* ---------- Soft Clay: raised cards, depth shows focus ---------- */
 
 [data-vibe='clay'] .window {

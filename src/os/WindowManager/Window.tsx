@@ -4,6 +4,7 @@ import { useWindowStore, type WindowInstance } from '../../stores/windowStore'
 import { useMotion } from '../../motion'
 import { RESIZE_DIRS, moveRect, resizeRect, type Rect, type ResizeDir } from './geometry'
 import { WindowFrameContext, type WindowFrame } from './WindowContext'
+import { useDeviceMode } from '../useDeviceMode'
 import styles from './Window.module.css'
 
 interface Props {
@@ -18,6 +19,7 @@ export function Window({ window: win, children }: Props) {
   const contentRef = useRef<HTMLDivElement>(null)
   const [contentSize, setContentSize] = useState({ width: 0, height: 0 })
 
+  const tablet = useDeviceMode() === 'tablet'
   const isMax = win.state === 'maximized'
   const isMin = win.state === 'minimized'
 
@@ -43,8 +45,9 @@ export function Window({ window: win, children }: Props) {
       height: contentSize.height,
       visible: !isMin,
       focused: win.focused,
+      pauseSignal: win.pauseSignal,
     }),
-    [win.id, contentSize.width, contentSize.height, isMin, win.focused]
+    [win.id, contentSize.width, contentSize.height, isMin, win.focused, win.pauseSignal]
   )
 
   /** Start dragging the title bar ('move') or an edge/corner. */
@@ -83,6 +86,8 @@ export function Window({ window: win, children }: Props) {
   }
 
   function toggleMaximize() {
+    // A tablet keeps every window full screen.
+    if (tablet) return
     setWindowState(win.id, isMax ? 'normal' : 'maximized')
   }
 
@@ -91,7 +96,8 @@ export function Window({ window: win, children }: Props) {
         top: 0,
         left: 0,
         right: 0,
-        bottom: 'calc(var(--vibe-dock-height, 56px) + 20px)',
+        // A tablet's nav bar replaces the dock while a window is showing.
+        bottom: tablet ? 'var(--oz-nav-height)' : 'calc(var(--vibe-dock-height, 56px) + 20px)',
         width: 'auto',
         height: 'auto',
       }
@@ -134,12 +140,14 @@ export function Window({ window: win, children }: Props) {
             title="Minimize"
             aria-label="Minimize"
           />
-          <button
-            className={`${styles.ctrl} ${styles.max}`}
-            onClick={toggleMaximize}
-            title={isMax ? 'Restore' : 'Maximize'}
-            aria-label={isMax ? 'Restore' : 'Maximize'}
-          />
+          {!tablet && (
+            <button
+              className={`${styles.ctrl} ${styles.max}`}
+              onClick={toggleMaximize}
+              title={isMax ? 'Restore' : 'Maximize'}
+              aria-label={isMax ? 'Restore' : 'Maximize'}
+            />
+          )}
         </div>
         <span className={styles.title}>{win.title}</span>
         <div style={{ width: 60 }} />
