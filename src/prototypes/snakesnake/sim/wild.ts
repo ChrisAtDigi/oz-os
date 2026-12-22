@@ -69,7 +69,7 @@ export function startWild(config: ModeConfig, seed: number, crack: Cell, hearts?
 
 /**
  * Scatter this cave's bugs over free open cells, away from the start where
- * there is room: the big ones, then the small, then a heart-bug when one is due.
+ * there is room: the big ones, then the small, then a heart-bug from cave 2 on.
  */
 export function placeBugs(state: GameState): void {
   const w = state.wild
@@ -109,7 +109,7 @@ export function placeBugs(state: GameState): void {
   }
   add('big', wc.bugs.big)
   add('small', wc.bugs.small)
-  if (wc.cave >= CONFIG.wild.heartBugFrom && w.hearts < wc.hearts) add('heart', 1)
+  if (wc.cave >= CONFIG.wild.heartBugFrom) add('heart', 1)
 }
 
 /** Puddle cells next to each other (one puddle's patch), right, down and diagonal. */

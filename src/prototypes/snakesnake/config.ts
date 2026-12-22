@@ -35,7 +35,7 @@ export const CONFIG = {
       smallPoints: 1,
       bigPoints: 5,
     },
-    /** One heart-bug per cave from this cave on, placed only if a heart is missing on arrival (hearts now refill each cave, so it is not placed). */
+    /** One heart-bug in every cave from this cave on: a rescue if a heart is lost in that cave. */
     heartBugFrom: 2,
     /** Bugs are placed at least this many steps (by path) from the start. */
     bugsAway: 6,

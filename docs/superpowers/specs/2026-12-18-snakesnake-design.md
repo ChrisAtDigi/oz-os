@@ -79,7 +79,7 @@ It will be played by the owner's daughters on a Samsung Android phone and an iPa
 - **Glow-bugs**: many small (small light boost, 1 point, +1 length) and a few big ones (big light boost, more points, +1 length), scattered through the cave. Bugs glow faintly, so a bug just outside your light can be glimpsed.
 - **Glowing body**: each segment lights a small patch around itself.
 - **Remembered ground**: cells you have seen stay drawn as a faint sketch (outline only, no colour) after the light leaves them.
-- **Hearts**: 3, refilled at the start of every new cave (changed 2026-12-22; they used to carry over). A rare heart-bug gives one back (never above 3).
+- **Hearts**: 3, refilled at the start of every new cave (changed 2026-12-22; they used to carry over). One heart-bug in every cave from cave 2 gives one back (never above 3).
 - **Bumping a wall or rock** costs a heart and the snake **stops**, waiting for a new direction (moving into the wall again does nothing). No cheap deaths.
 - **Biting your own body** costs a heart; the bitten-off part of the tail falls away (designer's call, so the snake is free to move on).
 - No hearts left ends the run.

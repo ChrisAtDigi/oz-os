@@ -96,9 +96,17 @@ describe('cave generation', () => {
       }
       // The snake starts on open ground.
       for (const c of s.snake) expect(solid.has(c.y * s.config.width + c.x)).toBe(false)
-      // No heart-bug in the first cave, with full hearts.
-      expect(w.bugs.some((b) => b.kind === 'heart')).toBe(false)
+      // No heart-bug in the first cave.
+      if (cave === 1) expect(w.bugs.some((b) => b.kind === 'heart')).toBe(false)
     })
+  })
+
+  it('one heart-bug in every cave from cave 2, even with full hearts', () => {
+    for (const cave of [2, 3, 6]) {
+      const s = createWildGame(cave, 7)
+      expect(s.wild!.hearts).toBe(3)
+      expect(s.wild!.bugs.filter((b) => b.kind === 'heart')).toHaveLength(1)
+    }
   })
 
   it('same seed, same cave', () => {
