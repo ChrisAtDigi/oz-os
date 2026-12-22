@@ -35,3 +35,10 @@ export const HAMMER_SWING = { angles: [0, -50, 12, 0], times: [0, 0.35, 0.65, 1]
 export const WAVE_SWING = { angles: [0, -35, -10, -35, 0], times: [0, 0.25, 0.5, 0.75, 1] }
 /** A new fence pops from this scale to 1. */
 export const FENCE_POP_FROM = 0.6
+
+/** Score digits roll like an odometer over this long (stretches with slow motion). */
+export const SCORE_ROLL_MS = 400
+/** The score digit travels this fraction of its height when rolling. */
+export const SCORE_ROLL_TRAVEL = 0.9
+/** The turn banner slides in from this many pixels above its resting place. */
+export const BANNER_SLIDE_PX = 24
