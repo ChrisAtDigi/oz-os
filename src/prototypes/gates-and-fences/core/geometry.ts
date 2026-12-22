@@ -1,4 +1,4 @@
-import { MIN_CELL_PX, WALK_MS } from '../config'
+import { MIN_CELL_PX, TAP_BAND_CELL, TAP_BAND_MIN_PX, WALK_MS } from '../config'
 import { allGaps, type Gap } from './board'
 
 /** px; the board's top-left post is at (x0, y0). */
@@ -23,9 +23,14 @@ export function gapMid(l: Layout, gap: Gap): { x: number; y: number } {
     : { x: l.x0 + gap.c * l.cell, y: l.y0 + (gap.r + 0.5) * l.cell }
 }
 
-/** The gap whose midpoint is closest to (x, y), or null when it is farther than cell/2. */
+/**
+ * The gap whose midpoint is closest to (x, y), or null when that is farther than cell/2 or the point
+ * is outside the band round the gap's fence line (measured at right angles to the line), so a tap on
+ * the animal in the middle of a pen builds nothing.
+ */
 export function nearestGap(n: number, l: Layout, x: number, y: number): Gap | null {
   let best: Gap | null = null
+  let bestM = { x: 0, y: 0 }
   let bestD = Infinity
   for (const gap of allGaps(n)) {
     const m = gapMid(l, gap)
@@ -33,9 +38,12 @@ export function nearestGap(n: number, l: Layout, x: number, y: number): Gap | nu
     if (d < bestD) {
       bestD = d
       best = gap
+      bestM = m
     }
   }
-  return best && bestD <= l.cell / 2 ? best : null
+  if (!best || bestD > l.cell / 2) return null
+  const across = best.dir === 'h' ? Math.abs(y - bestM.y) : Math.abs(x - bestM.x)
+  return across <= Math.max(TAP_BAND_MIN_PX, l.cell * TAP_BAND_CELL) ? best : null
 }
 
 /** Where the farmer stands after building: the gap's top/left end post. */

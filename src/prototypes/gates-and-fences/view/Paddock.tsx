@@ -22,13 +22,6 @@ const gapEnds = (l: Layout, g: Gap) => {
   return g.dir === 'h' ? { x1: x, y1: y, x2: x + l.cell, y2: y } : { x1: x, y1: y, x2: x, y2: y + l.cell }
 }
 
-/** "Fence between posts 1,2 and 1,3": 1-based (row, column) of the two end posts. */
-const gapLabel = (g: Gap) => {
-  const a = `${g.r + 1},${g.c + 1}`
-  const b = g.dir === 'h' ? `${g.r + 1},${g.c + 2}` : `${g.r + 2},${g.c + 1}`
-  return `Fence between posts ${a} and ${b}`
-}
-
 function GateMark({ l, g, colour }: { l: Layout; g: Gap; colour: string }) {
   const { x1, y1, x2, y2 } = gapEnds(l, g)
   const mx = (x1 + x2) / 2
@@ -189,8 +182,6 @@ export function Paddock(p: {
             key={`h${gapKey(gap)}`}
             className={styles.hit}
             data-gap={gapKey(gap)}
-            role="button"
-            aria-label={gapLabel(gap)}
             x={m.x - hit / 2}
             y={m.y - hit / 2}
             width={hit}

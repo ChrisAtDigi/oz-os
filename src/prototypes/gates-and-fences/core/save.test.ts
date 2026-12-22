@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { build } from './board'
+import { allGaps, build, gapKey } from './board'
 import { newMatch, type Match } from './match'
 import { GAME_KEY, RECORD_KEY, addResult, clearMatch, loadMatch, loadRecord, saveMatch } from './save'
 
@@ -39,6 +39,23 @@ describe('save', () => {
         getItem: () => {
           throw new Error('blocked')
         },
+      }),
+    ).toBeNull()
+  })
+
+  it('rejects a damaged match', () => {
+    const load = (edit: (m: any) => void) => {
+      const m = JSON.parse(JSON.stringify(midGame()))
+      edit(m)
+      return loadMatch(memory({ [GAME_KEY]: JSON.stringify({ v: 1, match: m }) }))
+    }
+    expect(load(() => {})).not.toBeNull()
+    expect(load((m) => (m.colours[0] = 'pink'))).toBeNull()
+    expect(load((m) => (m.colours[1] = 'toString'))).toBeNull()
+    expect(load((m) => (m.game.animals[0] = 'dragon'))).toBeNull()
+    expect(
+      load((m) => {
+        for (const gap of allGaps(m.game.n)) m.game.fences[gapKey(gap)] = { by: 0, gate: false }
       }),
     ).toBeNull()
   })

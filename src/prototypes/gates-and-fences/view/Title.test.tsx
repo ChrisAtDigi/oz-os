@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { End, countedScores } from './End'
+import { End, countedScores, winnerShown } from './End'
 import { Title } from './Title'
 
 const rec = { lamb: { won: 0, lost: 0, tied: 0 }, sheepdog: { won: 1, lost: 0, tied: 0 }, fox: { won: 3, lost: 0, tied: 0 } }
@@ -76,5 +76,15 @@ describe('countedScores', () => {
     expect(countedScores([3, 2], 3)).toEqual([3, 0])
     expect(countedScores([3, 2], 4)).toEqual([3, 1])
     expect(countedScores([3, 2], 9)).toEqual([3, 2])
+  })
+})
+
+describe('winnerShown', () => {
+  it('shows when reduced motion is on, even mid-count', () => {
+    expect(winnerShown(true, 2, 11)).toBe(true)
+  })
+  it('shows when the count has finished, and not before', () => {
+    expect(winnerShown(false, 11, 11)).toBe(true)
+    expect(winnerShown(false, 10, 11)).toBe(false)
   })
 })

@@ -295,5 +295,7 @@ export function foxMove(g: Game, rng: Rng): Move {
   const best = options.filter((o) => o.value === top)
   const rank = Math.min(...best.map((o) => o.rank))
   const pool = best.filter((o) => o.rank === rank)
+  // Nothing to choose from (a damaged board): fall back to Sheepdog rather than throw.
+  if (pool.length === 0) return sheepdog(g, rng)
   return pool[Math.floor(rng() * pool.length)].move
 }

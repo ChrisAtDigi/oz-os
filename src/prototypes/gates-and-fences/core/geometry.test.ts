@@ -57,3 +57,27 @@ describe('geometry', () => {
     expect(postWalkMs({ r: 0, c: 0 }, { r: 5, c: 5 })).toBeLessThanOrEqual(WALK_MS.max)
   })
 })
+
+describe('tap band', () => {
+  it('a tap on the animal at a large pen centre builds nothing', () => {
+    const l = { cell: 120, x0: 0, y0: 0 }
+    expect(nearestGap(3, l, 180, 180)).toBeNull()
+    expect(nearestGap(3, l, 170, 195)).toBeNull()
+  })
+  it('a tap right on a fence line, or within the band, still finds the gap', () => {
+    const l = { cell: 120, x0: 0, y0: 0 }
+    expect(nearestGap(3, l, 180, 120)).toEqual({ dir: 'h', r: 1, c: 1 })
+    expect(nearestGap(3, l, 180, 120 + 35)).toEqual({ dir: 'h', r: 1, c: 1 })
+    expect(nearestGap(3, l, 120, 180)).toEqual({ dir: 'v', r: 1, c: 1 })
+    expect(nearestGap(3, l, 120 - 35, 180)).toEqual({ dir: 'v', r: 1, c: 1 })
+  })
+  it('keeps at least 44px across a gap at the smallest cell', () => {
+    const l = { cell: 56, x0: 0, y0: 0 }
+    expect(nearestGap(3, l, 84, 56 + 22)).toEqual({ dir: 'h', r: 1, c: 1 })
+    expect(nearestGap(3, l, 84, 56 - 22)).toEqual({ dir: 'h', r: 1, c: 1 })
+  })
+  it('stops at the band edge', () => {
+    const l = { cell: 120, x0: 0, y0: 0 }
+    expect(nearestGap(3, l, 180, 120 + 37)).toBeNull()
+  })
+})

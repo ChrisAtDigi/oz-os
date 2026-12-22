@@ -11,6 +11,9 @@ export function countedScores(scores: [number, number], tick: number): [number, 
   return [a, b]
 }
 
+/** The winner line shows once reduced motion is on or the count has finished, whichever comes first. */
+export const winnerShown = (reduced: boolean, tick: number, total: number): boolean => reduced || tick >= total
+
 export function End(p: {
   names: [string, string]
   colours: [FarmerColour, FarmerColour]
@@ -23,14 +26,14 @@ export function End(p: {
   const reduced = p.reduced ?? false
   const total = p.scores[0] + p.scores[1]
   const [tick, setTick] = useState(reduced ? total : 0)
-  const done = tick >= total
+  const done = winnerShown(reduced, tick, total)
   const shown = reduced ? p.scores : countedScores(p.scores, tick)
 
   useEffect(() => {
-    if (reduced || done) return
+    if (done) return
     const id = setTimeout(() => setTick((k) => k + 1), END_COUNT_STEP_MS)
     return () => clearTimeout(id)
-  }, [reduced, done, tick])
+  }, [done, tick])
 
   const line = p.result === 'tie' ? "It's a tie! Both farms win." : `${p.names[p.result]} wins!`
   const sides: Player[] = [0, 1]

@@ -1,3 +1,5 @@
+import { ANIMAL_POINTS, FARMER_COLOURS } from '../config'
+import { allGaps, gapKey, isOver, type Game } from './board'
 import type { Level } from './computer'
 import type { Match } from './match'
 
@@ -40,6 +42,10 @@ function looksLikeMatch(m: unknown): m is Match {
   if (!Array.isArray(g.gates) || g.gates.length !== 2) return false
   if (g.turn !== 0 && g.turn !== 1) return false
   if (!Array.isArray(m.colours) || m.colours.length !== 2) return false
+  if (!m.colours.every((c) => typeof c === 'string' && Object.prototype.hasOwnProperty.call(FARMER_COLOURS, c))) return false
+  if (!g.animals.every((a) => typeof a === 'string' && Object.prototype.hasOwnProperty.call(ANIMAL_POINTS, a))) return false
+  // Every gap fenced but the game not over: the computer would have nothing to build.
+  if (allGaps(n).every((gap) => gapKey(gap) in (g.fences as object)) && !isOver(g as unknown as Game)) return false
   if (!Array.isArray(m.turnStarts) || !Array.isArray(m.lastClosed)) return false
   return m.mode.kind === 'two' || (m.mode.kind === 'computer' && LEVELS.includes(m.mode.level as Level))
 }

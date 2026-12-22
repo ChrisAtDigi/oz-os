@@ -52,12 +52,12 @@ describe('Paddock', () => {
     expect(render(g, false, false)).not.toMatch(/class="[^"]*bob/)
   })
 
-  it('labels every gap with 1-based post coordinates', () => {
+  it('draws a hit rect for every gap, without a button role (keyboard play uses the focus model)', () => {
     const g = emptyGame(3, animals, 0)
     const html = render(g)
-    expect(html).toContain('aria-label="Fence between posts 1,2 and 1,3"')
     for (const gap of allGaps(3)) expect(html).toContain(`data-gap="${gapKey(gap)}"`)
-    expect(html.match(/aria-label="Fence between posts/g)).toHaveLength(allGaps(3).length)
+    expect(html).not.toContain('aria-label="Fence between posts')
+    expect(html).not.toMatch(/data-gap="[^"]*"[^>]*role="button"/)
   })
 
   it('floats +points for closed pens only when not reduced', () => {

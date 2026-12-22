@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { fromFences, gapKey, pensOf, sides, type Gap } from './board'
+import { allGaps, fromFences, gapKey, pensOf, sides, type Gap } from './board'
 import { closingGaps, giveaway, safeGaps } from './analysis'
-import { chooseMove } from './computer'
+import { chooseMove, tryChooseMove } from './computer'
 import { makeRng } from './rng'
 
 const ks = (...k: string[]) => k
@@ -117,5 +117,16 @@ describe('Lamb only avoids giving away geese', () => {
     expect(safeGaps(g)).toEqual([])
     const rng = makeRng(5)
     for (let i = 0; i < 200; i++) expect(goose(g, chooseMove(g, 'lamb', rng).gap)).toBe(false)
+  })
+})
+
+describe('tryChooseMove', () => {
+  it('returns null instead of stalling when no gap is open', () => {
+    const full = fromFences(3, allGaps(3).map(gapKey))
+    for (const level of ['lamb', 'sheepdog', 'fox'] as const) expect(tryChooseMove(full, level, makeRng(1))).toBeNull()
+  })
+  it('matches chooseMove when a gap is open', () => {
+    const g = oneClosable()
+    expect(tryChooseMove(g, 'sheepdog', makeRng(3))).toEqual(chooseMove(g, 'sheepdog', makeRng(3)))
   })
 })

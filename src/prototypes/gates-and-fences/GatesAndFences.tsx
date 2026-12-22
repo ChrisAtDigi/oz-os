@@ -193,10 +193,10 @@ export function GatesAndFences(_: PrototypeProps) {
     pageHidden,
     locked,
   })
-  useComputerTurn(match, mayMove, (m: Match, move: Move) => {
+  useComputerTurn(match, mayMove, (m: Match, move: Move | null) => {
     if (latest.current !== m) return
-    let next = reduce(m, { type: 'computer', move })
-    let gap = move.gap
+    let next = move ? reduce(m, { type: 'computer', move }) : m
+    let gap = move ? move.gap : { dir: 'h' as const, r: 0, c: 0 }
     if (next === m) {
       // Should never happen; never stall: build in any open gap instead.
       const open = openGaps(m.game)
@@ -369,7 +369,7 @@ export function GatesAndFences(_: PrototypeProps) {
             )}
           </div>
           <ActionBar
-            gateLeft={match.game.gates[match.game.turn] && !computerTurn && !over}
+            gateLeft={canPlay && match.game.gates[match.game.turn] && !computerTurn && !over}
             gateArmed={match.gateArmed}
             canUndo={canPlay && canUndo(match)}
             showUndo={match.mode.kind === 'computer'}

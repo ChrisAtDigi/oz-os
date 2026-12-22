@@ -38,7 +38,8 @@ function lamb(g: Game, rng: Rng): Move {
   const closingKeys = new Set(closing.map(gapKey))
   const rest = openGaps(g).filter((x) => !closingKeys.has(gapKey(x)))
   const kind = rest.filter((x) => !givesGooseThirdSide(g, x))
-  const pool = [kind, rest, openGaps(g)].find((p) => p.length > 0)!
+  const pool = [kind, rest, openGaps(g)].find((p) => p.length > 0)
+  if (!pool) throw new Error('no open gap')
   return { gap: pick(pool, rng), gate: false }
 }
 
@@ -56,4 +57,14 @@ export function chooseMove(g: Game, level: Level, rng: Rng): Move {
   if (level === 'lamb') return lamb(g, rng)
   if (level === 'fox') return foxMove(g, rng)
   return sheepdog(g, rng)
+}
+
+/** chooseMove, but null when no gap is open (a damaged board), so the shell can fall back instead of stalling. */
+export function tryChooseMove(g: Game, level: Level, rng: Rng): Move | null {
+  if (openGaps(g).length === 0) return null
+  try {
+    return chooseMove(g, level, rng)
+  } catch {
+    return null
+  }
 }

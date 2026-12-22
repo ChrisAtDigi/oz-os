@@ -12,6 +12,9 @@ export const ANIMAL_MIX: Record<Size, { goose: [number, number]; cow: [number, n
 }
 
 export const MIN_CELL_PX = 56
+/** A tap builds a fence only within max(TAP_BAND_MIN_PX, cell * TAP_BAND_CELL) px of its line, so tapping an animal in a pen's middle builds nothing. */
+export const TAP_BAND_MIN_PX = 22
+export const TAP_BAND_CELL = 0.3
 export const COMPUTER_DELAY_MS = 700
 export const INPUT_LOCK_MAX_MS = 600
 export const WALK_MS = { min: 300, perStep: 30, max: 450 }
