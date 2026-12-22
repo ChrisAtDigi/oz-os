@@ -1,0 +1,80 @@
+/* Gates and Fences. Interface colours are theme tokens; farmer and animal colours come from config.ts. */
+
+.paddock {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ground {
+  fill: var(--color-surface);
+}
+
+.post {
+  fill: var(--color-muted);
+}
+
+.fence {
+  stroke-linecap: round;
+  fill: none;
+}
+
+.ghost {
+  stroke-linecap: round;
+  stroke-dasharray: 2 9;
+  opacity: 0.55;
+  fill: none;
+}
+
+.hit {
+  fill: transparent;
+  stroke: none;
+  outline: none;
+  cursor: pointer;
+}
+
+.focusRing {
+  fill: none;
+  stroke: var(--color-text);
+  stroke-width: 3;
+  stroke-dasharray: 5 4;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+.points {
+  fill: var(--color-text);
+  font-weight: 700;
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: var(--color-surface);
+  stroke-width: 4px;
+  pointer-events: none;
+}
+
+.bob {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: gfBob 1.8s ease-in-out infinite;
+}
+
+@keyframes gfBob {
+  0%,
+  100% {
+    transform: translateY(0) scaleY(1);
+  }
+  50% {
+    transform: translateY(-3%) scaleY(1.03);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bob {
+    animation: none;
+  }
+}

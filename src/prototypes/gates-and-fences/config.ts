@@ -17,8 +17,8 @@ export const INPUT_LOCK_MAX_MS = 600
 export const WALK_MS = { min: 300, perStep: 30, max: 450 }
 export const LAMB_TAKE_CHANCE = 0.5
 
-// Drawing colours (not theme tokens). Farmer values are starting points; contrast-checked later.
-export const FARMER_COLOURS = { tomato: '#E5533D', teal: '#1E9E8F', sunflower: '#E8A800', violet: '#7B5CD6' }
+// Drawing colours (not theme tokens). Farmer values contrast-checked at 3:1+ against --color-surface in all seven themes.
+export const FARMER_COLOURS = { tomato: '#E5533D', teal: '#14917F', sunflower: '#A87D00', violet: '#8E6BE0' }
 export type FarmerColour = keyof typeof FARMER_COLOURS
 
 export const ANIMAL_COLOURS = {
