@@ -1,6 +1,7 @@
 import { LAMB_TAKE_CHANCE } from '../config'
 import { gapKey, openGaps, pensOf, sides, type Game, type Gap } from './board'
 import { closingGaps, gapValue, giveaway, safeGaps } from './analysis'
+import { foxMove } from './fox'
 import type { Rng } from './rng'
 
 export type Level = 'lamb' | 'sheepdog' | 'fox'
@@ -41,7 +42,7 @@ function lamb(g: Game, rng: Rng): Move {
   return { gap: pick(pool, rng), gate: false }
 }
 
-function sheepdog(g: Game, rng: Rng): Move {
+export function sheepdog(g: Game, rng: Rng): Move {
   const closing = closingGaps(g)
   if (closing.length > 0) return { gap: best(closing, (x) => gapValue(g, x), rng), gate: false }
   const safe = safeGaps(g)
@@ -53,6 +54,6 @@ function sheepdog(g: Game, rng: Rng): Move {
 
 export function chooseMove(g: Game, level: Level, rng: Rng): Move {
   if (level === 'lamb') return lamb(g, rng)
-  if (level === 'fox') return sheepdog(g, rng) // Task 4: foxMove(g, rng)
+  if (level === 'fox') return foxMove(g, rng)
   return sheepdog(g, rng)
 }
