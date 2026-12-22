@@ -17,6 +17,8 @@ export interface WindowInstance {
   /** The state to return to when un-minimised. */
   restoreState: 'normal' | 'maximized'
   focused: boolean
+  /** Goes up by one each time the shell asks the prototype to pause (the tablet nav bar's Pause). */
+  pauseSignal: number
 }
 
 interface OpenOptions {
@@ -37,6 +39,21 @@ interface WindowStoreState {
   setWindowState: (id: string, state: WindowState) => void
   /** Bring a minimised window back in the state it was minimised from. */
   restoreWindow: (id: string) => void
+  /** Tablet Back: close the window on top and bring forward the one used before it. */
+  goBack: () => void
+  /** Tablet Home: minimise everything and show the desktop. */
+  goHome: () => void
+  /** Entering tablet mode: every window shows full screen, now or when restored. */
+  maximizeAll: () => void
+  /** Ask a prototype to pause; it watches `pauseSignal` through its window frame. */
+  requestPause: (id: string) => void
+}
+
+/** The showing (not minimised) window on top, if any. */
+function topShowing(windows: WindowInstance[]): WindowInstance | undefined {
+  return windows
+    .filter((w) => w.state !== 'minimized')
+    .reduce<WindowInstance | undefined>((top, w) => (!top || w.zIndex > top.zIndex ? w : top), undefined)
 }
 
 let counter = 0
@@ -66,6 +83,7 @@ export const useWindowStore = create<WindowStoreState>((set, get) => ({
           state,
           restoreState: state,
           focused: true,
+          pauseSignal: 0,
         },
       ],
       nextZIndex: nextZIndex + 1,
@@ -116,5 +134,38 @@ export const useWindowStore = create<WindowStoreState>((set, get) => ({
       windows: s.windows.map((w) =>
         w.id === id && w.state === 'minimized' ? { ...w, state: w.restoreState } : w
       ),
+    })),
+
+  goBack: () =>
+    set((s) => {
+      const top = topShowing(s.windows)
+      if (!top) return s
+      const rest = s.windows.filter((w) => w.id !== top.id)
+      const next = topShowing(rest)
+      return { windows: rest.map((w) => ({ ...w, focused: w.id === next?.id })) }
+    }),
+
+  goHome: () =>
+    set((s) => ({
+      windows: s.windows.map((w) => ({
+        ...w,
+        state: 'minimized',
+        focused: false,
+        restoreState: w.state === 'minimized' ? w.restoreState : w.state,
+      })),
+    })),
+
+  maximizeAll: () =>
+    set((s) => ({
+      windows: s.windows.map((w) =>
+        w.state === 'minimized'
+          ? { ...w, restoreState: 'maximized' }
+          : { ...w, state: 'maximized', restoreState: 'maximized' }
+      ),
+    })),
+
+  requestPause: (id) =>
+    set((s) => ({
+      windows: s.windows.map((w) => (w.id === id ? { ...w, pauseSignal: w.pauseSignal + 1 } : w)),
     })),
 }))
