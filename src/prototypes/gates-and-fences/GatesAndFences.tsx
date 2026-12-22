@@ -6,10 +6,10 @@ import type { PrototypeProps } from '../manifest'
 import { BANNER_MS, BOARD_PAD_PX, CHROME_PX, PENS, type FarmerColour, type Size } from './config'
 import { gapKey, isOver, openGaps, winner, type Gap, type Player } from './core/board'
 import type { Move } from './core/computer'
-import { fits, layoutFor, nearestPost, walkMs } from './core/geometry'
+import { fits, layoutFor, nearestPost, postWalkMs, walkMs } from './core/geometry'
 import { canUndo, isComputerTurn, newMatch, nextStarter, reduce, type Match, type Mode } from './core/match'
 import { addResult, clearMatch, loadMatch, loadRecord, saveMatch } from './core/save'
-import { computerMayMove, idleSpot, lockMs, moveFocus, resultFor } from './shell'
+import { computerMayMove, homePost, idleSpot, lockMs, moveFocus, resultFor, walksHome } from './shell'
 import { useBoardInput } from './useBoardInput'
 import { useComputerTurn } from './useComputerTurn'
 import { ActionBar } from './view/ActionBar'
@@ -40,8 +40,6 @@ const ARROW_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'])
 const newSeed = () => Math.floor(Math.random() * 0x7fffffff)
 const setAt = <T,>(pair: Pair<T>, i: Player, v: T): Pair<T> => (i === 0 ? [v, pair[1]] : [pair[0], v])
 const bump = (pair: Pair<number>, i: Player): Pair<number> => setAt(pair, i, pair[i] + 1)
-/** The corner post nearest a farmer's waiting spot: Pip bottom-left, Moss top-right. */
-const homePost = (who: Player, n: number): Post => (who === 0 ? { r: n, c: 0 } : { r: 0, c: n })
 
 /** A saved game that can really be played on. */
 const playable = (m: Match | null): m is Match => m !== null && !isOver(m.game) && PENS[m.size] === m.game.n
@@ -69,6 +67,8 @@ export function GatesAndFences(_: PrototypeProps) {
   const [from, setFrom] = useState<Pair<Post | null>>([null, null])
   const [walk, setWalk] = useState<Pair<number>>([0, 0])
   const [hammer, setHammer] = useState<Pair<number>>([0, 0])
+  /** Goes up with each walk (to a gap, or home); the farmer walks only when it changes. */
+  const [walks, setWalks] = useState<Pair<number>>([0, 0])
   const [wave, setWave] = useState<Pair<number>>([0, 0])
   const [banner, setBanner] = useState(false)
   const [focus, setFocus] = useState<Gap | null>(null)
@@ -146,10 +146,21 @@ export function GatesAndFences(_: PrototypeProps) {
     setPosts((p) => setAt(p, who, nearestPost(built)))
     setWalk((w) => setAt(w, who, ms))
     setHammer((h) => bump(h, who))
+    setWalks((k) => bump(k, who))
     setLocked(true)
     clearTimeout(timers.current.lock)
     timers.current.lock = setTimeout(() => {
       setLocked(false)
+      // Once the turn passes (or the game ends), the builder walks back to their spot off the board,
+      // so nobody stands over the animals. While they keep building they stay on the board.
+      const now = latest.current
+      if (now && walksHome(who, now.game.turn, done)) {
+        const post = nearestPost(built)
+        setFrom((f) => setAt(f, who, post))
+        setPosts((p) => setAt(p, who, null))
+        setWalk((w) => setAt(w, who, postWalkMs(post, homePost(who, now.game.n))))
+        setWalks((k) => bump(k, who))
+      }
       // A game that ends while paused shows its end after Carry on.
       if (done) setScreen((s) => (s === 'paused' ? s : 'end'))
     }, lockMs(ms, reduced))
@@ -349,6 +360,7 @@ export function GatesAndFences(_: PrototypeProps) {
                       cell={layout.cell}
                       walkMs={walk[who]}
                       hammer={hammer[who]}
+                      walks={walks[who]}
                       wave={wave[who]}
                       reduced={reduced}
                     />

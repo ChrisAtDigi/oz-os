@@ -28,12 +28,14 @@ function useActionOnChange(counter: number, reduced: boolean, swing: { angles: n
 export function Farmer(p: {
   colour: FarmerColour
   at: { x: number; y: number }
-  /** Where the last walk started; each new build (`hammer` going up) walks from here to `at`. */
+  /** Where the last walk started; each new walk (`walks` going up) goes from here to `at`. */
   from: { x: number; y: number }
   /** The paddock's cell size in px; the farmer is drawn to match it. */
   cell: number
   walkMs: number
   hammer: number
+  /** Goes up with each walk: to a new gap, or home. */
+  walks: number
   wave: number
   reduced: boolean
 }) {
@@ -43,13 +45,13 @@ export function Farmer(p: {
   const hammerCtl = useActionOnChange(p.hammer, p.reduced, HAMMER_SWING, t.seconds(p.walkMs))
   const waveCtl = useActionOnChange(p.wave, p.reduced, WAVE_SWING, t.seconds(WAVE_MS))
   const posCtl = useAnimationControls()
-  const lastHammer = useRef(p.hammer)
-  // A build walks an L along the fence lines from `from` to `at`. Anything else (a new game,
+  const lastWalk = useRef(p.walks)
+  // A walk (to a gap, or home) follows an L along the fence lines from `from` to `at`. Anything else (a new game,
   // Undo, the window resizing) puts the farmer straight there; so does reduced motion.
   useEffect(() => {
-    const built = p.hammer !== lastHammer.current
-    lastHammer.current = p.hammer
-    if (!built || p.reduced) {
+    const walking = p.walks !== lastWalk.current
+    lastWalk.current = p.walks
+    if (!walking || p.reduced) {
       posCtl.set({ x: p.at.x, y: p.at.y })
       return
     }
@@ -60,7 +62,7 @@ export function Farmer(p: {
       transition: { duration: t.seconds(p.walkMs), times: path.times, ease: t.move.ease },
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [p.at.x, p.at.y, p.hammer])
+  }, [p.at.x, p.at.y, p.walks])
   return (
     <motion.g data-farmer={p.colour} initial={{ x: p.at.x, y: p.at.y }} animate={posCtl}>
       <g transform={`scale(${scale}) translate(0 -2)`}>

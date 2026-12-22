@@ -44,8 +44,12 @@ export function nearestPost(to: Gap): { r: number; c: number } {
 }
 
 export function walkMs(fromPost: { r: number; c: number }, to: Gap): number {
-  const p = nearestPost(to)
-  const steps = Math.abs(fromPost.r - p.r) + Math.abs(fromPost.c - p.c)
+  return postWalkMs(fromPost, nearestPost(to))
+}
+
+/** How long a walk from post to post takes: by the number of steps along the fence lines. */
+export function postWalkMs(a: { r: number; c: number }, b: { r: number; c: number }): number {
+  const steps = Math.abs(a.r - b.r) + Math.abs(a.c - b.c)
   return Math.min(WALK_MS.max, Math.max(WALK_MS.min, WALK_MS.min + WALK_MS.perStep * steps))
 }
 

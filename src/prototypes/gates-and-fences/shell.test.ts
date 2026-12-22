@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { INPUT_LOCK_MAX_MS } from './config'
 import { gapKey } from './core/board'
 import { newMatch, type Match } from './core/match'
-import { computerMayMove, idleSpot, lockMs, moveFocus, resultFor } from './shell'
+import { computerMayMove, homePost, idleSpot, lockMs, moveFocus, resultFor, walksHome } from './shell'
 
 const clear = { computerTurn: true, paused: false, visible: true, pageHidden: false, locked: false }
 
@@ -84,5 +84,28 @@ describe('idleSpot', () => {
     const pip = idleSpot(0, 3, tight, { w: 300, h: 300 })
     expect(pip.x).toBeGreaterThanOrEqual(0)
     expect(pip.y).toBeLessThanOrEqual(300)
+  })
+})
+
+describe('homePost', () => {
+  it('is Pip’s bottom-left corner and Moss’s top-right corner', () => {
+    expect(homePost(0, 4)).toEqual({ r: 4, c: 0 })
+    expect(homePost(1, 4)).toEqual({ r: 0, c: 4 })
+  })
+})
+
+describe('walksHome', () => {
+  it('sends the builder home when the turn passes', () => {
+    expect(walksHome(0, 1, false)).toBe(true)
+    expect(walksHome(1, 0, false)).toBe(true)
+  })
+
+  it('keeps the builder on the board while they build again (a pen closed, or a gate)', () => {
+    expect(walksHome(0, 0, false)).toBe(false)
+    expect(walksHome(1, 1, false)).toBe(false)
+  })
+
+  it('sends the builder home when the game ends, even on their own turn', () => {
+    expect(walksHome(0, 0, true)).toBe(true)
   })
 })

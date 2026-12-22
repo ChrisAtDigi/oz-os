@@ -26,6 +26,19 @@ export function resultFor(m: Match): 'won' | 'lost' | 'tied' | null {
   return w === 'tie' ? 'tied' : w === 0 ? 'won' : 'lost'
 }
 
+/** The corner post by a farmer's spot off the board: Pip bottom-left, Moss top-right. */
+export function homePost(who: Player, n: number): { r: number; c: number } {
+  return who === 0 ? { r: n, c: 0 } : { r: 0, c: n }
+}
+
+/**
+ * Does the farmer who just built walk home once the fence is up? Yes when the turn has
+ * passed or the game is over; no while they keep building (a closed pen, or a gate).
+ */
+export function walksHome(builder: Player, turnNow: Player, over: boolean): boolean {
+  return over || turnNow !== builder
+}
+
 const ARROWS: Record<string, { x: number; y: number }> = {
   ArrowUp: { x: 0, y: -1 },
   ArrowDown: { x: 0, y: 1 },

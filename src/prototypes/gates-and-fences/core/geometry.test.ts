@@ -1,5 +1,6 @@
+import { WALK_MS } from '../config'
 import { describe, expect, it } from 'vitest'
-import { fits, gapMid, layoutFor, nearestGap, nearestPost, walkMs, walkPath } from './geometry'
+import { fits, gapMid, layoutFor, nearestGap, nearestPost, postWalkMs, walkMs, walkPath } from './geometry'
 
 describe('geometry', () => {
   it('fits', () => {
@@ -49,5 +50,10 @@ describe('geometry', () => {
   it('a walk of no distance still has valid keyframe times', () => {
     const p = walkPath({ x: 5, y: 5 }, { x: 5, y: 5 })
     expect(p.times).toEqual([0, 0.5, 1])
+  })
+  it('times a walk home from post to post like a walk to a gap', () => {
+    expect(postWalkMs({ r: 2, c: 1 }, { r: 4, c: 0 })).toBe(walkMs({ r: 4, c: 0 }, { dir: 'h', r: 2, c: 1 }))
+    expect(postWalkMs({ r: 0, c: 0 }, { r: 0, c: 0 })).toBe(WALK_MS.min)
+    expect(postWalkMs({ r: 0, c: 0 }, { r: 5, c: 5 })).toBeLessThanOrEqual(WALK_MS.max)
   })
 })
