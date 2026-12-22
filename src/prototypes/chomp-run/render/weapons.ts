@@ -159,6 +159,8 @@ export interface WeaponLook {
 }
 
 const LUNGE = 0.28
+/** Where the weapon hovers, relative to the ball: to the right, behind, height, and lean. */
+export const HOVER = { side: 0.45, back: 0.55, up: 0.95, tilt: 0.15 }
 
 export function createWeapon() {
   const glowTex = glowTexture()
@@ -201,13 +203,14 @@ export function createWeapon() {
     root.visible = !!look.held
     if (!look.held) return
     const time = performance.now() / 1000
-    // hover off the ball's right shoulder, a little behind
+    // tucked in behind the right shoulder: close enough to stay inside the corridor walls
+    // (a cell is 2.4 wide) and behind the armour's shoulder horn
     const rx = Math.cos(look.yaw)
     const rz = -Math.sin(look.yaw)
     const bx = Math.sin(look.yaw)
     const bz = Math.cos(look.yaw)
     const bob = look.reduced ? 0 : Math.sin(time * 3) * 0.08
-    want.set(look.x + rx * 0.95 + bx * 0.2, 0.75 + bob, look.z + rz * 0.95 + bz * 0.2)
+    want.set(look.x + rx * HOVER.side + bx * HOVER.back, HOVER.up + bob, look.z + rz * HOVER.side + bz * HOVER.back)
     if (!placed) {
       pos.copy(want)
       placed = true
@@ -216,13 +219,13 @@ export function createWeapon() {
     }
     root.position.copy(pos)
     root.rotation.set(0, look.yaw, 0)
-    swing.rotation.set(0, 0, -0.35)
+    swing.rotation.set(0, 0, -HOVER.tilt)
     if (strikeT > 0) {
       strikeT = Math.max(0, strikeT - dt)
       const k = Math.sin((1 - strikeT / LUNGE) * Math.PI) // out and back
       if (!look.reduced) {
         root.position.lerp(strikeAt, k * 0.8)
-        swing.rotation.z = -0.35 - k * 1.6
+        swing.rotation.z = -HOVER.tilt - k * 1.6
       }
     }
     if (shown === 'sword-1') {
